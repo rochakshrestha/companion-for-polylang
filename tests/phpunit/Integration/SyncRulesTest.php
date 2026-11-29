@@ -142,7 +142,6 @@ class SyncRulesTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider channels
 	 * @spec SYNC-01
-	 * @group pending
 	 *
 	 * @param string $channel Write channel.
 	 */
@@ -190,7 +189,6 @@ class SyncRulesTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider values
 	 * @spec SYNC-01
-	 * @group pending
 	 *
 	 * @param string $value Meta value.
 	 */
@@ -212,7 +210,6 @@ class SyncRulesTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SYNC-01
-	 * @group pending
 	 */
 	public function test_multiple_values_and_deletions_propagate(): void {
 		$group = $this->group();
@@ -241,7 +238,6 @@ class SyncRulesTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SYNC-02
-	 * @group pending
 	 */
 	public function test_a_rule_can_be_scoped_to_one_post_type(): void {
 		$posts    = $this->group( 'post', array( 'en', 'fr' ) );
@@ -276,7 +272,6 @@ class SyncRulesTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SYNC-03
-	 * @group pending
 	 */
 	public function test_a_rule_with_a_source_language_syncs_one_way(): void {
 		$group = $this->group();
@@ -305,7 +300,6 @@ class SyncRulesTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SYNC-03
-	 * @group pending
 	 */
 	public function test_a_rule_from_any_language_syncs_between_peers(): void {
 		$group = $this->group();
@@ -322,7 +316,6 @@ class SyncRulesTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SYNC-03
-	 * @group pending
 	 */
 	public function test_polylang_custom_field_sync_still_syncs_a_public_key_from_every_language(): void {
 		$group = $this->group();
@@ -342,7 +335,6 @@ class SyncRulesTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SYNC-04
-	 * @group pending
 	 */
 	public function test_a_protected_rule_key_is_copied_by_the_plus_link_and_kept_on_publish(): void {
 		$source = $this->make_post( 'en', array( 'post_title' => 'Chair' ) );
