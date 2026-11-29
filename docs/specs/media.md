@@ -1,8 +1,10 @@
 # Improved media (MEDIA)
 
-Status: draft
+Status: approved
 
-Owner approval: 2026-11-29. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+Owner approval: 2026-11-29. The owner also approved these changes made while writing the tests (2026-11-29):
+- MEDIA-01 names the exact sentence the module's tab shows while media translation is off.
+- MEDIA-09: the bulk action's handler verifies the `bulk-media` nonce itself, as well as `upload.php`.
 
 Delta over free Polylang: with `media_support` on (Polylang's default is off), free Polylang creates a media translation only one at a time, from the "+" link of the Media screen (`admin.php?action=translate_media`, handled on `admin_init`). `create_media_translation()` then copies title, caption, description and alt text once, and the translation shares the source's file. Free has no bulk action for media translations and does not create them on upload: it never applies `pll_enable_duplicate_media`, it only forces it off while it creates a translation. Its live sync keeps only the file keys (`_wp_attached_file`, `_wp_attachment_metadata`, `_wp_attachment_backup_sizes`, `_wp_attachment_is_custom_header`) and the sync-option terms and metas equal across a media group. Title, caption and description are post fields it never syncs, and `_wp_attachment_image_alt` is protected meta, which its meta sync skips. So a later edit of those four values stays on the edited item. MEDIA adds three things:
 - It propagates edits of those four values to the translations that still hold the previous value.
@@ -54,7 +56,7 @@ Fixtures used below:
     - no translation changes;
     - no attachment is created other than the upload itself;
     - the bulk actions dropdown has no "Create missing translations" entry;
-    - the module's tab says that Polylang's media translation must be turned on first.
+    - the module's tab shows "Turn on media translation in Languages → Settings → Media first. Until then this module does nothing."
 
 **Propagation**
 - **MEDIA-02** Given `propagate` is on, an administrator edits one of the four values of `A` from `old` to `new`, through any of these:
@@ -103,7 +105,7 @@ Fixtures used below:
 
   Applying it again to the same selection creates nothing and reports 0. The query arg is in `removable_query_args` and is printed with `absint()` and escaped.
 - **MEDIA-09** [security]
-  - Given a request to `upload.php` with the bulk action and a missing or invalid `bulk-media` nonce, then no attachment is created.
+  - Given a request to `upload.php` with the bulk action and a missing or invalid `bulk-media` nonce, then no attachment is created. The handler verifies the nonce itself, so this holds even when `handle_bulk_actions-upload` is applied outside `upload.php`.
   - Given a user without `upload_files`, or an attachment the user cannot `edit_post`, then that attachment gets no translation, and the count covers only the translations actually created.
   - Control assertion: the administrator's same request creates them (MEDIA-08).
   - The action's handler ignores any `action` value other than its own, and post IDs that are not attachments.
