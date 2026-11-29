@@ -25,7 +25,7 @@ final class ContentTranslator {
 	/**
 	 * A block opener with attributes. Same shape as WordPress's block parser delimiter.
 	 */
-	private const OPENER = '/<!--\s+wp:(?P<name>(?:[a-z][a-z0-9_-]*\/)?[a-z][a-z0-9_-]*)\s+(?P<attrs>\{(?:(?:[^}]+|}+(?=})|(?!}\s+\/?-->).)*+\})\s+\/?-->/s';
+	private const OPENER = '/<!--\s+wp:(?P<name>(?:[a-z][a-z0-9_-]*\/)?[a-z][a-z0-9_-]*)\s+(?P<attrs>\{(?:[^}]+|\}+(?=\})|(?!\}\s+\/?-->).)*+\})\s+\/?-->/s';
 
 	/**
 	 * Media attributes per core block. `ids` holds a list.
@@ -87,7 +87,7 @@ final class ContentTranslator {
 	}
 
 	/**
-	 * preg_replace_callback() that gives back the subject unchanged when PCRE fails (e.g. backtrack limit).
+	 * Runs preg_replace_callback() and gives back the subject unchanged when PCRE fails (e.g. backtrack limit).
 	 *
 	 * @param string   $pattern  Pattern.
 	 * @param callable $callback Callback.
