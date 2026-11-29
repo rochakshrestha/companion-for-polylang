@@ -55,7 +55,6 @@ class DupContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec DUP-01
-	 * @group pending
 	 */
 	public function test_new_translation_gets_title_content_and_excerpt(): void {
 		$this->boot_dup();
@@ -80,7 +79,6 @@ class DupContentTest extends WP_UnitTestCase {
 	 * returns false there. The browser half of DUP-01 is in tests/e2e/dup.spec.ts.
 	 *
 	 * @spec DUP-01
-	 * @group pending
 	 */
 	public function test_new_translation_is_filled_when_the_classic_editor_is_used(): void {
 		$this->boot_dup();
@@ -100,7 +98,6 @@ class DupContentTest extends WP_UnitTestCase {
 	 * Edge case: an empty field stays empty and the others are still filled.
 	 *
 	 * @spec DUP-01
-	 * @group pending
 	 */
 	public function test_empty_source_field_stays_empty_and_others_are_filled(): void {
 		$this->boot_dup();
@@ -136,7 +133,6 @@ class DupContentTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider fixture_cases
 	 * @spec DUP-02 DUP-03 DUP-12
-	 * @group pending
 	 *
 	 * @param string $name Case name.
 	 */
@@ -215,7 +211,6 @@ class DupContentTest extends WP_UnitTestCase {
 	 * attachment are copied unchanged, without a PHP warning (PHPUnit fails on warnings).
 	 *
 	 * @spec DUP-02 DUP-12
-	 * @group pending
 	 */
 	public function test_malformed_blocks_and_bad_ids_are_copied_unchanged(): void {
 		$this->boot_dup();
@@ -248,7 +243,6 @@ class DupContentTest extends WP_UnitTestCase {
 	 * Edge case: content larger than 1 MB is duplicated without a fatal error.
 	 *
 	 * @spec DUP-01 DUP-12
-	 * @group pending
 	 */
 	public function test_large_content_is_duplicated(): void {
 		$this->boot_dup();
@@ -266,7 +260,6 @@ class DupContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec DUP-05
-	 * @group pending
 	 */
 	public function test_existing_posts_are_never_changed(): void {
 		$this->boot_dup();
@@ -313,7 +306,6 @@ class DupContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec DUP-06
-	 * @group pending
 	 */
 	public function test_status_slug_author_date_parent_and_language_are_not_copied(): void {
 		$this->boot_dup();
@@ -357,7 +349,6 @@ class DupContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec DUP-07
-	 * @group pending
 	 */
 	public function test_after_duplicate_fires_once_with_ids_and_language(): void {
 		$this->boot_dup();
@@ -375,7 +366,6 @@ class DupContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec DUP-07
-	 * @group pending
 	 */
 	public function test_after_duplicate_does_not_fire_without_a_new_translation_request(): void {
 		$this->boot_dup();
@@ -394,7 +384,6 @@ class DupContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec DUP-11
-	 * @group pending
 	 */
 	public function test_custom_translated_post_type_is_duplicated(): void {
 		$this->boot_dup();
@@ -413,7 +402,6 @@ class DupContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec DUP-11
-	 * @group pending
 	 */
 	public function test_untranslated_post_type_missing_and_trashed_sources_are_not_duplicated(): void {
 		$this->boot_dup();

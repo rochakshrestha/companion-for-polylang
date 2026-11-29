@@ -1,6 +1,6 @@
 # Content duplication (DUP)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-11-11.
 
