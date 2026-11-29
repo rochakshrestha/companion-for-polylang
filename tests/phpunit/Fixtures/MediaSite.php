@@ -347,10 +347,10 @@ trait MediaSite {
 	 * runs the same insert and metadata steps as media_handle_upload(), which PHPUnit cannot use because
 	 * is_uploaded_file() fails outside a real upload.
 	 *
-	 * @param string $stem   File stem.
-	 * @param int    $parent Parent post.
+	 * @param string $stem      File stem.
+	 * @param int    $parent_id Parent post.
 	 */
-	protected function upload( string $stem, int $parent = 0 ): int {
+	protected function upload( string $stem, int $parent_id = 0 ): int {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -360,7 +360,7 @@ trait MediaSite {
 				'name'     => $stem . '.jpg',
 				'tmp_name' => $this->jpeg( $stem ),
 			),
-			$parent
+			$parent_id
 		);
 		$this->assertIsInt( $id, 'Fixture: the upload failed.' );
 		return $id;
