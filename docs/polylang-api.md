@@ -51,6 +51,12 @@ Prefer these over anything else. Everything else goes through `src/Polylang/Adap
 
 **New-translation request.** The "+" link opens `post-new.php?post_type=…&from_post=ID&new_lang=slug&_wpnonce=…` (nonce action `new-post-translation`). `PLL()->links->get_data_from_new_post_translation_request()` (since 3.7) returns `[ 'from_post' => WP_Post, 'new_lang' => PLL_Language ]` or `[]` and runs `check_admin_referer`. Free Polylang's sync copies taxonomies and metas on the `use_block_editor_for_post` filter at priority **5000**. Its comment says "After content duplication", so **content duplication must run earlier (priority < 5000)**.
 
+**Change in 3.9.2: the request is checked against the user stored at construction.** (Verified by diffing `src/admin/admin-links.php` of 3.9.1 and 3.9.2; no other change to this class.)
+- `PLL_Admin_Links::__construct()` has stored `Capabilities::get_user()` in `$this->user` since 3.8 (unchanged in 3.9.2). It is the user who is current **when the object is built**, not when a request is read.
+- Up to 3.9.1, `get_data_from_new_post_translation_request()` (and the media variant `get_data_from_new_media_translation_request()`) only needed a valid ID and language; the capability check was left to `post-new.php`.
+- From **3.9.2**, the private `get_objects_from_new_post_translation_request()` takes a third argument, the expected post type (`$GLOBALS['post_type']`, or `'attachment'` for media). It returns `[]` unless, in this order: the language exists and `$this->user->can_translate( $lang )`; the source post exists; `$this->user->has_cap( 'read_post', $post->ID )`; and the source post's type equals the expected type.
+- Consequence: if `PLL()->links` is built before a user is logged in (a bootstrap, a test, a CLI context), `$this->user` is the logged-out user and both methods return `[]` on 3.9.2 and later, even when the request is valid. Code that needs the data must use a `PLL()->links` built after the user is set (our `tests/phpunit/Fixtures/DupSite.php::set_request()` rebuilds it), or run late enough in a real admin request. Never cache the result across users.
+
 ### Media
 | Fact | Where |
 |---|---|
