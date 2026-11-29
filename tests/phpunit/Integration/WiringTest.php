@@ -51,6 +51,7 @@ class WiringTest extends WP_UnitTestCase {
 	 * Settings registers the option with a sanitizer and adds a "Settings" link.
 	 */
 	public function test_settings_registers_option_and_action_link(): void {
+		add_filter( 'tkpll_modules', '__return_empty_array', 0 ); // Only the unknown module is posted; no shipped module adds a switch.
 		$settings = new Settings( new Plugin() );
 		$settings->hook();
 		$settings->register_setting();

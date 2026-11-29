@@ -68,6 +68,7 @@ class SettingsPageTest extends WP_UnitTestCase {
 	 * @spec CORE-08
 	 */
 	public function test_empty_registry_says_so(): void {
+		add_filter( 'tkpll_modules', '__return_empty_array', 0 ); // No modules at all, whatever the plugin ships.
 		$this->assertStringContainsString( 'No modules are available yet.', $this->render_as( 'administrator' ) );
 	}
 
