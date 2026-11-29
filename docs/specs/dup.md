@@ -1,8 +1,8 @@
 # Content duplication (DUP)
 
-Status: draft
+Status: approved
 
-Owner approval: 2026-11-11. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+Owner approval: 2026-11-11.
 
 Delta over free Polylang: Polylang's "+" link opens a new translation and its sync copies taxonomies, the selected metas and the featured image (on `use_block_editor_for_post`, priority 5000), but title, content and excerpt stay empty. DUP fills those three fields from the source post and replaces media and post references inside the content by their translations. It runs before priority 5000 and copies nothing that Polylang's sync copies.
 
