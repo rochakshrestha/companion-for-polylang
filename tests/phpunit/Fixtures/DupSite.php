@@ -271,6 +271,13 @@ trait DupSite {
 		}
 		$GLOBALS['pagenow']   = 'post-new.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- simulates the request.
 		$GLOBALS['post_type'] = $post_type; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- simulates the request.
+
+		// Since Polylang 3.9.2, PLL_Admin_Links keeps the user who was current when it was built and checks
+		// `read_post` and the target language against that user. A real request builds it once the user is
+		// known; here the user changes per test, so build it again for the current one. PLL_Admin_Sync holds
+		// `PLL()->links` by reference and sees the new object.
+		$pll        = PLL();
+		$pll->links = new \PLL_Admin_Links( $pll );
 	}
 
 	/**
