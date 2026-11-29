@@ -2,12 +2,12 @@
 /**
  * Tests for the dependency decision.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Unit;
+namespace CompanionForPolylang\Tests\Unit;
 
-use ToolkitForPolylang\Dependency;
+use CompanionForPolylang\Dependency;
 use WP_UnitTestCase;
 
 /**
@@ -41,5 +41,16 @@ class DependencyTest extends WP_UnitTestCase {
 	public function test_pro_active_still_boots(): void {
 		$this->assertSame( Dependency::PRO_ACTIVE, Dependency::evaluate( '3.9.1', true, true, '3.9' ) );
 		$this->assertTrue( Dependency::can_boot( Dependency::PRO_ACTIVE ) );
+	}
+
+	/**
+	 * @spec CORE-14
+	 * @group coexistence
+	 */
+	public function test_former_plugin_active_stops_every_module(): void {
+		$this->assertSame( Dependency::OK, Dependency::evaluate( '3.9.1', true, false, '3.9', false ) );
+		$this->assertSame( Dependency::LEGACY, Dependency::evaluate( '3.9.1', true, false, '3.9', true ) );
+		$this->assertSame( Dependency::LEGACY, Dependency::evaluate( '3.9.1', true, true, '3.9', true ) );
+		$this->assertFalse( Dependency::can_boot( Dependency::LEGACY ) );
 	}
 }

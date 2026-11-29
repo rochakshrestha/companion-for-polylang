@@ -25,10 +25,10 @@ Every entry is in `docs/polylang-api.md` (3.9.1).
 | WordPress `post_type_archive_link` | The post-type archive link in the current language (SLUG-01); `pll_post_type_link` covers single posts only. |
 | `pll_rel_hreflang_attributes` `( array $hreflangs )` | The `x-default` setting. The only way this module changes hreflang. |
 | `pll_get_post_language`, `pll_get_term_language`, `pll_languages_list`, `pll_default_language`, `pll_is_translated_post_type`, `pll_is_translated_taxonomy` | Language lookups. |
-| WordPress `update_option_tkpll_settings`, `flush_rewrite_rules()` | Flush rewrite rules once, after a save that changed the bases. |
+| WordPress `update_option_cfpll_settings`, `flush_rewrite_rules()` | Flush rewrite rules once, after a save that changed the bases. |
 
 ## Settings
-Stored under `tkpll_settings[slug]` through `HasSettings` (CORE-11/12), shown on the module's tab:
+Stored under `cfpll_settings[slug]` through `HasSettings` (CORE-11/12), shown on the module's tab:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -36,7 +36,7 @@ Stored under `tkpll_settings[slug]` through `HasSettings` (CORE-11/12), shown on
 | `x_default` | `polylang` \| `default_language` \| `off` | `polylang` | `polylang` leaves Polylang's output unchanged; `default_language` adds `x-default` pointing at the default language's version of the page on every page that has an hreflang set; `off` removes `x-default`. |
 
 ## Data stored
-Only `tkpll_settings[slug]`. Rewrite rules live in WordPress's own `rewrite_rules` option and are regenerated, not stored by this module.
+Only `cfpll_settings[slug]`. Rewrite rules live in WordPress's own `rewrite_rules` option and are regenerated, not stored by this module.
 
 ## Acceptance criteria
 Fixtures used below: a translated post type `product` registered with rewrite slug `products`, archive on, and a translated hierarchical taxonomy `product_cat` with rewrite slug `product-category`. Languages en (default), fr and ne, Polylang URL mode "directory" (`force_lang` 1). French product `chaise` is the translation of English `chair`. Base settings: `post_type:product` → fr `produits`; `taxonomy:product_cat` → fr `categorie-produit`.
@@ -49,9 +49,9 @@ Fixtures used below: a translated post type `product` registered with rewrite sl
 - **SLUG-06** [seo] Given `x_default` is `polylang`, then the `x-default` entry is present or absent, with the same URL, exactly as Polylang outputs it (the other entries follow SLUG-03). Given `default_language`, then every page with an hreflang set has exactly one `x-default` entry whose URL equals the set's default-language URL. Given `off`, then no page has an `x-default` entry. The module never prints a `<link rel="alternate">` itself.
 - **SLUG-07** [security] Given the module's settings tab is saved, then each base is stored as `sanitize_title()` of the input; an empty base removes the entry; a base equal to another base of the same language, to a registered post-type or taxonomy base of another type, or to the slug of a published page in that language, or to a WordPress reserved term (`wp-admin`, `wp-content`, `wp-json`, `feed`, `page`, `comments`) is rejected with an admin notice and not stored; keys for post types or taxonomies that are not translated by Polylang are dropped; `x_default` outside its three values falls back to `polylang`.
 - **SLUG-08** [performance] Given a save that changes `bases`, then rewrite rules are rebuilt exactly once, after the save. A save that does not change them, and every front-end or admin request, rebuilds nothing and writes no option. On a front-end request with the module on, it adds no database query.
-- **SLUG-09** [coexistence] The module is off by default and `overlaps_pro()` is true, so it does not boot while `POLYLANG_PRO` is defined. With the module off, permalinks, rewrite rules, hreflang and sitemaps are identical to a site without the toolkit. Given Polylang's URL mode is subdomain, domain or "language from content", the module changes nothing and its tab says that only the directory mode is supported in this version.
+- **SLUG-09** [coexistence] The module is off by default and `overlaps_pro()` is true, so it does not boot while `POLYLANG_PRO` is defined. With the module off, permalinks, rewrite rules, hreflang and sitemaps are identical to a site without Companion. Given Polylang's URL mode is subdomain, domain or "language from content", the module changes nothing and its tab says that only the directory mode is supported in this version.
 - **SLUG-10** Given `hide_default` is on, then the default language's URLs keep no prefix and use its own base (`/products/chair/`), and the 200/301/404 rules of SLUG-02 hold for unprefixed default-language URLs.
-- **SLUG-11** [coexistence] Given bases are set, when the module is switched off in the Modules tab, or the toolkit plugin is deactivated, then rewrite rules are rebuilt exactly once, so translated URLs stop resolving and registered-base URLs answer 200 again. Switching the module back on rebuilds them once with the bases. (This runs outside the module, since a switched-off module's code does not run: the settings save and the plugin's deactivation hook flush when the SLUG switch changes.)
+- **SLUG-11** [coexistence] Given bases are set, when the module is switched off in the Modules tab, or the plugin is deactivated, then rewrite rules are rebuilt exactly once, so translated URLs stop resolving and registered-base URLs answer 200 again. Switching the module back on rebuilds them once with the bases. (This runs outside the module, since a switched-off module's code does not run: the settings save and the plugin's deactivation hook flush when the SLUG switch changes.)
 
 ## Edge cases
 | Input | Expected |

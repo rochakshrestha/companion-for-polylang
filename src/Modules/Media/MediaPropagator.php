@@ -2,12 +2,12 @@
 /**
  * Propagates edits of title, alt text, caption and description across media translations.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Modules\Media;
+namespace CompanionForPolylang\Modules\Media;
 
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Polylang\Adapter;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;

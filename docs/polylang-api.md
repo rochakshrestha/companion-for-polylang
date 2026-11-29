@@ -2,7 +2,7 @@
 
 Pinned version: **Polylang 3.9.1** (wordpress.org, requires WP 6.8, PHP 7.4). Built by reading the free plugin's source only. **No Polylang Pro code was read.**
 
-Re-run this inventory whenever `TKPLL_MIN_POLYLANG` or the tested Polylang version changes. If a hook here disappears, every module that cites it must be updated in the same PR.
+Re-run this inventory whenever `CFPLL_MIN_POLYLANG` or the tested Polylang version changes. If a hook here disappears, every module that cites it must be updated in the same PR.
 
 Rule for agents: before you rely on a hook, function or behaviour, check that it is listed here. If it is not listed, add it (with file path and version) in a `spec-change` PR first.
 

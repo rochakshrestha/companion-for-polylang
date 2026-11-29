@@ -2,14 +2,14 @@
 /**
  * The SLUG fixture site of docs/specs/slug.md, for PHPUnit.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Fixtures;
+namespace CompanionForPolylang\Tests\Fixtures;
 
-use ToolkitForPolylang\Modules\ModuleInterface;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
+use CompanionForPolylang\Modules\ModuleInterface;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
 
 /**
  * Languages en (default), fr and ne; a translated post type `product` (rewrite slug `products`,

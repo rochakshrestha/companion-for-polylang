@@ -1,11 +1,11 @@
 <?php
 /**
- * Plugin Name: Toolkit for Polylang E2E: SLUG fixture site
+ * Plugin Name: Companion for Polylang E2E: SLUG fixture site
  * Description: Test-only must-use plugin, installed and removed by tests/e2e/sites/slug-setup.php.
  *
  * Registers the fixture types of docs/specs/slug.md and prints Polylang's language switcher.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Registers `product` (rewrite slug `products`, archive on) and `product_cat` (`product-category`).
  */
-function tkpll_e2e_slug_register(): void {
+function cfpll_e2e_slug_register(): void {
 	if ( ! post_type_exists( 'product' ) ) {
 		register_post_type(
 			'product',
@@ -38,7 +38,7 @@ function tkpll_e2e_slug_register(): void {
 		);
 	}
 }
-add_action( 'init', 'tkpll_e2e_slug_register', 0 );
+add_action( 'init', 'cfpll_e2e_slug_register', 0 );
 
 add_filter(
 	'pll_get_post_types',
@@ -60,7 +60,7 @@ add_action(
 		if ( ! function_exists( 'pll_the_languages' ) ) {
 			return;
 		}
-		echo '<ul class="tkpll-e2e-switcher">';
+		echo '<ul class="cfpll-e2e-switcher">';
 		pll_the_languages(
 			array(
 				'show_wrapper'  => false,

@@ -1,4 +1,4 @@
-# Agent rules: Toolkit for Polylang
+# Agent rules: Companion for Polylang
 
 Free GPL companion plugin that fills gaps in **free** Polylang. Not affiliated with WP SYNTEX / Polylang. Read `docs/PLAN.md` for the why; this file is the how.
 
@@ -7,7 +7,7 @@ Free GPL companion plugin that fills gaps in **free** Polylang. Not affiliated w
 2. **Extend, don't duplicate.** Every module spec opens with `Delta over free Polylang:`. Never re-copy what Polylang's sync already copies. Never print a second hreflang set (filter `pll_rel_hreflang_attributes`).
 3. **Never break the site.** Polylang missing or too old: admin notice, nothing loads, no fatal. `POLYLANG_PRO` defined: overlapping modules switch off with a notice.
 4. **Respectful wording.** Never "Pro features for free" or "unlock Pro". Keep the non-affiliation disclaimer.
-5. Prefix `tkpll_`, namespace `ToolkitForPolylang\`, text domain `toolkit-for-polylang`. All strings translatable, admin UI accessible.
+5. Prefix `cfpll_`, namespace `CompanionForPolylang\`, text domain `companion-for-polylang`. All strings translatable, admin UI accessible.
 6. Every module has an on/off switch; all off = zero behaviour change. Rewrite rules are flushed once on change, never per request.
 7. Writes need a nonce and a capability check; input sanitized, output escaped.
 
@@ -52,4 +52,4 @@ Protected paths (CODEOWNERS): `docs/specs/`, `docs/polylang-api.md`, `tests/`, `
 `bin/benchmark` passes (see `docs/PLAN.md` for the 15 gates). Paste `build/benchmark-summary.md` into the PR description along with the spec IDs covered.
 
 ## Layout
-`src/Plugin.php` boot; `src/Dependency.php` pure environment check; `src/Modules/` registry + one folder per module implementing `ModuleInterface`; `src/Admin/` settings and notices; `src/Polylang/Adapter.php` the only Polylang-internals touchpoint; `uninstall.php` removes `tkpll_*` data only.
+`src/Plugin.php` boot; `src/Dependency.php` pure environment check; `src/Modules/` registry + one folder per module implementing `ModuleInterface`; `src/Admin/` settings and notices; `src/Polylang/Adapter.php` the only Polylang-internals touchpoint; `uninstall.php` removes `cfpll_*` data only.

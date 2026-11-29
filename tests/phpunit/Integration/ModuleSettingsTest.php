@@ -2,24 +2,24 @@
 /**
  * Tests the module settings contract and the per-module settings tabs.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Modules\ModuleInterface;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
-use ToolkitForPolylang\Tests\Fixtures\FakeModule;
-use ToolkitForPolylang\Tests\Fixtures\FakeSettingsModule;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\ModuleInterface;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Tests\Fixtures\FakeModule;
+use CompanionForPolylang\Tests\Fixtures\FakeSettingsModule;
 use WP_UnitTestCase;
 
 /**
- * The settings form posts `tkpll_settings[_tab]` (the tab being saved: `modules` or a module id)
- * plus that tab's fields: `tkpll_settings[modules][<id>]` on the Modules tab, and
- * `tkpll_settings[<id>][<key>]` on a module's tab.
+ * The settings form posts `cfpll_settings[_tab]` (the tab being saved: `modules` or a module id)
+ * plus that tab's fields: `cfpll_settings[modules][<id>]` on the Modules tab, and
+ * `cfpll_settings[<id>][<key>]` on a module's tab.
  */
 class ModuleSettingsTest extends WP_UnitTestCase {
 
@@ -29,7 +29,7 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		add_filter( 'tkpll_modules', '__return_empty_array', 0 );
+		add_filter( 'cfpll_modules', '__return_empty_array', 0 );
 	}
 
 	/**
@@ -48,7 +48,7 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 	 */
 	private function add_modules( ModuleInterface ...$modules ): void {
 		add_filter(
-			'tkpll_modules',
+			'cfpll_modules',
 			static function ( array $existing ) use ( $modules ): array {
 				return array_merge( $existing, $modules );
 			}
@@ -84,7 +84,7 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 	/**
 	 * Saves the option the way options.php does: update_option() runs the registered sanitize callback.
 	 *
-	 * @param array<string, mixed> $posted Posted `tkpll_settings` value.
+	 * @param array<string, mixed> $posted Posted `cfpll_settings` value.
 	 * @return array<string, mixed> The stored option.
 	 */
 	private function save( array $posted ): array {
@@ -103,8 +103,8 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 	 */
 	private function tab_link( string $html, string $tab ): string {
 		$href = 'modules' === $tab
-			? '/href="[^"]*page=tkpll"/'
-			: '/href="[^"]*page=tkpll(?:&#038;|&amp;|&)tab=' . preg_quote( $tab, '/' ) . '"/';
+			? '/href="[^"]*page=cfpll"/'
+			: '/href="[^"]*page=cfpll(?:&#038;|&amp;|&)tab=' . preg_quote( $tab, '/' ) . '"/';
 		preg_match_all( '/<a\b[^>]*>/', $html, $tags );
 		foreach ( $tags[0] as $tag ) {
 			if ( preg_match( $href, $tag ) ) {
@@ -133,7 +133,7 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 		$this->assertLessThan( strpos( $html, $beta ), strpos( $html, $alpha ) );
 		$this->assertStringContainsString( 'aria-current="page"', $modules );
 		$this->assertStringNotContainsString( 'aria-current', $alpha );
-		$this->assertStringContainsString( 'name="tkpll_settings[modules][plain]"', $html );
+		$this->assertStringContainsString( 'name="cfpll_settings[modules][plain]"', $html );
 	}
 
 	/**
@@ -156,11 +156,11 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'aria-current="page"', $this->tab_link( $html, 'alpha' ) );
 		$this->assertStringNotContainsString( 'aria-current', $this->tab_link( $html, 'modules' ) );
-		$this->assertStringContainsString( '<label for="tkpll-alpha-color">Color</label>', $html );
-		$this->assertStringContainsString( 'name="tkpll_settings[alpha][color]" value="blue"', $html );
-		$this->assertStringContainsString( 'name="tkpll_settings[alpha][size]" value="4"', $html );
-		$this->assertStringContainsString( 'name="tkpll_settings[_tab]" value="alpha"', $html );
-		$this->assertStringNotContainsString( 'tkpll-module-off', $html, 'alpha is on, so no "module is off" note' );
+		$this->assertStringContainsString( '<label for="cfpll-alpha-color">Color</label>', $html );
+		$this->assertStringContainsString( 'name="cfpll_settings[alpha][color]" value="blue"', $html );
+		$this->assertStringContainsString( 'name="cfpll_settings[alpha][size]" value="4"', $html );
+		$this->assertStringContainsString( 'name="cfpll_settings[_tab]" value="alpha"', $html );
+		$this->assertStringNotContainsString( 'cfpll-module-off', $html, 'alpha is on, so no "module is off" note' );
 	}
 
 	/**
@@ -172,9 +172,9 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 
 		$html = $this->render( 'administrator', 'alpha' );
 
-		$this->assertStringContainsString( 'name="tkpll_settings[alpha][color]" value="red"', $html );
-		$this->assertStringContainsString( 'tkpll-module-off', $html );
-		$this->assertLessThan( strpos( $html, 'tkpll_settings[alpha][color]' ), strpos( $html, 'tkpll-module-off' ) );
+		$this->assertStringContainsString( 'name="cfpll_settings[alpha][color]" value="red"', $html );
+		$this->assertStringContainsString( 'cfpll-module-off', $html );
+		$this->assertLessThan( strpos( $html, 'cfpll_settings[alpha][color]' ), strpos( $html, 'cfpll-module-off' ) );
 	}
 
 	/**
@@ -193,13 +193,13 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 
 		$html = $this->render( 'administrator', 'alpha', $plugin );
 
-		$this->assertStringContainsString( 'name="tkpll_settings[alpha][color]"', $html );
-		$this->assertStringContainsString( 'tkpll-module-off', $html );
-		$note = strpos( $html, 'tkpll-module-off' );
-		$this->assertStringContainsString( 'Polylang Pro', substr( $html, (int) $note, strpos( $html, 'tkpll_settings[alpha][color]' ) - (int) $note ) );
+		$this->assertStringContainsString( 'name="cfpll_settings[alpha][color]"', $html );
+		$this->assertStringContainsString( 'cfpll-module-off', $html );
+		$note = strpos( $html, 'cfpll-module-off' );
+		$this->assertStringContainsString( 'Polylang Pro', substr( $html, (int) $note, strpos( $html, 'cfpll_settings[alpha][color]' ) - (int) $note ) );
 
 		// Control: beta is neither off nor held back, so its tab has no note.
-		$this->assertStringNotContainsString( 'tkpll-module-off', $this->render( 'administrator', 'beta', $plugin ) );
+		$this->assertStringNotContainsString( 'cfpll-module-off', $this->render( 'administrator', 'beta', $plugin ) );
 	}
 
 	/**
@@ -235,8 +235,8 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 		// Control: the tabs exist at all, so this cannot pass on a page without tabs.
 		$this->assertNotSame( '', $this->tab_link( $html, 'alpha' ) );
 		$this->assertStringContainsString( 'aria-current="page"', $this->tab_link( $html, 'modules' ) );
-		$this->assertStringContainsString( 'name="tkpll_settings[modules][alpha]"', $html );
-		$this->assertStringNotContainsString( 'tkpll_settings[alpha][color]', $html );
+		$this->assertStringContainsString( 'name="cfpll_settings[modules][alpha]"', $html );
+		$this->assertStringNotContainsString( 'cfpll_settings[alpha][color]', $html );
 		$this->assertStringNotContainsString( '<script>alert(1)</script>', $html );
 	}
 
@@ -250,13 +250,13 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 		$html = $this->render( 'administrator', 'alpha' );
 
 		// Control: the alpha tab rendered its form.
-		$this->assertStringContainsString( 'name="tkpll_settings[alpha][color]"', $html );
+		$this->assertStringContainsString( 'name="cfpll_settings[alpha][color]"', $html );
 		$this->assertStringContainsString( 'action="options.php"', $html );
-		$this->assertStringContainsString( "name='option_page' value='tkpll'", $html );
+		$this->assertStringContainsString( "name='option_page' value='cfpll'", $html );
 		$this->assertMatchesRegularExpression( '/name="_wpnonce" value="[0-9a-f]+"/', $html );
-		$this->assertSame( 1, wp_verify_nonce( $this->nonce( $html ), 'tkpll-options' ) );
+		$this->assertSame( 1, wp_verify_nonce( $this->nonce( $html ), 'cfpll-options' ) );
 
-		// What options.php relies on: the option is allowed for the tkpll page, and saving needs manage_options.
+		// What options.php relies on: the option is allowed for the cfpll page, and saving needs manage_options.
 		( new Settings( new Plugin() ) )->register_setting();
 		$this->assertContains( Options::OPTION_NAME, $GLOBALS['new_allowed_options'][ Settings::GROUP ] ?? array() );
 		$this->assertSame( 'manage_options', apply_filters( 'option_page_capability_' . Settings::GROUP, 'manage_options' ) );

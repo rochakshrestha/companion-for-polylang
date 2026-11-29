@@ -2,12 +2,12 @@
 /**
  * Tests the MEDIA "Create missing translations" bulk action (docs/specs/media.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Tests\Fixtures\MediaSite;
+use CompanionForPolylang\Tests\Fixtures\MediaSite;
 use WP_UnitTestCase;
 use WPDieException;
 
@@ -92,7 +92,7 @@ class MediaBulkTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '7 media translations created.', $this->text( $html ) );
 		$this->assertStringNotContainsString( '<script>', $html );
 
-		$this->assertContains( 'tkpll_media_created', wp_removable_query_args() );
+		$this->assertContains( 'cfpll_media_created', wp_removable_query_args() );
 	}
 
 	/**
@@ -172,7 +172,7 @@ class MediaBulkTest extends WP_UnitTestCase {
 		$key = $this->bulk_key();
 
 		$before = $this->count_attachments();
-		$this->assertSame( 'upload.php', $this->run_bulk( array( $image ), null, 'tkpll_something_else' ), 'Another action leaves the location alone.' );
+		$this->assertSame( 'upload.php', $this->run_bulk( array( $image ), null, 'cfpll_something_else' ), 'Another action leaves the location alone.' );
 		$this->assertSame( $before, $this->count_attachments() );
 
 		// Control: the module's own action on the same image works; the post next to it is skipped.

@@ -30,9 +30,9 @@ None.
 - **DUP-04** [coexistence] Given Polylang's sync options for taxonomies, custom fields and featured image are on, when a translation is created with DUP on, then each term relation and each meta row exists exactly once on the new post, with the same values as with DUP off.
 - **DUP-05** Duplication only fills the new auto-draft of a new-translation request. Given any post that already exists (any status other than `auto-draft`), no code path of this module changes its title, content or excerpt.
 - **DUP-06** The new post's status, slug, author, date, parent and language are never taken from the source by this module.
-- **DUP-07** The action `tkpll_after_duplicate( int $source_id, int $target_id, string $lang )` fires exactly once per new-translation request, after the three fields are filled, with the target language slug. It does not fire when nothing was duplicated.
-- **DUP-08** [coexistence] The module is off by default. `overlaps_pro()` is true, so it does not boot while `POLYLANG_PRO` is defined. With the module off, a new-translation request gives an empty title, content and excerpt, exactly as without the toolkit.
-- **DUP-09** [security] Given a user who cannot `read_post` the source post (for example another author's private post), when that user opens a new-translation request for it, then title, content and excerpt stay empty and `tkpll_after_duplicate` does not fire.
+- **DUP-07** The action `cfpll_after_duplicate( int $source_id, int $target_id, string $lang )` fires exactly once per new-translation request, after the three fields are filled, with the target language slug. It does not fire when nothing was duplicated.
+- **DUP-08** [coexistence] The module is off by default. `overlaps_pro()` is true, so it does not boot while `POLYLANG_PRO` is defined. With the module off, a new-translation request gives an empty title, content and excerpt, exactly as without Companion.
+- **DUP-09** [security] Given a user who cannot `read_post` the source post (for example another author's private post), when that user opens a new-translation request for it, then title, content and excerpt stay empty and `cfpll_after_duplicate` does not fire.
 - **DUP-10** [security] Given a request to `post-new.php` with `from_post` and `new_lang` but a missing or invalid nonce, then the module copies nothing. It relies on the Adapter result only.
 - **DUP-11** Duplication works for every post type for which `pll_is_translated_post_type()` is true, including a custom post type, and does nothing for other post types. Given the source post is missing or in the trash, nothing is duplicated.
 - **DUP-12** Given source content in which nothing can be replaced, the duplicated content is identical to the source byte for byte (no block re-serialization differences, no changed escaping, no added or removed whitespace).
@@ -76,7 +76,7 @@ File URLs (`src`, `href` to an upload) are not changed: a Polylang media transla
 - Content larger than 1 MB: duplicated without a fatal error or a timeout in the test environment.
 
 ## Non-goals
-- Translating text. `tkpll_after_duplicate` exists so AI add-ons can do that.
+- Translating text. `cfpll_after_duplicate` exists so AI add-ons can do that.
 - Copying into a translation that already exists, and bulk duplication (Phase 2).
 - Copying metas, taxonomies or the featured image: Polylang's sync owns those.
 - Page-builder data stored in post meta (Phase 2).

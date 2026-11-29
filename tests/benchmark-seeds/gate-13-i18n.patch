@@ -10,8 +10,8 @@ index 7515ac4..c530654 100644
  		$url = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
  		array_unshift(
  			$links,
--			sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Settings', 'toolkit-for-polylang' ) )
-+			sprintf( '<a href="%s">%s</a>', esc_url( $url ), sprintf( esc_html__( 'Settings for %s', 'toolkit-for-polylang' ), 'Polylang' ) )
+-			sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Settings', 'companion-for-polylang' ) )
++			sprintf( '<a href="%s">%s</a>', esc_url( $url ), sprintf( esc_html__( 'Settings for %s', 'companion-for-polylang' ), 'Polylang' ) )
  		);
  		return $links;
  	}

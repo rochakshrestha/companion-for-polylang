@@ -2,19 +2,19 @@
 /**
  * Shared site set-up for the DUP tests (docs/specs/dup.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Fixtures;
+namespace CompanionForPolylang\Tests\Fixtures;
 
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
 use WP_Post;
 
 /**
  * Builds a two-language site (en default, fr) and simulates Polylang's "+" new-translation request.
  *
- * The module is found only by its id `dup` and switched on only through `tkpll_settings[modules][dup]`,
+ * The module is found only by its id `dup` and switched on only through `cfpll_settings[modules][dup]`,
  * so these tests depend on nothing but the surface the spec names.
  *
  * The test database has no languages when Polylang initialises, so Polylang builds neither
@@ -29,14 +29,14 @@ trait DupSite {
 	 *
 	 * @var string
 	 */
-	protected static string $book = 'tkpll_book';
+	protected static string $book = 'cfpll_book';
 
 	/**
 	 * Custom post type that Polylang does not translate.
 	 *
 	 * @var string
 	 */
-	protected static string $memo = 'tkpll_memo';
+	protected static string $memo = 'cfpll_memo';
 
 	/**
 	 * Plugin instance built by boot_dup().
@@ -46,7 +46,7 @@ trait DupSite {
 	protected ?Plugin $dup_plugin = null;
 
 	/**
-	 * Calls to `tkpll_after_duplicate`, each as [ source_id, target_id, lang ].
+	 * Calls to `cfpll_after_duplicate`, each as [ source_id, target_id, lang ].
 	 *
 	 * @var array<int, array{0: mixed, 1: mixed, 2: mixed}>
 	 */
@@ -67,7 +67,7 @@ trait DupSite {
 	private $previous_sync = null;
 
 	/**
-	 * Languages, post types, Polylang's links and sync, and a listener on `tkpll_after_duplicate`.
+	 * Languages, post types, Polylang's links and sync, and a listener on `cfpll_after_duplicate`.
 	 */
 	protected function set_up_dup_site(): void {
 		$model = PLL()->model;
@@ -120,7 +120,7 @@ trait DupSite {
 		$this->assertSame( 5000, has_filter( 'use_block_editor_for_post', array( PLL()->sync, 'new_post_translation' ) ), 'Fixture: Polylang\'s admin sync is not hooked.' );
 
 		add_action(
-			'tkpll_after_duplicate',
+			'cfpll_after_duplicate',
 			function ( $source_id = null, $target_id = null, $lang = null ) {
 				$this->duplicated[] = array( $source_id, $target_id, $lang );
 			},
@@ -150,7 +150,7 @@ trait DupSite {
 	/**
 	 * Switches the module on (or off) through the stored settings and boots a fresh plugin.
 	 *
-	 * @param bool $enabled Value of `tkpll_settings[modules][dup]`.
+	 * @param bool $enabled Value of `cfpll_settings[modules][dup]`.
 	 */
 	protected function boot_dup( bool $enabled = true ): Plugin {
 		update_option( Options::OPTION_NAME, array( 'modules' => array( 'dup' => $enabled ) ) );
@@ -201,7 +201,7 @@ trait DupSite {
 		$id = self::factory()->attachment->create(
 			array(
 				'post_mime_type' => 'image/jpeg',
-				'file'           => 'tkpll-' . wp_generate_password( 8, false ) . '.jpg',
+				'file'           => 'cfpll-' . wp_generate_password( 8, false ) . '.jpg',
 			)
 		);
 		pll_set_post_language( $id, $lang );

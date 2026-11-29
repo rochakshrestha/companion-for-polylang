@@ -7,13 +7,13 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.."
 mkdir -p build
-rm -f build/toolkit-for-polylang.pot
+rm -f build/companion-for-polylang.pot
 
 # Dev and test output can hold large JS bundles (Playwright reports), which make-pot would parse.
 EXCLUDE=vendor,node_modules,tests,build,dist,docs,bin,playwright-report,test-results
 
-npx wp-env run cli --env-cwd=wp-content/plugins/toolkit-for-polylang \
-	php -d memory_limit=1G /usr/local/bin/wp i18n make-pot . build/toolkit-for-polylang.pot --exclude="$EXCLUDE" \
+npx wp-env run cli --env-cwd=wp-content/plugins/companion-for-polylang \
+	php -d memory_limit=1G /usr/local/bin/wp i18n make-pot . build/companion-for-polylang.pot --exclude="$EXCLUDE" \
 	2>&1 | tee build/make-pot.log
 status=${PIPESTATUS[0]}
 
@@ -25,8 +25,8 @@ if grep -qi 'warning' build/make-pot.log; then
 	echo "✗ make-pot reported warnings, see build/make-pot.log"
 	exit 1
 fi
-if [[ ! -s build/toolkit-for-polylang.pot ]]; then
-	echo "✗ make-pot wrote no build/toolkit-for-polylang.pot"
+if [[ ! -s build/companion-for-polylang.pot ]]; then
+	echo "✗ make-pot wrote no build/companion-for-polylang.pot"
 	exit 1
 fi
 echo "make-pot: no warnings."

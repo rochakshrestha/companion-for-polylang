@@ -4,7 +4,7 @@ Status: draft
 
 Owner approval: 2026-11-29. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Owner decisions (2026-11-29)".
 
-Delta over free Polylang: free Polylang's synchronization (`options['sync']` in `modules/sync/`) is global and all-or-nothing: `post_meta` syncs **every** non-protected custom field (`! is_protected_meta()`) across **every** translated post type, always bidirectionally, and never syncs protected (`_`-prefixed) custom fields except `_wp_page_template`, `_thumbnail_id` (each with its own global checkbox) and media file keys when `media_support` is on. SYNC adds per-field synchronization rules on top of Polylang through `pll_copy_post_metas`: the administrator chooses individual custom fields (including protected `_`-prefixed fields such as `_sku` or `_price`), optionally scoped to one translated post type and optionally restricted to one source language (unidirectional) instead of bidirectional. SYNC also adds a tab under Languages → Toolkit that shows what currently syncs (both Polylang's active global sync options and Toolkit's per-field rules) and from which language. It delegates every meta write, deletion, value translation (`pll_translate_post_meta`) and initial copy to Polylang's `PLL_Sync_Post_Metas`, never copies fields Polylang already syncs a second time, and never touches post status, slug, content or language.
+Delta over free Polylang: free Polylang's synchronization (`options['sync']` in `modules/sync/`) is global and all-or-nothing: `post_meta` syncs **every** non-protected custom field (`! is_protected_meta()`) across **every** translated post type, always bidirectionally, and never syncs protected (`_`-prefixed) custom fields except `_wp_page_template`, `_thumbnail_id` (each with its own global checkbox) and media file keys when `media_support` is on. SYNC adds per-field synchronization rules on top of Polylang through `pll_copy_post_metas`: the administrator chooses individual custom fields (including protected `_`-prefixed fields such as `_sku` or `_price`), optionally scoped to one translated post type and optionally restricted to one source language (unidirectional) instead of bidirectional. SYNC also adds a tab under Languages → Companion that shows what currently syncs (both Polylang's active global sync options and Companion's per-field rules) and from which language. It delegates every meta write, deletion, value translation (`pll_translate_post_meta`) and initial copy to Polylang's `PLL_Sync_Post_Metas`, never copies fields Polylang already syncs a second time, and never touches post status, slug, content or language.
 
 ## Polylang hooks and functions used
 Every Polylang entry is in `docs/polylang-api.md` (3.9.1).
@@ -19,14 +19,14 @@ Every Polylang entry is in `docs/polylang-api.md` (3.9.1).
 | WordPress `get_post_type()`, `sanitize_text_field()`, `add_settings_error()` | Scope rules per post type, sanitize meta keys (preserving case, underscores, dots and hyphens), and report rejected blocked keys on save. |
 
 ## Settings
-Stored under `tkpll_settings[sync]` through `HasSettings` (CORE-11/12) and shown on the module's tab:
+Stored under `cfpll_settings[sync]` through `HasSettings` (CORE-11/12) and shown on the module's tab:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `rules` | `list<array{key: string, post_type: string, source: string}>` | `[]` | Each rule names a custom field meta `key`, a `post_type` (`""` for all translated post types, or a translated post type slug), and a `source` language (`"any"` for bidirectional sync from any translation, or a Polylang language slug for unidirectional sync from that language only). |
 
 ## Data stored
-Only `tkpll_settings[sync]`. No extra options, transients or post meta are written.
+Only `cfpll_settings[sync]`. No extra options, transients or post meta are written.
 
 ## Acceptance criteria
 Fixtures used below:
@@ -60,7 +60,7 @@ Fixtures used below:
 - **SYNC-06** [coexistence] Given Polylang's `options['sync']` already contains `post_meta`, `taxonomies` and `_thumbnail_id`, and `rules` contains `{ key: 'price', post_type: '', source: 'any' }` and `{ key: '_sku', post_type: '', source: 'any' }`, when `P_en` is saved or `price` is updated, then:
   - `price`, `_sku`, `_thumbnail_id` and any other public meta each have **exactly one** row on `P_fr` (no duplicate meta rows);
   - the number of `added_post_meta`, `updated_post_meta` and `deleted_post_meta` events on `P_fr` for `price` equals the number with the module off (SYNC adds no write of its own; `price` is already synced by Polylang, and Polylang's `copy()` deletes and re-adds multi-value keys on every save either way);
-  - Polylang's taxonomy sync and `_thumbnail_id` translation via `pll_translate_post_meta` work identically to Polylang without the toolkit.
+  - Polylang's taxonomy sync and `_thumbnail_id` translation via `pll_translate_post_meta` work identically to Polylang without Companion.
 
 **Security and settings**
 - **SYNC-07** [security] With a logged-in user, SYNC adds a rule key for a target only when that user can `edit_post` on the source and the target. With no logged-in user, it skips the check.
@@ -68,22 +68,22 @@ Fixtures used below:
   - Control assertion: an administrator's same edit updates `P_fr`.
   - Given no user is logged in (`wp_set_current_user( 0 )`, as in WP-CLI, cron or an import), when `update_post_meta( P_en, 'price', '40' )` runs, then `P_fr` and `P_ne` become `'40'`.
 - **SYNC-08** [security]
-  - On `admin.php?page=tkpll&tab=sync`, the tab displays a summary of what currently syncs and from which source (Polylang's active `options['sync']` items labelled as Polylang global settings, and each Toolkit rule showing meta key, post type scope and source language), plus accessible form controls (`<label>` for every input/select) to manage `rules`. Given Polylang's `post_meta` sync is on, a rule whose `source` is a language slug and whose key is public is shown with the warning "Polylang's Custom fields sync is on, so this field also syncs from every other language." Control assertion: with `post_meta` off, the same rule shows no warning.
+  - On `admin.php?page=cfpll&tab=sync`, the tab displays a summary of what currently syncs and from which source (Polylang's active `options['sync']` items labelled as Polylang global settings, and each Companion rule showing meta key, post type scope and source language), plus accessible form controls (`<label>` for every input/select) to manage `rules`. Given Polylang's `post_meta` sync is on, a rule whose `source` is a language slug and whose key is public is shown with the warning "Polylang's Custom fields sync is on, so this field also syncs from every other language." Control assertion: with `post_meta` off, the same rule shows no warning.
   - Given the tab is saved through `options.php`, `sanitize_settings()` stores only clean `rules` entries:
     - `key` is `trim( sanitize_text_field( ... ) )`; rows with an empty `key` are dropped;
-    - blocked internal keys (`_edit_lock`, `_edit_last`, `_wp_old_slug`, `_wp_old_date`, `_wp_trash_meta_status`, `_wp_trash_meta_time`, `_wp_desired_post_slug`, `_encloseme`, `_pingme`, `_wp_attached_file`, `_wp_attachment_metadata`, `_wp_attachment_backup_sizes`, `_wp_attachment_is_custom_header`, `_wp_attachment_image_alt`, and any `_tkpll_*` prefix) and keys Polylang syncs through its own checkboxes (`_thumbnail_id`, `_wp_page_template`) are rejected with an admin notice (`add_settings_error()`) and not stored;
+    - blocked internal keys (`_edit_lock`, `_edit_last`, `_wp_old_slug`, `_wp_old_date`, `_wp_trash_meta_status`, `_wp_trash_meta_time`, `_wp_desired_post_slug`, `_encloseme`, `_pingme`, `_wp_attached_file`, `_wp_attachment_metadata`, `_wp_attachment_backup_sizes`, `_wp_attachment_is_custom_header`, `_wp_attachment_image_alt`, and any `_cfpll_*` prefix) and keys Polylang syncs through its own checkboxes (`_thumbnail_id`, `_wp_page_template`) are rejected with an admin notice (`add_settings_error()`) and not stored;
     - rules whose `post_type` is neither `""` nor a translated post type (`pll_is_translated_post_type()`) are dropped;
     - `source` outside `'any'` or active Polylang language slugs falls back to `'any'`;
     - duplicate `(key, post_type)` entries are deduplicated (keeping the first);
     - unknown top-level or row keys are dropped, and `sanitize_settings()` returns its own output unchanged.
-  - A save without the `tkpll-options` nonce, or by a user without `manage_options`, changes nothing (CORE-12).
+  - A save without the `cfpll-options` nonce, or by a user without `manage_options`, changes nothing (CORE-12).
 
 **Module lifecycle and performance**
 - **SYNC-09** [coexistence]
   - The module is off by default, and `overlaps_pro()` is `true`, so it does not boot while `POLYLANG_PRO` is defined.
-  - With the module off (even if rules are saved in `tkpll_settings[sync]`), saving `P_en` or updating `price` leaves `P_fr` unchanged when Polylang's `post_meta` sync is off, and behaves identically to a site without the toolkit when `post_meta` sync is on.
+  - With the module off (even if rules are saved in `cfpll_settings[sync]`), saving `P_en` or updating `price` leaves `P_fr` unchanged when Polylang's `post_meta` sync is off, and behaves identically to a site without Companion when `post_meta` sync is on.
   - Control assertion: with the module on and the rule configured, the same edit syncs `price` to `P_fr`.
-- **SYNC-10** [performance] Given the module is on with configured rules, then each of these runs no database query from the module (`ToolkitForPolylang\` outside tests on the query call stack) and writes no option:
+- **SYNC-10** [performance] Given the module is on with configured rules, then each of these runs no database query from the module (`CompanionForPolylang\` outside tests on the query call stack) and writes no option:
   - a front-end request;
   - an admin request that neither saves a post nor writes post metadata;
   - saving a post of an untranslated post type, or saving a post with no translations.

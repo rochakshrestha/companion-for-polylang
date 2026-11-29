@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Toolkit for Polylang benchmark: the definition of done for every task.
+# Companion for Polylang benchmark: the definition of done for every task.
 # Protected file: changes need the spec-change label.
 #
 # Usage:
@@ -40,7 +40,7 @@ ENV_GATES=(3 4 6 7 8 11 12 13 14)
 mkdir -p build
 declare -a ROWS=()
 FAILED=0
-PLUGIN_CWD=wp-content/plugins/toolkit-for-polylang
+PLUGIN_CWD=wp-content/plugins/companion-for-polylang
 
 record() { # number, name, status, note
 	ROWS+=("| $1 | $2 | $3 | $4 |")

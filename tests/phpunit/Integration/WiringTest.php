@@ -4,16 +4,16 @@
  *
  * These cover plumbing rather than a spec criterion, so they carry no @spec tag.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Admin\Notices;
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Admin\Notices;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Polylang\Adapter;
 use WP_UnitTestCase;
 
 /**
@@ -51,7 +51,7 @@ class WiringTest extends WP_UnitTestCase {
 	 * Settings registers the option with a sanitizer and adds a "Settings" link.
 	 */
 	public function test_settings_registers_option_and_action_link(): void {
-		add_filter( 'tkpll_modules', '__return_empty_array', 0 ); // Only the unknown module is posted; no shipped module adds a switch.
+		add_filter( 'cfpll_modules', '__return_empty_array', 0 ); // Only the unknown module is posted; no shipped module adds a switch.
 		$settings = new Settings( new Plugin() );
 		$settings->hook();
 		$settings->register_setting();
@@ -60,7 +60,7 @@ class WiringTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'modules' => array() ), $clean );
 
 		$links = $settings->action_links( array( 'deactivate' => 'x' ) );
-		$this->assertStringContainsString( 'page=tkpll', $links[0] );
+		$this->assertStringContainsString( 'page=cfpll', $links[0] );
 		$this->assertSame( 'x', $links['deactivate'] );
 	}
 

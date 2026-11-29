@@ -2,13 +2,13 @@
 /**
  * Configurable module used by tests.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Fixtures;
+namespace CompanionForPolylang\Tests\Fixtures;
 
-use ToolkitForPolylang\Modules\ModuleInterface;
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Modules\ModuleInterface;
+use CompanionForPolylang\Polylang\Adapter;
 
 /**
  * Records how often register() ran.

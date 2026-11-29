@@ -1,12 +1,14 @@
-# Toolkit for Polylang
+# Companion for Polylang
 
 **Speak your visitors' language, without a premium budget.**
 
-Toolkit for Polylang is a free companion plugin for the free [Polylang](https://wordpress.org/plugins/polylang/) plugin. It adds the everyday extras a multilingual WordPress site needs, so a small business, blogger or non-profit can reach customers in their own language.
+Companion for Polylang is a free add-on for the free [Polylang](https://wordpress.org/plugins/polylang/) plugin. It adds the everyday extras a multilingual WordPress site needs, so a small business, blogger or non-profit can reach customers in their own language.
 
 > Not affiliated with or endorsed by WP SYNTEX, the makers of Polylang. For official premium support and advanced features see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-**Status: early development (0.1.0).** One-click duplication and translated media details are ready to try; the other features below are on the way. Download the zip from [Releases](https://github.com/rochakshrestha/polylang-toolkit/releases). Watch or star the repo to follow along.
+**Status: early development (0.1.0).** One-click duplication and translated media details are ready to try; the other features below are on the way. Download the zip from [Releases](https://github.com/rochakshrestha/companion-for-polylang/releases). Watch or star the repo to follow along.
+
+**Renamed:** this plugin was called Toolkit for Polylang up to 0.1.0. If you installed that release, activate Companion for Polylang first (your settings move over), then delete Toolkit for Polylang.
 
 **Requirements:** WordPress 6.8+, PHP 8.1+ and free Polylang 3.9+.
 
@@ -22,7 +24,7 @@ People trust and buy from sites in their own language. A site in your visitors' 
 
 Polylang is an excellent way to make a WordPress site multilingual, and its free version already does a lot. Running a site on free Polylang day to day still leaves some jobs to do by hand: translating URLs, copying content into each new language, keeping fields in step, and retyping image details for every language.
 
-Not every site has the budget for a premium licence. Personal sites, small shops, local clubs and non-profits often don't. Toolkit for Polylang is for sites that want to stay on free Polylang and still save time on these everyday jobs.
+Not every site has the budget for a premium licence. Personal sites, small shops, local clubs and non-profits often don't. Companion for Polylang is for sites that want to stay on free Polylang and still save time on these everyday jobs.
 
 **Running a commercial or business-critical site? Use [Polylang Pro](https://polylang.pro/).** It's the official, supported choice from the people who make Polylang, and it helps fund the plugin the whole community relies on.
 
@@ -40,7 +42,7 @@ Not every site has the budget for a premium licence. Personal sites, small shops
 
 - **Free and open source**, GPL-licensed, made for WordPress.org.
 - **Switch on only what you need.** Every feature has its own switch. Turn them all off and your site is exactly as it was.
-- **Safe for your site.** If Polylang is missing, the toolkit waits quietly and shows a notice. If you move to Polylang Pro, overlapping features step aside automatically.
+- **Safe for your site.** If Polylang is missing, Companion waits quietly and shows a notice. If you move to Polylang Pro, overlapping features step aside automatically.
 - **Respectful of Polylang.** Built only on free Polylang's public tools, with no Polylang Pro code inside.
 
 ## Coming later

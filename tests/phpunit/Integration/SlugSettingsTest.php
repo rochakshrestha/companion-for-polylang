@@ -2,23 +2,23 @@
 /**
  * Tests SLUG's settings, rewrite rule rebuilds and coexistence (docs/specs/slug.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Modules\HasSettings;
-use ToolkitForPolylang\Modules\Registry;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
-use ToolkitForPolylang\Tests\Fixtures\SlugSite;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Modules\Registry;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Tests\Fixtures\SlugSite;
 use WP_UnitTestCase;
 
 /**
- * The tab saves `tkpll_settings[_tab]` = `slug` plus `tkpll_settings[slug][bases][<type key>][<lang>]`
- * and `tkpll_settings[slug][x_default]`. A rejected base is reported with add_settings_error().
+ * The tab saves `cfpll_settings[_tab]` = `slug` plus `cfpll_settings[slug][bases][<type key>][<lang>]`
+ * and `cfpll_settings[slug][x_default]`. A rejected base is reported with add_settings_error().
  * Rewrite rule rebuilds are counted on WordPress's `generate_rewrite_rules` action.
  */
 class SlugSettingsTest extends WP_UnitTestCase {
@@ -53,7 +53,7 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * Saves the option the way options.php does: update_option() runs the registered sanitize callback.
 	 *
-	 * @param array<string, mixed> $posted Posted `tkpll_settings` value.
+	 * @param array<string, mixed> $posted Posted `cfpll_settings` value.
 	 * @return array<mixed> The stored option.
 	 */
 	private function save( array $posted ): array {
@@ -68,7 +68,7 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * Saves the SLUG tab and returns the stored SLUG settings.
 	 *
-	 * @param array<string, mixed> $fields Posted `tkpll_settings[slug]` value.
+	 * @param array<string, mixed> $fields Posted `cfpll_settings[slug]` value.
 	 * @return array<mixed>
 	 */
 	private function save_tab( array $fields ): array {
@@ -561,10 +561,10 @@ class SlugSettingsTest extends WP_UnitTestCase {
 		( new Plugin() )->boot();
 		$off = $this->snapshot();
 
-		add_filter( 'tkpll_modules', '__return_empty_array' );
+		add_filter( 'cfpll_modules', '__return_empty_array' );
 		( new Plugin() )->boot();
 		$without = $this->snapshot();
-		remove_filter( 'tkpll_modules', '__return_empty_array' );
+		remove_filter( 'cfpll_modules', '__return_empty_array' );
 
 		$this->assertSame( $without, $off );
 
@@ -621,7 +621,7 @@ class SlugSettingsTest extends WP_UnitTestCase {
 		( new Settings( $plugin ) )->render();
 		$html = (string) ob_get_clean();
 
-		$this->assertStringContainsString( 'name="tkpll_settings[_tab]" value="slug"', $html, 'control: the SLUG tab rendered' );
+		$this->assertStringContainsString( 'name="cfpll_settings[_tab]" value="slug"', $html, 'control: the SLUG tab rendered' );
 		$this->assertMatchesRegularExpression( '/\bdirectory\b/i', wp_strip_all_tags( $html ), 'the tab says only the directory mode is supported' );
 	}
 
@@ -658,7 +658,7 @@ class SlugSettingsTest extends WP_UnitTestCase {
 		$this->assertTrue( $this->slug_rules_have( $this->slug_stored_rules(), 'fr', 'produits' ), 'control: the bases have rules' );
 		$this->slug_reset_rebuilds();
 
-		do_action( 'deactivate_' . plugin_basename( TKPLL_FILE ), false );
+		do_action( 'deactivate_' . plugin_basename( CFPLL_FILE ), false );
 
 		$this->assertLessThanOrEqual( 1, $this->slug_rebuilds );
 		$rules = $this->slug_stored_rules();

@@ -1,26 +1,26 @@
 <?php
 /**
- * PHPUnit bootstrap: loads the WordPress test library, free Polylang, then the toolkit.
+ * PHPUnit bootstrap: loads the WordPress test library, free Polylang, then Companion.
  *
  * Runs inside wp-env's tests-cli container (WP_TESTS_DIR is set there).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
 // Composer autoloader: test fixtures and PHPUnit polyfills.
 require_once dirname( __DIR__, 2 ) . '/vendor/autoload.php';
 
-$tkpll_tests_dir = getenv( 'WP_TESTS_DIR' );
-if ( ! $tkpll_tests_dir ) {
-	$tkpll_tests_dir = '/wordpress-phpunit';
+$cfpll_tests_dir = getenv( 'WP_TESTS_DIR' );
+if ( ! $cfpll_tests_dir ) {
+	$cfpll_tests_dir = '/wordpress-phpunit';
 }
 
-if ( ! file_exists( $tkpll_tests_dir . '/includes/functions.php' ) ) {
-	fwrite( STDERR, "WordPress test library not found in {$tkpll_tests_dir}. Run inside wp-env: npm run test:php\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+if ( ! file_exists( $cfpll_tests_dir . '/includes/functions.php' ) ) {
+	fwrite( STDERR, "WordPress test library not found in {$cfpll_tests_dir}. Run inside wp-env: npm run test:php\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 	exit( 1 );
 }
 
-require_once $tkpll_tests_dir . '/includes/functions.php';
+require_once $cfpll_tests_dir . '/includes/functions.php';
 
 /*
  * A PHPUnit run is neither admin, cron nor WP-CLI, and the test database has no languages,
@@ -37,8 +37,8 @@ tests_add_filter(
 	static function () {
 		// Same path strings WordPress uses for active plugins, so require_once never loads a file twice.
 		require_once WP_PLUGIN_DIR . '/polylang/polylang.php';
-		require_once WP_PLUGIN_DIR . '/toolkit-for-polylang/toolkit-for-polylang.php';
+		require_once WP_PLUGIN_DIR . '/companion-for-polylang/companion-for-polylang.php';
 	}
 );
 
-require $tkpll_tests_dir . '/includes/bootstrap.php';
+require $cfpll_tests_dir . '/includes/bootstrap.php';

@@ -23,7 +23,7 @@ const PROTECTED = [
 	'playwright.config.ts',
 	'AGENTS.md',
 ];
-const PRODUCT = [ 'src/', 'toolkit-for-polylang.php', 'uninstall.php', 'assets/', 'languages/' ];
+const PRODUCT = [ 'src/', 'companion-for-polylang.php', 'uninstall.php', 'assets/', 'languages/' ];
 const BYPASS_LABELS = [ 'spec-change', 'bootstrap' ];
 
 const base = process.argv[ 2 ];

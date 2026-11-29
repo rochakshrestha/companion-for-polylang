@@ -2,13 +2,13 @@
 /**
  * Module with its own settings, used by tests.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Fixtures;
+namespace CompanionForPolylang\Tests\Fixtures;
 
-use ToolkitForPolylang\Modules\HasSettings;
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Polylang\Adapter;
 
 /**
  * Two settings: `color` (red, blue or green; default red) and `size` (1 to 10; default 1).
@@ -95,7 +95,7 @@ final class FakeSettingsModule implements HasSettings {
 	 */
 	public function render_settings( array $values, string $name_prefix ): void {
 		foreach ( array( 'color', 'size' ) as $key ) {
-			$field_id = 'tkpll-' . $this->id . '-' . $key;
+			$field_id = 'cfpll-' . $this->id . '-' . $key;
 			printf(
 				'<label for="%1$s">%2$s</label><input type="text" id="%1$s" name="%3$s" value="%4$s" />',
 				esc_attr( $field_id ),
