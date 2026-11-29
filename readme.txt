@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.2.0-dev
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,7 +42,7 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 
 == Changelog ==
 
-= 0.2.0 =
+= 0.1.1 =
 * Renamed from Toolkit for Polylang to Companion for Polylang, because another plugin already uses that name. If you installed Toolkit for Polylang 0.1.0: install and activate Companion for Polylang first, so your settings move over, then deactivate and delete Toolkit for Polylang. Companion for Polylang stays paused while the old plugin is active.
 
 = 0.1.0 =
