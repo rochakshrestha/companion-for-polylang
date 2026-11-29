@@ -422,6 +422,14 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * SYNC-10 in its own terms: with the module on and rules saved, no query of these requests is
+	 * issued from Companion code (a frame of `CompanionForPolylang\` outside the tests on its call
+	 * stack), and Companion code writes no option. Comparing the queries of a run with the module off
+	 * against a run with it on does not test that: the runs differ without any Companion query, e.g.
+	 * WordPress creates the first revision of a post on its first save and caches warm up between runs.
+	 * Each request is measured on its first run after boot, as in production where every request is a
+	 * fresh process, then once more.
+	 *
 	 * @spec SYNC-10
 	 * @group performance
 	 */
@@ -432,8 +440,7 @@ class SyncSettingsTest extends WP_UnitTestCase {
 		$log   = self::factory()->post->create( array( 'post_type' => self::$internal_log ) );
 		$this->login();
 
-		// Each state is measured right after a warm-up run, after the same kind of boot. Each save
-		// sets another menu_order, so it really writes; the numbers compare equal as N.
+		// Each save sets another menu_order, so it really writes.
 		$order = 1;
 		$save  = static function ( int $id ) use ( &$order ): void {
 			wp_update_post(
@@ -444,28 +451,135 @@ class SyncSettingsTest extends WP_UnitTestCase {
 			);
 		};
 
-		$this->boot_sync( false, $rules );
-		$front_off = $this->measure( fn() => $this->front_end_request( $group['en'] ) );
-		$admin_off = $this->measure( fn() => $this->plain_admin_request( $group['en'] ) );
-		$log_off   = $this->measure( fn() => $save( $log ) );
-		$solo_off  = $this->measure( fn() => $save( $solo ) );
-
 		$this->boot_sync( true, $rules );
 		$this->assert_sync_booted();
-		$front_on = $this->measure( fn() => $this->front_end_request( $group['en'] ) );
-		$admin_on = $this->measure( fn() => $this->plain_admin_request( $group['en'] ) );
-		$log_on   = $this->measure( fn() => $save( $log ) );
-		$solo_on  = $this->measure( fn() => $save( $solo ) );
 
-		$this->assertNotEmpty( $log_on, 'Control: the query recorder sees the save.' );
-		// Comparing the statements, not only their number, shows any extra query (or option write) in the diff.
-		$this->assertSame( $front_off, $front_on, 'Front-end request.' );
-		$this->assertSame( $admin_off, $admin_on, 'Admin request that neither saves a post nor writes post metadata.' );
-		$this->assertSame( $log_off, $log_on, 'Saving a post of an untranslated post type.' );
-		$this->assertSame( $solo_off, $solo_on, 'Saving a post with no translations.' );
+		// Each state: its name, then the request.
+		$states = array(
+			array( 'Front-end request', fn() => $this->front_end_request( $group['en'] ) ),
+			array( 'Admin request that neither saves a post nor writes post metadata', fn() => $this->plain_admin_request( $group['en'] ) ),
+			array( 'Saving a post of an untranslated post type', fn() => $save( $log ) ),
+			array( 'Saving a post with no translations', fn() => $save( $solo ) ),
+		);
+
+		$options = array();
+		$this->record_option_writes( $options );
+		foreach ( array( 'first', 'second' ) as $run ) {
+			foreach ( $states as list( $state, $request ) ) {
+				$queries = $this->attributed_queries( $request );
+				if ( 'Saving a post of an untranslated post type' === $state ) {
+					$this->assertNotSame( array(), $queries, 'Control: the query recorder sees the save.' );
+				}
+				$this->assertSame( array(), $this->from_companion( $queries ), $state . ', ' . $run . ' run: queries from Companion.' );
+			}
+		}
+		$this->stop_recording_option_writes();
+		$this->assertSame( array(), $options, 'Options written by Companion.' );
 
 		// Control: a matching write still syncs.
 		update_post_meta( $group['en'], 'price', '25' );
 		$this->assertSame( array( '25' ), $this->rows( $group['fr'], 'price' ) );
+	}
+
+	/**
+	 * Whether Companion code outside the tests is on the current call stack, and the stack.
+	 *
+	 * @return array{0: bool, 1: string}
+	 */
+	private static function companion_on_stack(): array {
+		$frames = array_map( 'strval', (array) wp_debug_backtrace_summary( null, 0, false ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary -- attributes each write to its caller.
+		$ours   = false;
+		foreach ( $frames as $frame ) {
+			if ( str_starts_with( $frame, 'CompanionForPolylang\\' ) && ! str_starts_with( $frame, 'CompanionForPolylang\\Tests\\' ) ) {
+				$ours = true;
+			}
+		}
+		return array( $ours, implode( ', ', $frames ) );
+	}
+
+	/**
+	 * Queries a callback runs, each with its call stack and whether Companion code outside the tests is on it.
+	 *
+	 * @param callable $run Callback.
+	 * @return array<int, array{sql: string, stack: string, ours: bool}>
+	 */
+	private function attributed_queries( callable $run ): array {
+		$queries  = array();
+		$recorder = static function ( $query ) use ( &$queries ) {
+			list( $ours, $stack ) = self::companion_on_stack();
+			$queries[]            = array(
+				'sql'   => (string) $query,
+				'stack' => $stack,
+				'ours'  => $ours,
+			);
+			return $query;
+		};
+		add_filter( 'query', $recorder, PHP_INT_MAX );
+		$run();
+		remove_filter( 'query', $recorder, PHP_INT_MAX );
+		return $queries;
+	}
+
+	/**
+	 * Queries issued from Companion code, each with its stack.
+	 *
+	 * @param array<int, array{sql: string, stack: string, ours: bool}> $queries Recorded queries.
+	 * @return string[]
+	 */
+	private function from_companion( array $queries ): array {
+		$out = array();
+		foreach ( $queries as $q ) {
+			if ( $q['ours'] ) {
+				$out[] = $q['sql'] . ' FROM ' . $q['stack'];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Option write recorders added by record_option_writes().
+	 *
+	 * @var array<string, callable>
+	 */
+	private array $option_recorders = array();
+
+	/**
+	 * Records each option Companion code adds, updates or deletes, with its stack, until stop_recording_option_writes().
+	 *
+	 * @param string[] $writes Receives the writes.
+	 */
+	private function record_option_writes( array &$writes ): void {
+		$note = static function ( string $what, string $option ) use ( &$writes ): void {
+			list( $ours, $stack ) = self::companion_on_stack();
+			if ( $ours ) {
+				$writes[] = $what . ' ' . $option . ' FROM ' . $stack;
+			}
+		};
+
+		$this->option_recorders = array(
+			'pre_update_option' => static function ( $value, $option ) use ( $note ) {
+				$note( 'update', (string) $option );
+				return $value;
+			},
+			'add_option'        => static function ( $option ) use ( $note ): void {
+				$note( 'add', (string) $option );
+			},
+			'delete_option'     => static function ( $option ) use ( $note ): void {
+				$note( 'delete', (string) $option );
+			},
+		);
+		add_filter( 'pre_update_option', $this->option_recorders['pre_update_option'], PHP_INT_MAX, 2 );
+		add_action( 'add_option', $this->option_recorders['add_option'], PHP_INT_MAX );
+		add_action( 'delete_option', $this->option_recorders['delete_option'], PHP_INT_MAX );
+	}
+
+	/**
+	 * Removes the recorders record_option_writes() added.
+	 */
+	private function stop_recording_option_writes(): void {
+		remove_filter( 'pre_update_option', $this->option_recorders['pre_update_option'], PHP_INT_MAX );
+		remove_action( 'add_option', $this->option_recorders['add_option'], PHP_INT_MAX );
+		remove_action( 'delete_option', $this->option_recorders['delete_option'], PHP_INT_MAX );
+		$this->option_recorders = array();
 	}
 }
