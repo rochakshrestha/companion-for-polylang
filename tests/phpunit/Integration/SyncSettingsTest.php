@@ -263,7 +263,7 @@ class SyncSettingsTest extends WP_UnitTestCase {
 		libxml_clear_errors();
 		$xpath = new \DOMXPath( $dom );
 
-		$missing = array();
+		$missing  = array();
 		$controls = $xpath->query( '//input[not(@type="hidden" or @type="submit" or @type="button" or @type="reset" or @type="image")] | //select | //textarea' );
 		foreach ( false === $controls ? array() : $controls as $control ) {
 			if ( ! $control instanceof \DOMElement ) {
