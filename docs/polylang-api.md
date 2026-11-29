@@ -79,7 +79,20 @@ Prefer these over anything else. Everything else goes through `src/Polylang/Adap
 | `pll_get_archive_url`, `pll_language_home_url`, `pll_language_search_url` | filter | links | |
 | `pll_check_canonical_url` | filter | frontend canonical redirect | |
 | `pll_rel_hreflang_attributes` | filter | `frontend/frontend-filters-links.php:246` | `( array $hreflangs )` — **the only way we change hreflang output**; never echo our own `<link rel="alternate" hreflang>` |
-| `pll_the_language_link` | filter | switcher | |
+| `pll_the_language_link` | filter | `Switcher/Element/Abstract_Element.php:273` | `( $url, $slug, $locale )` |
+| `pll_inserted_term_language` | filter | `term-slug.php` (via `crud-terms.php:97,310`) | `( null, $taxonomy, $slug )` — language of a term being saved; decides whether Polylang suffixes a colliding term slug |
+
+**hreflang.** Printed by `PLL_Frontend_Filters_Links::wp_head()` (`frontend/frontend-filters-links.php:199`, `wp_head` priority 1), skipped on paged views, only when more than one URL exists. URLs come from `PLL_Frontend_Links::get_translation_url()` (`frontend/frontend-links.php:42`): `pll_pre_translation_url` → `get_permalink()` / `get_term_link()` / `get_archive_url()` (archives: the *current* URL with the language switched, then `pll_get_archive_url`) → `pll_translation_url`. Keys are the locale's language part (country kept only when two languages share it). **`x-default`** is added only on the front page, with `hide_default` off and `force_lang` < 3, pointing at the site root (lines 234-238). The language switcher uses the same `get_translation_url()`.
+
+**Canonical redirect.** `PLL_Canonical::check_canonical_url()` (`frontend/canonical.php:65`, `template_redirect` priority 4) runs WordPress `redirect_canonical()`, switches the language in the result, applies `pll_check_canonical_url` `( $redirect_url, PLL_Language $language )` (line 146; `false` or an unchanged URL means no redirect) and redirects with 301.
+
+**Rewrite rules.** `PLL_Links_Permalinks` builds the list `pll_rewrite_rules` `( array $types )` (`links-permalinks.php:204`; translated post types and taxonomies plus date, root, comments, search, author). `PLL_Links_Directory::rewrite_rules()` (`links-directory.php:174`) prefixes each `<type>_rewrite_rules` rule with the language alternation and keeps the unprefixed rule; `hide_default` drops the default language from the prefix. Free Polylang **never changes a post type's or taxonomy's rewrite slug**.
+
+**Slugs.** Free Polylang has no hook on post slugs (uniqueness is WordPress core's). For terms, `PLL_Term_Slug` (`term-slug.php`, through `pre_term_slug`) appends `-<lang>` when the slug is already used by another term, so two translations cannot share a term slug.
+
+**Sitemaps and SEO plugins.** Core sitemaps: `modules/sitemaps/` clones the sitemap rewrite rules per language and wraps each provider (one sitemap per language, URLs from `get_permalink()` / `get_term_link()`). Yoast (`integrations/wpseo/`, only with `WPSEO_VERSION`): language filtering of its sitemap queries, archive URLs per language, OpenGraph alternate locales, a front-page canonical fix; Yoast prints no hreflang. **No Rank Math integration exists in free 3.9.1.**
+
+**URL modes.** `force_lang`: 0 language from content, 1 directory, 2 subdomain, 3 domains (`model.php:450`). `hide_default`: no prefix for the default language.
 
 ### Settings / admin
 `pll_settings_modules`, `pll_settings_tabs`, `pll_settings_active_tab_{tab}`, `pll_admin_current_language`, `pll_can_display_notice`.
