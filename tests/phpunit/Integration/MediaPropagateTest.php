@@ -150,7 +150,6 @@ class MediaPropagateTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-01
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_with_media_support_off_the_module_does_nothing_and_its_tab_says_so(): void {
 		$group = $this->media_group();
@@ -186,7 +185,6 @@ class MediaPropagateTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider channels_and_fields
 	 * @spec MEDIA-02
-	 * @group pending
 	 *
 	 * @param string $channel Edit screen.
 	 * @param string $field   Edited value.
@@ -210,7 +208,6 @@ class MediaPropagateTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-02
-	 * @group pending
 	 */
 	public function test_translations_are_peers(): void {
 		$group = $this->media_group();
@@ -226,7 +223,6 @@ class MediaPropagateTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-02
-	 * @group pending
 	 */
 	public function test_empty_values_follow_the_same_rule(): void {
 		$empty_alt        = self::$a_values;
@@ -254,7 +250,6 @@ class MediaPropagateTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-02
-	 * @group pending
 	 */
 	public function test_special_characters_are_propagated_byte_for_byte(): void {
 		$group = $this->media_group();
@@ -271,7 +266,6 @@ class MediaPropagateTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-03
-	 * @group pending
 	 */
 	public function test_one_edit_writes_each_changed_field_once_and_never_loops(): void {
 		$group = $this->media_group( self::$ne_values );
@@ -352,7 +346,6 @@ class MediaPropagateTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-03
-	 * @group pending
 	 */
 	public function test_with_propagate_off_an_edit_changes_only_the_edited_item(): void {
 		$group = $this->media_group();
@@ -382,7 +375,6 @@ class MediaPropagateTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-04
 	 * @group security
-	 * @group pending
 	 */
 	public function test_only_translations_the_user_can_edit_are_written(): void {
 		$admin  = $this->login();
