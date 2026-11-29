@@ -35,6 +35,7 @@ class MediaAjaxSmokeTest extends MediaAjaxTest {
 			unset( $e );
 		}
 
-		$this->assertSame( 'New value', $this->value( $group['en'], $field ) );
+		$this->assertNotFalse( has_action( 'wp_ajax_save-attachment' ), 'The core ajax handler is not hooked.' );
+		$this->assertSame( 'New value', $this->value( $group['en'], $field ), 'Ajax response: ' . $this->_last_response );
 	}
 }

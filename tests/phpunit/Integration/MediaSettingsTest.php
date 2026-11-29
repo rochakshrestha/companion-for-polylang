@@ -267,6 +267,19 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Runs a callback once to warm the caches it reads, then returns the statements of a second run.
+	 * Measuring right after a warm-up keeps one request's cache state from leaking into the next
+	 * (go_to() leaves the admin's option caches cold).
+	 *
+	 * @param callable $run Callback.
+	 * @return string[]
+	 */
+	protected function measure( callable $run ): array {
+		$run();
+		return $this->queries( $run );
+	}
+
+	/**
 	 * A front-end view of an attachment page and a post.
 	 *
 	 * @param int $attachment Attachment.
@@ -310,22 +323,23 @@ class MediaSettingsTest extends WP_UnitTestCase {
 		$id       = $group['en'];
 		$this->login();
 
-		// Warm caches, then measure each state on the same attachment right after the same kind of boot.
-		// Each save sets another menu_order, so it really writes; the numbers compare equal as N.
-		$this->plain_admin_request( $id );
-		$this->front_end_request( $id );
-		$this->save_menu_order( $id, 2 );
+		// Each state is measured on the same attachment, right after a warm-up run, after the same kind
+		// of boot. Each save sets another menu_order, so it really writes; the numbers compare equal as N.
+		$order = 1;
+		$save  = function () use ( $id, &$order ): void {
+			$this->save_menu_order( $id, ++$order );
+		};
 
 		$this->boot_media( false, $settings );
-		$admin_off = $this->queries( fn() => $this->plain_admin_request( $id ) );
-		$front_off = $this->queries( fn() => $this->front_end_request( $id ) );
-		$save_off  = $this->queries( fn() => $this->save_menu_order( $id, 3 ) );
+		$admin_off = $this->measure( fn() => $this->plain_admin_request( $id ) );
+		$front_off = $this->measure( fn() => $this->front_end_request( $id ) );
+		$save_off  = $this->measure( $save );
 
 		$this->boot_media( true, $settings );
 		$this->assert_media_booted();
-		$admin_on = $this->queries( fn() => $this->plain_admin_request( $id ) );
-		$front_on = $this->queries( fn() => $this->front_end_request( $id ) );
-		$save_on  = $this->queries( fn() => $this->save_menu_order( $id, 4 ) );
+		$admin_on = $this->measure( fn() => $this->plain_admin_request( $id ) );
+		$front_on = $this->measure( fn() => $this->front_end_request( $id ) );
+		$save_on  = $this->measure( $save );
 
 		// Comparing the statements, not only their number, shows any extra query in the failure diff.
 		$this->assertSame( $admin_off, $admin_on, 'Admin request with nothing to do.' );
