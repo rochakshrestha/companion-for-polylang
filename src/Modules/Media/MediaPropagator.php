@@ -78,8 +78,8 @@ final class MediaPropagator {
 	 */
 	public function register(): void {
 		add_action( 'attachment_updated', array( $this, 'on_attachment_updated' ), 10, 3 );
-		add_filter( 'update_post_metadata', array( $this, 'capture_previous_alt' ), 999, 3 );
-		add_filter( 'add_post_metadata', array( $this, 'capture_previous_alt' ), 999, 3 );
+		add_filter( 'update_post_metadata', array( $this, 'capture_previous_alt' ), 999, 5 );
+		add_filter( 'add_post_metadata', array( $this, 'capture_previous_alt' ), 999, 5 );
 		add_action( 'added_post_meta', array( $this, 'on_alt_written' ), 10, 4 );
 		add_action( 'updated_post_meta', array( $this, 'on_alt_written' ), 10, 4 );
 	}
@@ -145,21 +145,36 @@ final class MediaPropagator {
 	/**
 	 * Captures the previous alt text before WordPress inserts or updates `_wp_attachment_image_alt`.
 	 *
-	 * @param mixed  $check     Current short-circuit value.
-	 * @param int    $object_id Post ID.
-	 * @param string $meta_key  Meta key.
+	 * @param mixed $check      Current short-circuit value.
+	 * @param mixed $object_id  Post ID.
+	 * @param mixed $meta_key   Meta key.
+	 * @param mixed $meta_value New meta value (unslashed).
+	 * @param mixed $prev_value Previous value to match, update only (WordPress skips a same-value write only without it).
 	 * @return mixed Unmodified `$check`.
 	 */
-	public function capture_previous_alt( $check, int $object_id, string $meta_key ) {
-		if ( null !== $check || self::ALT_META_KEY !== $meta_key || ! $this->can_propagate() ) {
+	public function capture_previous_alt( $check, $object_id = 0, $meta_key = '', $meta_value = null, $prev_value = '' ) {
+		$object_id = (int) $object_id;
+		if ( null !== $check || self::ALT_META_KEY !== $meta_key || $object_id <= 0 || ! $this->can_propagate() ) {
 			return $check;
 		}
 		if ( 'attachment' !== get_post_type( $object_id ) ) {
 			return $check;
 		}
 
-		$old                          = get_post_meta( $object_id, self::ALT_META_KEY, true );
-		$this->prev_alt[ $object_id ] = is_string( $old ) ? $old : '';
+		$old = get_post_meta( $object_id, self::ALT_META_KEY, true );
+		$old = is_string( $old ) ? $old : '';
+		if (
+			'update_post_metadata' === current_filter()
+			&& is_string( $meta_value )
+			&& $meta_value === $old
+			&& empty( $prev_value )
+			&& 1 === count( (array) get_post_meta( $object_id, self::ALT_META_KEY, false ) )
+		) {
+			// WordPress skips a write of the stored value, so no `*_post_meta` action would consume the entry.
+			unset( $this->prev_alt[ $object_id ] );
+			return $check;
+		}
+		$this->prev_alt[ $object_id ] = $old;
 
 		return $check;
 	}

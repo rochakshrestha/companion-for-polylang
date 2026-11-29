@@ -65,11 +65,11 @@ final class MediaBulkAction {
 	/**
 	 * Adds the bulk action to the Media list dropdown when media translation is enabled.
 	 *
-	 * @param array<string, string> $actions Existing bulk actions.
-	 * @return array<string, string>
+	 * @param mixed $actions Existing bulk actions.
+	 * @return mixed
 	 */
-	public function register_action( array $actions ): array {
-		if ( ! $this->polylang->media_support() ) {
+	public function register_action( $actions ) {
+		if ( ! is_array( $actions ) || ! $this->polylang->media_support() ) {
 			return $actions;
 		}
 
@@ -80,12 +80,13 @@ final class MediaBulkAction {
 	/**
 	 * Creates missing translations for the selected attachments.
 	 *
-	 * @param string $redirect_to Redirect URL.
-	 * @param string $action      Bulk action name.
-	 * @param int[]  $post_ids    Selected post IDs.
+	 * @param mixed $redirect_to Redirect URL.
+	 * @param mixed $action      Bulk action name.
+	 * @param mixed $post_ids    Selected post IDs.
+	 * @return mixed
 	 */
-	public function handle_action( string $redirect_to, string $action, array $post_ids ): string {
-		if ( self::ACTION !== $action || ! $this->polylang->media_support() ) {
+	public function handle_action( $redirect_to, $action = '', $post_ids = array() ) {
+		if ( self::ACTION !== $action || ! is_string( $redirect_to ) || ! $this->polylang->media_support() ) {
 			return $redirect_to;
 		}
 
@@ -96,7 +97,7 @@ final class MediaBulkAction {
 		}
 
 		$created = 0;
-		$ids     = array_unique( array_map( 'intval', $post_ids ) );
+		$ids     = array_unique( array_map( 'intval', array_filter( (array) $post_ids, 'is_numeric' ) ) );
 		foreach ( $ids as $post_id ) {
 			if ( $post_id <= 0 ) {
 				continue;
@@ -121,10 +122,13 @@ final class MediaBulkAction {
 	/**
 	 * Registers the query arg as removable by WordPress after the notice renders.
 	 *
-	 * @param string[] $args Removable query args.
-	 * @return string[]
+	 * @param mixed $args Removable query args.
+	 * @return mixed
 	 */
-	public function removable_query_args( array $args ): array {
+	public function removable_query_args( $args ) {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
 		$args[] = self::QUERY_ARG;
 		return $args;
 	}
@@ -133,6 +137,10 @@ final class MediaBulkAction {
 	 * Prints the result notice after the bulk action redirects back to the Media list.
 	 */
 	public function admin_notices(): void {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen instanceof \WP_Screen || 'upload' !== $screen->id ) {
+			return;
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- display-only count from redirect query arg; checked for scalar and sanitized with absint().
 		$raw = isset( $_GET[ self::QUERY_ARG ] ) ? wp_unslash( $_GET[ self::QUERY_ARG ] ) : null;
 		if ( ! is_scalar( $raw ) ) {
