@@ -24,7 +24,7 @@ if ( ! existsSync( file ) ) {
 const xml = readFileSync( file, 'utf8' );
 let statements = 0;
 let covered = 0;
-// <file name="/var/www/html/wp-content/plugins/toolkit-for-polylang/src/Plugin.php"> … <metrics … statements="N" coveredstatements="M" …/>
+// <file name="/var/www/html/wp-content/plugins/companion-for-polylang/src/Plugin.php"> … <metrics … statements="N" coveredstatements="M" …/>
 const fileRe = /<file name="([^"]+)">([\s\S]*?)<\/file>/g;
 for ( const m of xml.matchAll( fileRe ) ) {
 	if ( ! /\/src\//.test( m[ 1 ] ) || /\/src\/autoload\.php$/.test( m[ 1 ] ) ) {

@@ -3,10 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 
 /** Host path of the development site's debug log; see .wp-env.json and bin/wp-env-after-start.sh. */
 export const DEBUG_LOG =
-	process.env.TKPLL_DEBUG_LOG && process.env.TKPLL_DEBUG_LOG !== 'off' ? process.env.TKPLL_DEBUG_LOG : 'build/wp-debug/debug.log';
+	process.env.CFPLL_DEBUG_LOG && process.env.CFPLL_DEBUG_LOG !== 'off' ? process.env.CFPLL_DEBUG_LOG : 'build/wp-debug/debug.log';
 
 /** The same file as the site sees it (WP_DEBUG_LOG of the development environment). */
-export const SITE_DEBUG_LOG = '/var/www/html/wp-content/plugins/toolkit-for-polylang/build/wp-debug/debug.log';
+export const SITE_DEBUG_LOG = '/var/www/html/wp-content/plugins/companion-for-polylang/build/wp-debug/debug.log';
 
 /** Written by classic.setup.ts so classic.teardown.ts can restore the block theme. */
 export const PREVIOUS_THEME_FILE = 'build/e2e/previous-theme';

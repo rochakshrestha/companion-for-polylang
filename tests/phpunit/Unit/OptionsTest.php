@@ -2,12 +2,12 @@
 /**
  * Tests for settings handling.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Unit;
+namespace CompanionForPolylang\Tests\Unit;
 
-use ToolkitForPolylang\Options;
+use CompanionForPolylang\Options;
 use WP_UnitTestCase;
 
 /**

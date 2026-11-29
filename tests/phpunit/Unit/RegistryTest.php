@@ -2,15 +2,15 @@
 /**
  * Tests for the module registry.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Unit;
+namespace CompanionForPolylang\Tests\Unit;
 
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Modules\Registry;
-use ToolkitForPolylang\Polylang\Adapter;
-use ToolkitForPolylang\Tests\Fixtures\FakeModule;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\Registry;
+use CompanionForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Tests\Fixtures\FakeModule;
 use WP_UnitTestCase;
 
 /**

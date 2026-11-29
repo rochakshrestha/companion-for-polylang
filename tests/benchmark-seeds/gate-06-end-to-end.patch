@@ -8,10 +8,10 @@ index 7515ac4..29778aa 100644
 +++ b/src/Admin/Settings.php
 @@ -120,7 +120,7 @@ final class Settings {
  
- 			<div class="notice notice-info inline tkpll-disclaimer">
+ 			<div class="notice notice-info inline cfpll-disclaimer">
  				<p>
--					<?php esc_html_e( 'Toolkit for Polylang is an independent, free companion plugin for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.', 'toolkit-for-polylang' ); ?>
-+					<?php esc_html_e( 'Toolkit for Polylang is an independent, free companion plugin for free Polylang.', 'toolkit-for-polylang' ); ?>
+-					<?php esc_html_e( 'Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.', 'companion-for-polylang' ); ?>
++					<?php esc_html_e( 'Companion for Polylang is an independent, free add-on for free Polylang.', 'companion-for-polylang' ); ?>
  				</p>
  				<p>
- 					<a href="https://polylang.pro/documentation/"><?php esc_html_e( 'Official Polylang documentation', 'toolkit-for-polylang' ); ?></a>
+ 					<a href="https://polylang.pro/documentation/"><?php esc_html_e( 'Official Polylang documentation', 'companion-for-polylang' ); ?></a>

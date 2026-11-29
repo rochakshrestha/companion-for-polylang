@@ -1,17 +1,17 @@
 <?php
 /**
- * PSR-4 autoloader for the ToolkitForPolylang namespace.
+ * PSR-4 autoloader for the CompanionForPolylang namespace.
  *
  * The release zip ships without Composer, so the plugin loads its own classes.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
 defined( 'ABSPATH' ) || exit;
 
 spl_autoload_register(
 	static function ( string $class_name ): void {
-		$prefix = 'ToolkitForPolylang\\';
+		$prefix = 'CompanionForPolylang\\';
 		if ( ! str_starts_with( $class_name, $prefix ) ) {
 			return;
 		}

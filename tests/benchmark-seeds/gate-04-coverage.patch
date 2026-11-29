@@ -13,10 +13,10 @@ index 0000000..5ab3439
 +/**
 + * Benchmark self-test seed: code no test runs.
 + *
-+ * @package ToolkitForPolylang
++ * @package CompanionForPolylang
 + */
 +
-+namespace ToolkitForPolylang;
++namespace CompanionForPolylang;
 +
 +defined( 'ABSPATH' ) || exit;
 +

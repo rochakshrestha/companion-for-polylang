@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs after `wp-env start` (see .wp-env.json lifecycleScripts).
-# Activates Polylang + the toolkit in both environments, sets pretty permalinks and
+# Activates Polylang + Companion in both environments, sets pretty permalinks and
 # creates English/French/Nepali so `pll_init` fires and Polylang's setup wizard stays out of the way.
 set -euo pipefail
 
@@ -12,7 +12,7 @@ chmod 0777 build/wp-debug
 chmod 0666 build/wp-debug/debug.log
 
 for env in cli tests-cli; do
-	npx wp-env run "$env" wp plugin activate polylang toolkit-for-polylang
+	npx wp-env run "$env" wp plugin activate polylang companion-for-polylang
 	npx wp-env run "$env" wp rewrite structure '/%postname%/' --hard
 	# PLL()->model->add_language() maps to Model\Languages::add() in Polylang 3.9.1 (see docs/polylang-api.md). Idempotent.
 	npx wp-env run "$env" wp transient delete pll_activation_redirect || true

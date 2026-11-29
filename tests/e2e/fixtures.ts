@@ -34,10 +34,10 @@ function newLines( file: string, offset: number ): string[] {
 
 type Options = { allowedConsoleErrors: RegExp[] };
 
-export const test = base.extend< Options & { tkpllGuards: void } >( {
+export const test = base.extend< Options & { cfpllGuards: void } >( {
 	allowedConsoleErrors: [ [], { option: true } ],
 
-	tkpllGuards: [
+	cfpllGuards: [
 		async ( { page, allowedConsoleErrors }, use ) => {
 			const errors: string[] = [];
 			page.on( 'console', ( message ) => {
@@ -53,11 +53,11 @@ export const test = base.extend< Options & { tkpllGuards: void } >( {
 			const problems: string[] = [];
 			const unexpected = errors.filter( ( e ) => ! allowedConsoleErrors.some( ( re ) => re.test( e ) ) );
 			if ( unexpected.length ) {
-				problems.push( `tkpll-fixture: browser console errors: ${ unexpected.join( ' | ' ) }` );
+				problems.push( `cfpll-fixture: browser console errors: ${ unexpected.join( ' | ' ) }` );
 			}
 			const logged = newLines( DEBUG_LOG, offset );
 			if ( logged.length ) {
-				problems.push( `tkpll-fixture: new debug.log lines (${ DEBUG_LOG }): ${ logged.join( ' | ' ) }` );
+				problems.push( `cfpll-fixture: new debug.log lines (${ DEBUG_LOG }): ${ logged.join( ' | ' ) }` );
 			}
 			expect( problems, problems.join( '\n' ) ).toEqual( [] );
 		},

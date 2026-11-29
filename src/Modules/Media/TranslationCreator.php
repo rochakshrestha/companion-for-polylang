@@ -2,12 +2,12 @@
 /**
  * Creates missing translations for an attachment through Polylang's API.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Modules\Media;
+namespace CompanionForPolylang\Modules\Media;
 
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
 

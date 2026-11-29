@@ -2,13 +2,13 @@
 /**
  * Tests for admin notice messages.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Unit;
+namespace CompanionForPolylang\Tests\Unit;
 
-use ToolkitForPolylang\Admin\Notices;
-use ToolkitForPolylang\Dependency;
+use CompanionForPolylang\Admin\Notices;
+use CompanionForPolylang\Dependency;
 use WP_UnitTestCase;
 
 /**
@@ -33,7 +33,7 @@ class NoticesTest extends WP_UnitTestCase {
 		$notice = Notices::message( Dependency::TOO_OLD, array() );
 
 		$this->assertNotNull( $notice );
-		$this->assertStringContainsString( TKPLL_MIN_POLYLANG, $notice['message'] );
+		$this->assertStringContainsString( CFPLL_MIN_POLYLANG, $notice['message'] );
 	}
 
 	/**
@@ -47,5 +47,17 @@ class NoticesTest extends WP_UnitTestCase {
 		$this->assertNotNull( $notice );
 		$this->assertSame( 'info', $notice['type'] );
 		$this->assertStringContainsString( 'Duplication, Slugs', $notice['message'] );
+	}
+
+	/**
+	 * @spec CORE-14
+	 * @group coexistence
+	 */
+	public function test_former_plugin_active_asks_to_remove_it(): void {
+		$notice = Notices::message( Dependency::LEGACY, array() );
+
+		$this->assertNotNull( $notice );
+		$this->assertSame( 'error', $notice['type'] );
+		$this->assertStringContainsString( 'Toolkit for Polylang', $notice['message'] );
 	}
 }

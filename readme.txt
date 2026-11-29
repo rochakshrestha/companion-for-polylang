@@ -1,10 +1,10 @@
-=== Toolkit for Polylang ===
+=== Companion for Polylang ===
 Contributors: TODO-wporg-username
 Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.1.0
+Stable tag: 0.2.0-dev
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,11 +12,11 @@ Essential extras for free Polylang: translated slugs, content duplication, field
 
 == Description ==
 
-Toolkit for Polylang is a free companion plugin for the free Polylang plugin. Each feature is a module you can switch on or off; with every module off, your site behaves exactly as it does without the toolkit.
+Companion for Polylang is a free add-on for the free Polylang plugin. Each feature is a module you can switch on or off; with every module off, your site behaves exactly as it does without Companion.
 
 **This plugin is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.** For official premium support and advanced features, see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-This early version has two modules, both off until you switch them on under Languages > Toolkit:
+This early version has two modules, both off until you switch them on under Languages > Companion:
 
 * **Content duplication.** When you click Polylang's "+" to add a translation, the new post opens with the original's title, content and excerpt. Images, galleries, synced patterns and links to your own posts point to their translations where those exist. Works in the block and the classic editor.
 * **Improved media.** Edits to an image's title, alt text, caption or description carry over to its translations that still have the old value. Optionally, new uploads get a translation in every language, and a bulk action creates the missing ones for existing media. Needs Polylang's media translation turned on.
@@ -26,8 +26,8 @@ Planned modules: translated URL slugs and per-field synchronization.
 == Installation ==
 
 1. Install and activate the free Polylang plugin.
-2. Upload and activate Toolkit for Polylang.
-3. Open Languages > Toolkit to switch modules on.
+2. Upload and activate Companion for Polylang.
+3. Open Languages > Companion to switch modules on.
 
 == Frequently Asked Questions ==
 
@@ -41,6 +41,9 @@ Modules that overlap with Polylang Pro stay off while Polylang Pro is active, an
 No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 
 == Changelog ==
+
+= 0.2.0 =
+* Renamed from Toolkit for Polylang to Companion for Polylang, because another plugin already uses that name. If you installed Toolkit for Polylang 0.1.0: install and activate Companion for Polylang first, so your settings move over, then deactivate and delete Toolkit for Polylang. Companion for Polylang stays paused while the old plugin is active.
 
 = 0.1.0 =
 * New: Content duplication module. Fills a new translation with the original's title, content and excerpt, with media and links mapped to their translations.

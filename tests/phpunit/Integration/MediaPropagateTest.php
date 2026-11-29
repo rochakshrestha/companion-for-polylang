@@ -2,12 +2,12 @@
 /**
  * Tests the MEDIA module's scope switch and the propagation of edits (docs/specs/media.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Tests\Fixtures\MediaSite;
+use CompanionForPolylang\Tests\Fixtures\MediaSite;
 use WP_UnitTestCase;
 
 /**

@@ -2,20 +2,20 @@
 /**
  * Plugin entry point.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang;
+namespace CompanionForPolylang;
 
-use ToolkitForPolylang\Admin\Notices;
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Modules\Registry;
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Admin\Notices;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Modules\Registry;
+use CompanionForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Wires the toolkit into WordPress.
+ * Wires Companion into WordPress.
  *
  * Boot sequence:
  * 1. File load: hook() adds callbacks only. No Polylang assumptions.
@@ -65,9 +65,12 @@ final class Plugin {
 	}
 
 	/**
-	 * Adds the top-level hooks. Safe to call when Polylang is absent.
+	 * Adds the top-level hooks, and in admin moves settings stored under the former name. Safe to call when Polylang is absent.
 	 */
 	public function hook(): void {
+		if ( is_admin() ) {
+			Migration::run();
+		}
 		add_action( 'pll_init', array( $this, 'boot' ), 10, 0 );
 		add_action( 'plugins_loaded', array( $this, 'admin' ), 20, 0 );
 	}
@@ -85,11 +88,11 @@ final class Plugin {
 		$this->registry()->boot( $settings['modules'], $status, $this->adapter );
 
 		/**
-		 * Fires after the toolkit has booted its enabled modules.
+		 * Fires after Companion has booted its enabled modules.
 		 *
 		 * @param Plugin $plugin The plugin instance.
 		 */
-		do_action( 'tkpll_booted', $this );
+		do_action( 'cfpll_booted', $this );
 	}
 
 	/**

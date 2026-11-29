@@ -1,5 +1,5 @@
 Gate: 6
-Expect: tkpll-fixture: new debug\.log lines.*tkpll selftest notice
+Expect: cfpll-fixture: new debug\.log lines.*cfpll selftest notice
 Why: The settings page raises a PHP notice; the e2e fixture must catch it in the site's debug log.
 
 diff --git a/src/Admin/Settings.php b/src/Admin/Settings.php
@@ -7,6 +7,6 @@ diff --git a/src/Admin/Settings.php b/src/Admin/Settings.php
 +++ b/src/Admin/Settings.php
 @@ -146,3 +146,4 @@ final class Settings {
 
-+		trigger_error( 'tkpll selftest notice', E_USER_NOTICE );
++		trigger_error( 'cfpll selftest notice', E_USER_NOTICE );
  		$tab = $this->current_tab();
  		?>

@@ -12,10 +12,10 @@ index 0000000..77fa149
 +/**
 + * Benchmark self-test seed.
 + *
-+ * @package ToolkitForPolylang
++ * @package CompanionForPolylang
 + */
 +
-+namespace ToolkitForPolylang\Tests\Unit;
++namespace CompanionForPolylang\Tests\Unit;
 +
 +use WP_UnitTestCase;
 +

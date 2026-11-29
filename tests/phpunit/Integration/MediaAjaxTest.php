@@ -2,12 +2,12 @@
 /**
  * Tests MEDIA propagation from the media modal (`wp_ajax_save-attachment`, docs/specs/media.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Tests\Fixtures\MediaSite;
+use CompanionForPolylang\Tests\Fixtures\MediaSite;
 use WP_Ajax_UnitTestCase;
 use WPAjaxDieContinueException;
 

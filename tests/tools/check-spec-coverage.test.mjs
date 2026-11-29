@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const script = join( dirname( fileURLToPath( import.meta.url ) ), '../../bin/check-spec-coverage.mjs' );
 
 function run( files ) {
-	const root = mkdtempSync( join( tmpdir(), 'tkpll-spec-' ) );
+	const root = mkdtempSync( join( tmpdir(), 'cfpll-spec-' ) );
 	for ( const [ path, content ] of Object.entries( files ) ) {
 		mkdirSync( dirname( join( root, path ) ), { recursive: true } );
 		writeFileSync( join( root, path ), content );

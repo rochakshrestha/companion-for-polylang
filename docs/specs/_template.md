@@ -19,10 +19,10 @@ Every entry must already be listed in `docs/polylang-api.md`. WordPress core hoo
 | `pll_example` | … |
 
 ## Settings
-Keys under `tkpll_settings`, with type and default. "None beyond the on/off switch" is a valid answer.
+Keys under `cfpll_settings`, with type and default. "None beyond the on/off switch" is a valid answer.
 
 ## Data stored
-Every option, transient and meta key the module writes (all prefixed `tkpll_` or `_tkpll_`), so uninstall can be checked. "None" is a valid answer.
+Every option, transient and meta key the module writes (all prefixed `cfpll_` or `_cfpll_`), so uninstall can be checked. "None" is a valid answer.
 
 ## Acceptance criteria
 One observable behaviour per criterion, written as Given / When / Then, with exact values where

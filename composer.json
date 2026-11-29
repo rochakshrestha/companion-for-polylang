@@ -1,5 +1,5 @@
 {
-	"name": "rochakshrestha/polylang-toolkit",
+	"name": "rochakshrestha/companion-for-polylang",
 	"description": "Essential extras for free Polylang. Not affiliated with WP SYNTEX / Polylang.",
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
@@ -19,7 +19,7 @@
 	},
 	"autoload-dev": {
 		"psr-4": {
-			"ToolkitForPolylang\\Tests\\": "tests/phpunit/"
+			"CompanionForPolylang\\Tests\\": "tests/phpunit/"
 		}
 	},
 	"config": {

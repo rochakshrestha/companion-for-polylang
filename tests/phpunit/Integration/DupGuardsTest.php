@@ -2,15 +2,15 @@
 /**
  * Tests the DUP module's coexistence, security and performance guards (docs/specs/dup.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
-use ToolkitForPolylang\Tests\Fixtures\DupSite;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Tests\Fixtures\DupSite;
 use WP_UnitTestCase;
 use WPDieException;
 
@@ -308,13 +308,13 @@ class DupGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * DUP-13 in its own terms: with the module on, no query of an admin request that is not a
-	 * new-translation request, nor of a front-end request, is issued from toolkit code (a frame of
-	 * `ToolkitForPolylang\` outside the tests on its call stack). Each request is measured on its first
+	 * new-translation request, nor of a front-end request, is issued from Companion code (a frame of
+	 * `CompanionForPolylang\` outside the tests on its call stack). Each request is measured on its first
 	 * run after boot, as in production where every request is a fresh process, then once more.
 	 *
 	 * A differential against the module off was dropped: on recent WordPress, `wp_insert_post()` reads the
 	 * uncached `permalink_structure` option after some option writes and not others, a core cache effect
-	 * that a stack trace showed has no toolkit frame. The PHPUnit bootstrap forces Polylang's admin
+	 * that a stack trace showed has no Companion frame. The PHPUnit bootstrap forces Polylang's admin
 	 * context, so the front-end half covers WordPress's front-end rendering, not PLL_Frontend.
 	 *
 	 * @spec DUP-13
@@ -333,34 +333,34 @@ class DupGuardsTest extends WP_UnitTestCase {
 		$front_second = $this->queries( fn() => $this->front_end_request( $existing ) );
 
 		$this->assertNotSame( array(), $admin_first, 'Control: the recorder sees the queries of the request.' );
-		$this->assertSame( array(), $this->from_toolkit( $admin_first ), 'Admin request that is not a new-translation request.' );
-		$this->assertSame( array(), $this->from_toolkit( $front_first ), 'Front-end request.' );
-		$this->assertSame( array(), $this->from_toolkit( $admin_second ), 'Second admin request.' );
-		$this->assertSame( array(), $this->from_toolkit( $front_second ), 'Second front-end request.' );
+		$this->assertSame( array(), $this->from_companion( $admin_first ), 'Admin request that is not a new-translation request.' );
+		$this->assertSame( array(), $this->from_companion( $front_first ), 'Front-end request.' );
+		$this->assertSame( array(), $this->from_companion( $admin_second ), 'Second admin request.' );
+		$this->assertSame( array(), $this->from_companion( $front_second ), 'Second front-end request.' );
 		$this->assertSame( array(), $this->duplicated );
 	}
 
 	/**
-	 * Queries a callback runs, each with its call stack and whether toolkit code outside the tests is on it.
+	 * Queries a callback runs, each with its call stack and whether Companion code outside the tests is on it.
 	 *
 	 * @param callable $run Callback.
-	 * @return array<int, array{sql: string, stack: string, toolkit: bool}>
+	 * @return array<int, array{sql: string, stack: string, ours: bool}>
 	 */
 	private function queries( callable $run ): array {
 		$queries  = array();
 		$recorder = static function ( $query ) use ( &$queries ) {
-			$frames  = (array) wp_debug_backtrace_summary( null, 0, false ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary -- attributes each query to its caller.
-			$toolkit = false;
+			$frames = (array) wp_debug_backtrace_summary( null, 0, false ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary -- attributes each query to its caller.
+			$ours   = false;
 			foreach ( $frames as $frame ) {
 				$frame = (string) $frame;
-				if ( str_starts_with( $frame, 'ToolkitForPolylang\\' ) && ! str_starts_with( $frame, 'ToolkitForPolylang\\Tests\\' ) ) {
-					$toolkit = true;
+				if ( str_starts_with( $frame, 'CompanionForPolylang\\' ) && ! str_starts_with( $frame, 'CompanionForPolylang\\Tests\\' ) ) {
+					$ours = true;
 				}
 			}
 			$queries[] = array(
-				'sql'     => (string) $query,
-				'stack'   => implode( ', ', array_map( 'strval', $frames ) ),
-				'toolkit' => $toolkit,
+				'sql'   => (string) $query,
+				'stack' => implode( ', ', array_map( 'strval', $frames ) ),
+				'ours'  => $ours,
 			);
 			return $query;
 		};
@@ -371,15 +371,15 @@ class DupGuardsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Queries issued from toolkit code, each with its stack.
+	 * Queries issued from Companion code, each with its stack.
 	 *
-	 * @param array<int, array{sql: string, stack: string, toolkit: bool}> $queries Recorded queries.
+	 * @param array<int, array{sql: string, stack: string, ours: bool}> $queries Recorded queries.
 	 * @return string[]
 	 */
-	private function from_toolkit( array $queries ): array {
+	private function from_companion( array $queries ): array {
 		$out = array();
 		foreach ( $queries as $q ) {
-			if ( $q['toolkit'] ) {
+			if ( $q['ours'] ) {
 				$out[] = $q['sql'] . ' FROM ' . $q['stack'];
 			}
 		}

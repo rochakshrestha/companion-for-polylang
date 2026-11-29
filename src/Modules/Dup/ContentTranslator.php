@@ -2,10 +2,10 @@
 /**
  * Replaces media and post references in duplicated content by their translations.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Modules\Dup;
+namespace CompanionForPolylang\Modules\Dup;
 
 defined( 'ABSPATH' ) || exit;
 

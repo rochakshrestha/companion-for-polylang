@@ -1,6 +1,6 @@
 # Roadmap
 
-Toolkit for Polylang is a free companion for free Polylang. Not affiliated with WP SYNTEX / Polylang. Dates are intentionally absent; order is what matters.
+Companion for Polylang is a free companion for free Polylang. Not affiliated with WP SYNTEX / Polylang. Dates are intentionally absent; order is what matters.
 
 ## Phase 1: MVP (towards 1.0)
 - **DUP** Duplicate content into a new translation, with media and linked-post IDs inside blocks swapped for their translations.

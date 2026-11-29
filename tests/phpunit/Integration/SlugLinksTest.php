@@ -2,13 +2,13 @@
 /**
  * Tests the links SLUG builds: permalinks, term links and archive links (docs/specs/slug.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Tests\Fixtures\SlugSite;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Tests\Fixtures\SlugSite;
 use WP_UnitTestCase;
 
 /**

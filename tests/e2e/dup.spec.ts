@@ -6,9 +6,9 @@ import { wpCli, wpCliOk } from './wp-cli';
  * title, content and excerpt. Runs in both projects: `block` (block editor) and `classic` (Classic Editor).
  */
 
-const TITLE = 'TKPLL DUP source title';
-const CONTENT = 'TKPLL DUP source content';
-const EXCERPT = 'TKPLL DUP source excerpt';
+const TITLE = 'CFPLL DUP source title';
+const CONTENT = 'CFPLL DUP source content';
+const EXCERPT = 'CFPLL DUP source excerpt';
 
 let previousSettings = '';
 let sourceId = '';
@@ -18,8 +18,8 @@ test.describe( 'Content duplication', () => {
 	test.use( { allowedConsoleErrors: [ /Permissions policy violation: unload is not allowed in this document/ ] } );
 
 	test.beforeAll( () => {
-		previousSettings = wpCliOk( 'option', 'get', 'tkpll_settings' ) ? wpCli( 'option', 'get', 'tkpll_settings', '--format=json' ) : '';
-		wpCli( 'option', 'update', 'tkpll_settings', JSON.stringify( { modules: { dup: true } } ), '--format=json' );
+		previousSettings = wpCliOk( 'option', 'get', 'cfpll_settings' ) ? wpCli( 'option', 'get', 'cfpll_settings', '--format=json' ) : '';
+		wpCli( 'option', 'update', 'cfpll_settings', JSON.stringify( { modules: { dup: true } } ), '--format=json' );
 		sourceId = wpCli(
 			'post',
 			'create',
@@ -38,9 +38,9 @@ test.describe( 'Content duplication', () => {
 			wpCli( 'eval', `foreach ( pll_get_post_translations( ${ Number( sourceId ) } ) as $id ) { wp_delete_post( $id, true ); } wp_delete_post( ${ Number( sourceId ) }, true );` );
 		}
 		if ( previousSettings ) {
-			wpCli( 'option', 'update', 'tkpll_settings', previousSettings, '--format=json' );
+			wpCli( 'option', 'update', 'cfpll_settings', previousSettings, '--format=json' );
 		} else {
-			wpCli( 'option', 'delete', 'tkpll_settings' );
+			wpCli( 'option', 'delete', 'cfpll_settings' );
 		}
 	} );
 

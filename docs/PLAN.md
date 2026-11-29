@@ -1,4 +1,4 @@
-# Toolkit for Polylang — build plan + agent benchmark
+# Companion for Polylang — build plan + agent benchmark
 
 ## Context
 Free Polylang leaves painful gaps (translated slugs, content duplication, sync, media) that push small businesses toward Pro (€99+/yr). We are building a **free, GPL companion plugin** that makes free Polylang more complete — "Essential extras for free Polylang" — while staying respectful of WP Syntex: no Pro code, no "unlock Pro" language, clear non-affiliation, links to official Polylang Pro where relevant. It must also coexist with AI translation add-ons (AutoPoly, EPICWP AI, PolyTranslate AI). It is built mostly by other AI agents, so the repo holds specs, rules and an automated benchmark that tells an agent whether its work is correct.
@@ -8,7 +8,7 @@ This plan follows the product brief; where it differs from earlier answers, the 
 **Status:** M0 (foundation) is done and CI is green. M0.5 (hardening the benchmark and the specs, below) is in progress. No module is built yet.
 
 ### Decisions
-- **Name:** display "Toolkit for Polylang", slug `toolkit-for-polylang`. WordPress.org does not accept plugin names/slugs that *start* with another product's trademark, so "Polylang Toolkit" would be renamed in review; the "… for Polylang" form is accepted and still credits Polylang.
+- **Name:** display "Companion for Polylang", slug `companion-for-polylang`. WordPress.org does not accept plugin names/slugs that *start* with another product's trademark, so "Polylang Toolkit" would be renamed in review; the "… for Polylang" form is accepted and still credits Polylang. Renamed from "Toolkit for Polylang" on 2026-11-29 because another WordPress.org plugin (`duplicate-content-addon-for-polylang`, 10,000+ installs) already uses that display name.
 - **Release:** WordPress.org (per brief) → code follows the plugin guidelines and Plugin Check from day one; updates come from wordpress.org (no custom updater). GitHub hosts code, issues and the public roadmap.
 - **Floor:** PHP 8.1+, WordPress 6.8+, free Polylang (minimum = current stable minor at M0, one constant). Runtime dependency check, not the `Requires Plugins` header (that header is tied to the free slug and would block sites that move to Pro).
 - **Free forever** core; monetization decided later.
@@ -23,15 +23,15 @@ This plan follows the product brief; where it differs from earlier answers, the 
 2. **Extend, don't duplicate.** Free Polylang already syncs taxonomies, custom fields, featured image, page template, menu order, parent, date; supports per-language media; prints hreflang. Every module spec opens with **"Delta over free Polylang:"** naming exactly what it adds and which Polylang hook it extends. Never re-copy what Polylang's sync already copies; never print a second hreflang set.
 3. **Never break the site.** Polylang missing/too old → admin notice, nothing loads, no fatal. `POLYLANG_PRO` defined → overlapping modules switch off with a notice pointing to Pro's own feature.
 4. **Respectful wording.** "Not affiliated with WP Syntex / Polylang." Never "Pro features for free". Settings page and readme link to official Polylang docs and Pro.
-5. Prefix `tkpll_`, namespace `ToolkitForPolylang\`, text domain `toolkit-for-polylang`; all strings translatable; admin UI accessible (labels, keyboard, contrast).
+5. Prefix `cfpll_`, namespace `CompanionForPolylang\`, text domain `companion-for-polylang`; all strings translatable; admin UI accessible (labels, keyboard, contrast).
 6. Every module has an on/off switch; all off = zero behaviour change. Rewrite rules flushed once on change, never per request.
 
 ## Architecture
 ```
-toolkit-for-polylang.php          bootstrap + header
+companion-for-polylang.php          bootstrap + header
 src/Plugin.php                    dependency/Pro check, module registry, boot on pll_init
 src/Polylang/Adapter.php          only place touching Polylang internals
-src/Admin/Settings.php            Languages → "Toolkit" (tab per module)
+src/Admin/Settings.php            Languages → "Companion" (tab per module)
 src/Modules/<Name>/Module.php     one folder per module, implements ModuleInterface
 src/Compat/                       Yoast, Rank Math, AI-addon compatibility shims
 uninstall.php                     removes our options/meta only
@@ -98,16 +98,16 @@ Gates 7, 8, 11 and 12 are PHPUnit groups. A group with no test reports **N/A**, 
 | 6 | End-to-end | Playwright on wp-env: block theme + classic theme, block + classic editor | 100% pass; no PHP notices, no JS console errors |
 | 7 | URL/SEO output | PHPUnit/Playwright | every translated URL resolves (200), old URL 301s; hreflang reciprocal, absolute, unique, one set per page; canonical self-references; sitemaps valid XML with translated URLs |
 | 8 | Coexistence | PHPUnit | with Polylang sync options on: no duplicate meta; `POLYLANG_PRO` defined → overlapping modules off; Polylang inactive → no fatal (M0); no duplicate meta and "all modules off → output identical to no plugin" enforced from M1, when the first module ships |
-| 9 | AI add-on compat | CI job per listed AI add-on (free versions) + PHPUnit hook contract | activates next to the toolkit with no PHP notice from us; `tkpll_after_duplicate` fires with the documented arguments. Their own translate flows need paid API keys and are not run. |
+| 9 | AI add-on compat | CI job per listed AI add-on (free versions) + PHPUnit hook contract | activates next to Companion with no PHP notice from us; `cfpll_after_duplicate` fires with the documented arguments. Their own translate flows need paid API keys and are not run. |
 | 10 | Compatibility matrix | GitHub Actions | PHP 8.1/8.3/8.4 × WP 6.8/latest/trunk × Polylang min/latest |
 | 11 | Performance | PHPUnit | front page adds ≤ 2 DB queries; no autoloaded option > 10 KB |
 | 12 | Security | PHPCS security sniffs + tests | nonce + capability on every write; output escaped; input sanitized |
 | 13 | i18n + a11y | `wp i18n make-pot` diff + axe in Playwright on settings pages | no untranslatable strings; 0 serious axe issues |
 | 14 | Plugin Check | `wp plugin check` | 0 errors, 0 warnings |
-| 15 | Packaging | `release.yml` dry run | zip installs on fresh site; uninstall leaves no `tkpll_` rows |
+| 15 | Packaging | `release.yml` dry run | zip installs on fresh site; uninstall leaves no `cfpll_` rows |
 
 ## Verification
 - `npx wp-env start && bin/benchmark` passes on the M0 skeleton (all modules off) before feature work.
 - Seed check: `bin/benchmark-selftest` (M0.5) applies known-bad patches and confirms each fails its declared gate.
-- Per milestone manual smoke on wp-env: Polylang + toolkit, EN/FR/NE, run the module's flow in block and classic editors; check URLs, hreflang and sitemaps with Yoast, then Rank Math.
+- Per milestone manual smoke on wp-env: Polylang + Companion, EN/FR/NE, run the module's flow in block and classic editors; check URLs, hreflang and sitemaps with Yoast, then Rank Math.
 - Before 1.0: release zip on clean WP 6.8/PHP 8.1 and latest WP/PHP 8.4; Plugin Check clean; feedback from 5–10 real users addressed.

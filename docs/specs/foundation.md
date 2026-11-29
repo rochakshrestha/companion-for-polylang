@@ -6,12 +6,14 @@ Delta over free Polylang: none. This is the plugin shell every module relies on.
 
 ## Acceptance criteria
 - **CORE-01** [coexistence] When Polylang is not loaded or did not activate, the dependency status is `missing`, no module is registered, and an error notice explains why. No PHP error.
-- **CORE-02** When the Polylang version is lower than `TKPLL_MIN_POLYLANG`, the status is `too_old`, no module boots, and an error notice names the required version.
+- **CORE-02** When the Polylang version is lower than `CFPLL_MIN_POLYLANG`, the status is `too_old`, no module boots, and an error notice names the required version.
 - **CORE-03** [coexistence] When `POLYLANG_PRO` is defined, the status is `pro_active`: modules whose `overlaps_pro()` is true do not boot, other enabled modules do, and an info notice lists the held-back modules.
 - **CORE-04** [coexistence] [performance] With default settings every module is off and no module's `register()` is called.
 - **CORE-05** The registry ignores objects that are not modules, and modules with an invalid or duplicate id.
 - **CORE-06** [security] Settings sanitizing keeps only registered module ids and coerces values to booleans.
-- **CORE-07** The `tkpll_modules` filter can add modules, and the `tkpll_booted` action fires after enabled modules boot.
-- **CORE-08** [security] The settings page is a Languages submenu (`admin.php?page=tkpll`) restricted to `manage_options`, and shows the non-affiliation disclaimer with links to official Polylang documentation and Polylang Pro.
+- **CORE-07** The `cfpll_modules` filter can add modules, and the `cfpll_booted` action fires after enabled modules boot.
+- **CORE-08** [security] The settings page is a Languages submenu (`admin.php?page=cfpll`) restricted to `manage_options`, and shows the non-affiliation disclaimer with links to official Polylang documentation and Polylang Pro.
 - **CORE-09** The settings page has no serious or critical axe violations and no console errors.
-- **CORE-10** Uninstalling removes every `tkpll_*` option, transient and `_tkpll_*` post/term meta, and nothing else.
+- **CORE-10** Uninstalling removes every `cfpll_*` option, transient and `_cfpll_*` post/term meta, plus any `tkpll_*` option or transient left by the plugin's former name, and nothing else.
+- **CORE-13** In an admin request, when `tkpll_settings` or `tkpll_secrets` (stored by releases up to 0.1.0, under the former name Toolkit for Polylang) exists and its new option `cfpll_settings` / `cfpll_secrets` does not, the value is copied to the new option and the old option is deleted. An existing new option is never overwritten, `cfpll_secrets` is not autoloaded, and front-end requests do not run the check.
+- **CORE-14** [coexistence] When Toolkit for Polylang (the former name) is active too (`TKPLL_VERSION` defined), the dependency status is `legacy_active`: no module boots, the settings page is not added, and an error notice asks to deactivate and delete Toolkit for Polylang.
