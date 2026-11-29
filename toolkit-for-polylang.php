@@ -9,7 +9,7 @@
  * Plugin Name:       Toolkit for Polylang
  * Plugin URI:        https://github.com/rochakshrestha/polylang-toolkit
  * Description:       Essential extras for free Polylang: translated slugs, content duplication, field sync and better media handling. Not affiliated with WP SYNTEX / Polylang.
- * Version:           0.1.0
+ * Version:           0.1.0-dev
  * Requires at least: 6.8
  * Requires PHP:      8.1
  * Author:            Rochak Shrestha
@@ -22,7 +22,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'TKPLL_VERSION', '0.1.0' );
+define( 'TKPLL_VERSION', '0.1.0-dev' );
 define( 'TKPLL_FILE', __FILE__ );
 define( 'TKPLL_DIR', __DIR__ );
 define( 'TKPLL_MIN_PHP', '8.1' );
