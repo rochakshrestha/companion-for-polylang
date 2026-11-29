@@ -51,6 +51,8 @@ Prefer these over anything else. Everything else goes through `src/Polylang/Adap
 
 **New-translation request.** The "+" link opens `post-new.php?post_type=…&from_post=ID&new_lang=slug&_wpnonce=…` (nonce action `new-post-translation`). `PLL()->links->get_data_from_new_post_translation_request()` (since 3.7) returns `[ 'from_post' => WP_Post, 'new_lang' => PLL_Language ]` or `[]` and runs `check_admin_referer`. Free Polylang's sync copies taxonomies and metas on the `use_block_editor_for_post` filter at priority **5000**. Its comment says "After content duplication", so **content duplication must run earlier (priority < 5000)**.
 
+**Custom-field sync (`modules/sync/`).** Loaded whenever `$polylang->model->has_languages()` is true (`modules/sync/load.php:12-17`: `PLL_Admin_Sync` in admin, `PLL_Sync` elsewhere). `PLL_Sync_Metas` (`modules/sync/sync-metas.php:45-382`) hooks `added_post_meta`, `update_post_metadata`/`update_post_meta`, `delete_post_meta`/`deleted_post_meta` for live writes and `pll_save_post` (priority 10) for full saves (`copy( $from, $to, $lang, true )`). In `PLL_Sync_Post_Metas::get_metas_to_copy()` (`modules/sync/sync-post-metas.php:47-79`), when `post_meta` is in `options['sync']` (or `$sync` is `false`), Polylang collects only non-protected keys (`! is_protected_meta()`) from `$from` and `$to`, appends `_wp_page_template` and `_thumbnail_id` (if enabled or `! $sync`) plus media keys (if `media_support`), and returns `array_unique( apply_filters( 'pll_copy_post_metas', $keys, $sync, $from, $to, $lang ) )`. Because `pll_copy_post_metas` runs last, it can include protected (`_`-prefixed) keys for `$sync = true`, and `array_unique()` avoids duplicate writes. In `PLL_Sync_Metas::copy()`, a key in `$to_copy` that is absent on `$from` is deleted from `$to`. `PLL_Sync_Metas` guards its own meta hooks with `static $avoid_recursion` and `remove_all_meta_actions()`, while `pll_save_post` stays attached. `PLL_Translated_Object::current_user_can_synchronize()` (`translated-object.php:364-399`) applies `pll_pre_current_user_can_synchronize_post` with default **`true`**, so Polylang skips `edit_post` checks across translations unless filtered to `null` or `false`.
+
 ### Media
 | Fact | Where |
 |---|---|
@@ -95,7 +97,7 @@ Prefer these over anything else. Everything else goes through `src/Polylang/Adap
 **URL modes.** `force_lang`: 0 language from content, 1 directory, 2 subdomain, 3 domains (`model.php:450`). `hide_default`: no prefix for the default language.
 
 ### Settings / admin
-`pll_settings_modules`, `pll_settings_tabs`, `pll_settings_active_tab_{tab}`, `pll_admin_current_language`, `pll_can_display_notice`.
+`pll_settings_modules`, `pll_settings_tabs`, `pll_settings_active_tab_{tab}`, `pll_admin_current_language`, `pll_can_display_notice`. `PLL_Settings_Sync::list_metas_to_sync()` (`modules/sync/settings-sync.php:101-115`) defines the 11 keys stored in `PLL()->options['sync']` (`Options/Business/Sync.php`).
 
 ## What free Polylang already does (do not rebuild)
 - **Sync options** (`options['sync']`): `taxonomies`, `post_meta`, `comment_status`, `ping_status`, `sticky_posts`, `post_date`, `post_format`, `post_parent`, `_wp_page_template`, `menu_order`, `_thumbnail_id` (featured image). Applied when a translation is created and on every save (`modules/sync/`).
