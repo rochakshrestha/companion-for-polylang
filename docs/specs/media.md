@@ -75,11 +75,13 @@ Fixtures used below:
 - **MEDIA-04** [security] Given a user with the `author` role who uploaded `A`, so can `edit_post` on `A`, and `A_fr` belongs to another user, so the author cannot `edit_post` on it, when that author edits `A`'s alt, then `A`'s alt changes and `A_fr`'s alt is unchanged. Control assertion: an administrator's same edit changes `A_fr`'s alt.
 
 **Auto-create on upload**
-- **MEDIA-05** Given `auto_create` is on, when an administrator uploads one JPEG, with Polylang's admin language filter set to French, through `async-upload.php` (Media → Add New) or REST `POST /wp/v2/media`, then once the request has finished:
+- **MEDIA-05** Given `auto_create` and `propagate` are on, when an administrator uploads one JPEG, with Polylang's admin language filter set to French, through `async-upload.php` (Media → Add New) or REST `POST /wp/v2/media`, then once the request has finished:
   - the upload is in French, and has exactly one translation in en and one in ne;
   - each translation has the same `_wp_attached_file`, `_wp_attachment_metadata` and four values as the upload;
   - its `post_parent` is the translation of the upload's parent, or `0` when that parent has no translation in its language;
   - the uploads folder holds exactly the files WordPress writes for that upload with the module off.
+
+  Values written after the insert, such as REST's `alt_text`, reach the translations through MEDIA-02. Given `propagate` is off, the translations keep the values `create_media_translation()` copied at insert, and the file keys still match through Polylang's sync.
 - **MEDIA-06** [coexistence] Given `auto_create` is on, when one file is uploaded with languages en, fr and ne, then the site has exactly 3 new attachments, forming one translation group, and `pll_translate_media` fired exactly 2 times. No attachment that `create_media_translation()` inserts triggers another auto-create. Given `auto_create` is off, the same upload adds exactly 1 attachment.
 - **MEDIA-07** [coexistence] Given Polylang's sync options for taxonomies and custom fields are on, then each of these is identical, row for row, to a translation made with Polylang's "+" link of the same source:
   - a translation created by MEDIA-05 or MEDIA-08;
@@ -132,7 +134,8 @@ Fixtures used below:
 | An image's alt or caption changed inside an image block in a post | Only the post's content changes; no attachment is written, so nothing propagates. |
 | Values with HTML, quotes, backslashes or multibyte characters | Propagated byte for byte: no added or lost slashes, and no double escaping. |
 | `wp_update_post()` that changes only `post_date` or `menu_order` | No propagation (MEDIA-12). |
-| Upload through `media_sideload_image()`, `wp media import` or an importer | `add_attachment` fires, so `auto_create` applies as in MEDIA-05. |
+| Upload through `media_sideload_image()` or `wp media import` | `add_attachment` fires, so `auto_create` applies as in MEDIA-05. |
+| A WXR import (WordPress Importer, `WP_IMPORTING` defined) | Auto-create is skipped: the export already holds each translation as its own item, and Polylang's `wp-importer` integration re-links them after `process_posts()` (`integrations/wp-importer/wp-import.php:98,193`). |
 | Selected attachment is in the trash | Skipped by the bulk action; not counted. |
 
 ## Non-goals
