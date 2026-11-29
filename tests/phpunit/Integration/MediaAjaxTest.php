@@ -24,6 +24,11 @@ class MediaAjaxTest extends WP_Ajax_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$this->set_up_media_site();
+
+		// WP_Ajax_UnitTestCase hooks the core handlers once per class, and the hooks restored after a
+		// test can drop them, so hook the one these tests use for every test. Restored after each test.
+		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
+		add_action( 'wp_ajax_save-attachment', 'wp_ajax_save_attachment', 1 );
 	}
 
 	/**
