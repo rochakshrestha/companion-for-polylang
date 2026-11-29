@@ -9,6 +9,7 @@ namespace ToolkitForPolylang\Modules;
 
 use ToolkitForPolylang\Dependency;
 use ToolkitForPolylang\Modules\Dup\DupModule;
+use ToolkitForPolylang\Modules\Media\MediaModule;
 use ToolkitForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
@@ -86,6 +87,7 @@ final class Registry {
 	public static function builtin(): array {
 		return array(
 			new DupModule(),
+			new MediaModule(),
 		);
 	}
 

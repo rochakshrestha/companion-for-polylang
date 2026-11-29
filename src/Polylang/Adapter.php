@@ -94,6 +94,64 @@ class Adapter {
 	}
 
 	/**
+	 * Whether Polylang's media translation (`media_support` option) is enabled.
+	 */
+	public function media_support(): bool {
+		return (bool) $this->option( 'media_support' );
+	}
+
+	/**
+	 * Language slug of a post, or null when it has none. Uses `pll_get_post_language()`.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public function post_language( int $post_id ): ?string {
+		if ( ! function_exists( 'pll_get_post_language' ) ) {
+			return null;
+		}
+		$slug = pll_get_post_language( $post_id, 'slug' );
+		return is_string( $slug ) && '' !== $slug ? $slug : null;
+	}
+
+	/**
+	 * Translation group of a post keyed by language slug. Uses `pll_get_post_translations()`.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<string, int>
+	 */
+	public function post_translations( int $post_id ): array {
+		if ( ! function_exists( 'pll_get_post_translations' ) ) {
+			return array();
+		}
+		$translations = pll_get_post_translations( $post_id );
+		if ( ! is_array( $translations ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $translations as $lang => $tr_id ) {
+			if ( is_string( $lang ) && '' !== $lang && (int) $tr_id > 0 ) {
+				$out[ $lang ] = (int) $tr_id;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Creates one media translation through Polylang's `PLL()->model->post->create_media_translation()`.
+	 *
+	 * @param int    $post_id Source attachment ID.
+	 * @param string $lang    Target language slug.
+	 * @return int Created attachment ID, or 0 on failure.
+	 */
+	public function create_media_translation( int $post_id, string $lang ): int {
+		$pll = $this->pll();
+		if ( null === $pll || ! $pll->model instanceof \PLL_Model || ! $pll->model->post instanceof \PLL_Translated_Post ) {
+			return 0;
+		}
+		return (int) $pll->model->post->create_media_translation( $post_id, $lang );
+	}
+
+	/**
 	 * Source post and target language of a "+" new-translation request in post-new.php.
 	 *
 	 * Uses `PLL()->links->get_data_from_new_post_translation_request()` (Polylang 3.7+),

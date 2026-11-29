@@ -99,7 +99,6 @@ class MediaUploadTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-05
-	 * @group pending
 	 */
 	public function test_an_upload_gets_a_translation_in_every_other_language_sharing_its_file(): void {
 		$this->login();
@@ -136,7 +135,6 @@ class MediaUploadTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-05
-	 * @group pending
 	 */
 	public function test_a_rest_upload_gets_its_translations_with_the_values_sent_after_the_insert(): void {
 		$this->login();
@@ -162,7 +160,6 @@ class MediaUploadTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-05
-	 * @group pending
 	 */
 	public function test_with_propagate_off_the_translations_keep_the_values_copied_at_insert(): void {
 		$this->login();
@@ -188,7 +185,6 @@ class MediaUploadTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-06
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_one_upload_adds_exactly_one_group_of_three(): void {
 		$this->login();
@@ -211,7 +207,6 @@ class MediaUploadTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-06
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_with_auto_create_off_an_upload_adds_one_attachment(): void {
 		$this->login();
@@ -227,7 +222,6 @@ class MediaUploadTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-07
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_a_bulk_created_translation_equals_one_made_by_polylang(): void {
 		// A taxonomy Polylang translates, so its sync copies the term's translation (it copies only translated taxonomies).
@@ -309,7 +303,6 @@ class MediaUploadTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-07
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_an_auto_created_translation_has_each_meta_row_once(): void {
 		$this->login();

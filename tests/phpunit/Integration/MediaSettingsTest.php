@@ -120,7 +120,6 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-10
 	 * @group security
-	 * @group pending
 	 */
 	public function test_defaults(): void {
 		$this->assertSame(
@@ -136,7 +135,6 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	 * @dataProvider inputs
 	 * @spec MEDIA-10
 	 * @group security
-	 * @group pending
 	 *
 	 * @param mixed               $input    Raw input.
 	 * @param array<string, bool> $expected Clean settings.
@@ -153,7 +151,6 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-10
 	 * @group security
-	 * @group pending
 	 */
 	public function test_saving_the_tab_stores_the_sanitized_settings_and_stays_admin_only(): void {
 		$module = $this->module();
@@ -193,7 +190,6 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-11
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_is_registered_and_off_by_default(): void {
 		delete_option( Options::OPTION_NAME );
@@ -207,7 +203,6 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-11
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_overlaps_pro_and_is_held_back_when_pro_is_active(): void {
 		$plugin  = new Plugin();
@@ -224,7 +219,6 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-11
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_off_changes_nothing(): void {
 		$group  = $this->media_group();
@@ -312,7 +306,6 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-12
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_requests_with_nothing_to_do_run_no_query_from_the_module(): void {
 		$settings = array(
@@ -379,7 +372,6 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-12
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_bulk_queries_do_not_grow_with_the_size_of_the_media_library(): void {
 		$warm  = $this->titled_image( 'Warm' );

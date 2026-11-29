@@ -53,7 +53,6 @@ class MediaBulkTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-08
-	 * @group pending
 	 */
 	public function test_the_bulk_action_creates_the_missing_translations_and_reports_a_count(): void {
 		$a = $this->media_group();
@@ -79,7 +78,6 @@ class MediaBulkTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec MEDIA-08
-	 * @group pending
 	 */
 	public function test_the_notice_reports_the_count(): void {
 		$this->boot_media();
@@ -100,7 +98,6 @@ class MediaBulkTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-09
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_missing_or_invalid_nonce_creates_nothing(): void {
 		$ok      = $this->make_image( 'en' );
@@ -126,7 +123,6 @@ class MediaBulkTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-09
 	 * @group security
-	 * @group pending
 	 */
 	public function test_only_attachments_the_user_may_translate_get_translations(): void {
 		$admin   = $this->login();
@@ -165,7 +161,6 @@ class MediaBulkTest extends WP_UnitTestCase {
 	/**
 	 * @spec MEDIA-09
 	 * @group security
-	 * @group pending
 	 */
 	public function test_other_actions_and_ids_that_are_not_attachments_are_ignored(): void {
 		$image = $this->make_image( 'en' );
