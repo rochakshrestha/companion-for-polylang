@@ -18,6 +18,8 @@
 .phpunit.result.cache
 AGENTS.md
 CLAUDE.md
+/.claude
+skills-lock.json
 README.md
 composer.json
 composer.lock
