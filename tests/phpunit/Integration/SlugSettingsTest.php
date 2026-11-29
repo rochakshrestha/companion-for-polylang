@@ -552,7 +552,7 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	 * @group coexistence
 	 * @group pending
 	 */
-	public function test_with_the_module_off_output_is_identical_to_a_site_without_companion(): void {
+	public function test_with_the_module_off_output_is_identical_to_a_site_without_the_toolkit(): void {
 		$this->slug_module();
 		$stored = Options::raw();
 
@@ -652,7 +652,7 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	 * @group coexistence
 	 * @group pending
 	 */
-	public function test_deactivating_companion_rebuilds_the_rules_without_the_bases(): void {
+	public function test_deactivating_the_toolkit_rebuilds_the_rules_without_the_bases(): void {
 		$this->slug_boot();
 		$this->slug_flush();
 		$this->assertTrue( $this->slug_rules_have( $this->slug_stored_rules(), 'fr', 'produits' ), 'control: the bases have rules' );

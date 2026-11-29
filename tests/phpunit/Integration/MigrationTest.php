@@ -68,6 +68,8 @@ class MigrationTest extends WP_UnitTestCase {
 		update_option( 'tkpll_settings', array( 'modules' => array( 'dup' => true ) ) );
 		delete_option( Options::OPTION_NAME );
 
+		set_current_screen( 'front' );
+		$this->assertFalse( is_admin(), 'Fixture: the request is a front-end request.' );
 		( new Plugin() )->hook();
 		$this->assertFalse( get_option( Options::OPTION_NAME ), 'A front-end request must not migrate.' );
 
