@@ -122,7 +122,6 @@ class DupGuardsTest extends WP_UnitTestCase {
 	 *
 	 * @spec DUP-04
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_polylang_sync_copies_terms_and_metas_exactly_once(): void {
 		$this->login();
@@ -153,7 +152,6 @@ class DupGuardsTest extends WP_UnitTestCase {
 	/**
 	 * @spec DUP-08
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_is_registered_and_off_by_default(): void {
 		delete_option( Options::OPTION_NAME );
@@ -167,7 +165,6 @@ class DupGuardsTest extends WP_UnitTestCase {
 	/**
 	 * @spec DUP-08
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_overlaps_pro_and_is_held_back_when_pro_is_active(): void {
 		$plugin  = new Plugin();
@@ -184,7 +181,6 @@ class DupGuardsTest extends WP_UnitTestCase {
 	/**
 	 * @spec DUP-08
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_off_leaves_new_translation_empty(): void {
 		$plugin = $this->boot_dup( false );
@@ -201,7 +197,6 @@ class DupGuardsTest extends WP_UnitTestCase {
 	/**
 	 * @spec DUP-09
 	 * @group security
-	 * @group pending
 	 */
 	public function test_user_who_cannot_read_the_source_gets_nothing(): void {
 		$this->boot_dup();
@@ -237,7 +232,6 @@ class DupGuardsTest extends WP_UnitTestCase {
 	 *
 	 * @spec DUP-10
 	 * @group security
-	 * @group pending
 	 */
 	public function test_missing_or_invalid_nonce_copies_nothing(): void {
 		$this->boot_dup();
@@ -325,7 +319,6 @@ class DupGuardsTest extends WP_UnitTestCase {
 	 *
 	 * @spec DUP-13
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_enabled_module_adds_no_query_outside_new_translation_requests(): void {
 		$this->login();

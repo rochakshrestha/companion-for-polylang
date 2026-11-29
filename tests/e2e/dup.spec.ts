@@ -44,7 +44,7 @@ test.describe( 'Content duplication', () => {
 		}
 	} );
 
-	test.fixme( 'DUP-01 the "+" link opens a translation with the source title, content and excerpt', async ( { page } ) => {
+	test( 'DUP-01 the "+" link opens a translation with the source title, content and excerpt', async ( { page } ) => {
 		await page.goto( '/wp-admin/edit.php?post_type=post&lang=all' );
 		const row = page.locator( `#post-${ sourceId }` );
 		await row.locator( '.column-language_fr a.pll_icon_add' ).click();

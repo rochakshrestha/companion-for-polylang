@@ -1,6 +1,6 @@
 # Content duplication (DUP)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-11-11. The owner also approved this change made while writing the tests (2026-11-29):
 - `core/cover`: the `wp-image-N` class of its image changes with its `id`, since the block builds that class from `id`.
