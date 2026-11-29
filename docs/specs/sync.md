@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-11-29. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Owner decisions (2026-11-29)".
+
 Delta over free Polylang: free Polylang's synchronization (`options['sync']` in `modules/sync/`) is global and all-or-nothing: `post_meta` syncs **every** non-protected custom field (`! is_protected_meta()`) across **every** translated post type, always bidirectionally, and never syncs protected (`_`-prefixed) custom fields except `_wp_page_template`, `_thumbnail_id` (each with its own global checkbox) and media file keys when `media_support` is on. SYNC adds per-field synchronization rules on top of Polylang through `pll_copy_post_metas`: the administrator chooses individual custom fields (including protected `_`-prefixed fields such as `_sku` or `_price`), optionally scoped to one translated post type and optionally restricted to one source language (unidirectional) instead of bidirectional. SYNC also adds a tab under Languages → Toolkit that shows what currently syncs (both Polylang's active global sync options and Toolkit's per-field rules) and from which language. It delegates every meta write, deletion, value translation (`pll_translate_post_meta`) and initial copy to Polylang's `PLL_Sync_Post_Metas`, never copies fields Polylang already syncs a second time, and never touches post status, slug, content or language.
 
 ## Polylang hooks and functions used
@@ -13,7 +15,7 @@ Every Polylang entry is in `docs/polylang-api.md` (3.9.1).
 | `pll_save_post` `( int $post_id, WP_Post $post, array $translations )` (priorities 9 and 11, wrapping Polylang's `save_object` at priority 10) | Re-entrancy guard: tracks active post saves so a third-party hook triggered during sync cannot recurse into SYNC again (SYNC-05). |
 | `PLL()->options['sync']` (through `Adapter::polylang_sync_keys()`) | Read-only display of Polylang's own active global sync options on the SYNC tab (SYNC-08). |
 | `pll_get_post_language( $post_id )`, `pll_is_translated_post_type( $post_type )`, `pll_languages_list()` | Check the source post's language against a rule's `source`, validate translated post types, and populate settings UI choices. |
-| WordPress `current_user_can( 'edit_post', $post_id )` | Polylang's `pll_pre_current_user_can_synchronize_post` defaults to `true`, so SYNC checks `edit_post` on both `$from` and `$to` before adding its keys (SYNC-07). |
+| WordPress `current_user_can( 'edit_post', $post_id )` | Polylang's `pll_pre_current_user_can_synchronize_post` defaults to `true`, so when a user is logged in SYNC checks `edit_post` on both `$from` and `$to` before adding its keys. With no logged-in user (`get_current_user_id() === 0`: WP-CLI, cron, imports) it skips the check, as Polylang's own sync does (SYNC-07). |
 | WordPress `get_post_type()`, `sanitize_text_field()`, `add_settings_error()` | Scope rules per post type, sanitize meta keys (preserving case, underscores, dots and hyphens), and report rejected blocked keys on save. |
 
 ## Settings
@@ -61,7 +63,10 @@ Fixtures used below:
   - Polylang's taxonomy sync and `_thumbnail_id` translation via `pll_translate_post_meta` work identically to Polylang without the toolkit.
 
 **Security and settings**
-- **SYNC-07** [security] Given a user with the `author` role who can `edit_post` on `P_en` and `P_ne`, while `P_fr` belongs to another user so the author cannot `edit_post` on `P_fr`, when that author saves `P_en` or updates `price` on `P_en`, then `P_en` and `P_ne` get the new `price` (control) and `P_fr` is unchanged. Control assertion: an administrator's same edit updates `P_fr`.
+- **SYNC-07** [security] With a logged-in user, SYNC adds a rule key for a target only when that user can `edit_post` on the source and the target. With no logged-in user, it skips the check.
+  - Given a user with the `author` role who can `edit_post` on `P_en` and `P_ne`, while `P_fr` belongs to another user so the author cannot `edit_post` on `P_fr`, when that author saves `P_en` or updates `price` on `P_en`, then `P_en` and `P_ne` get the new `price` and `P_fr` is unchanged.
+  - Control assertion: an administrator's same edit updates `P_fr`.
+  - Given no user is logged in (`wp_set_current_user( 0 )`, as in WP-CLI, cron or an import), when `update_post_meta( P_en, 'price', '40' )` runs, then `P_fr` and `P_ne` become `'40'`.
 - **SYNC-08** [security]
   - On `admin.php?page=tkpll&tab=sync`, the tab displays a summary of what currently syncs and from which source (Polylang's active `options['sync']` items labelled as Polylang global settings, and each Toolkit rule showing meta key, post type scope and source language), plus accessible form controls (`<label>` for every input/select) to manage `rules`. Given Polylang's `post_meta` sync is on, a rule whose `source` is a language slug and whose key is public is shown with the warning "Polylang's Custom fields sync is on, so this field also syncs from every other language." Control assertion: with `post_meta` off, the same rule shows no warning.
   - Given the tab is saved through `options.php`, `sanitize_settings()` stores only clean `rules` entries:
@@ -83,7 +88,7 @@ Fixtures used below:
   - an admin request that neither saves a post nor writes post metadata;
   - saving a post of an untranslated post type, or saving a post with no translations.
 
-  `pll_copy_post_metas` is not told which key is being written, so on a meta write to a translated post the callback runs its checks for every rule. It checks in this order and stops at the first mismatch: rule list empty, post type of `$from` against each rule's `post_type`, language of `$from` against `source`, then `current_user_can( 'edit_post' )` on `$from` and `$to`. The first three use only data already in the object cache; the capability check may load `$to`.
+  `pll_copy_post_metas` is not told which key is being written, so on a meta write to a translated post the callback runs its checks for every rule. It checks in this order and stops at the first mismatch: rule list empty, post type of `$from` against each rule's `post_type`, language of `$from` against `source`, then, only when a user is logged in, `current_user_can( 'edit_post' )` on `$from` and `$to`. The first three use only data already in the object cache; the capability check may load `$to`.
   - Control assertion: the query recorder observes queries during the request, and a matching sync save updates the target translation.
 
 ## Edge cases
@@ -95,7 +100,8 @@ Fixtures used below:
 | `WP_IMPORTING` is defined (WXR import) | SYNC adds no keys, so imported translations keep their imported meta values regardless of import order. |
 | Polylang's `copy()` runs on `pll_save_post` when a rule key exists on `P_fr` but is absent on a saved `P_en` (matching rule direction) | Polylang deletes the key on `P_fr`, matching Polylang's native `post_meta` sync behaviour. |
 | Meta value is an object or nested serialized array | Handled by Polylang's `PLL_Sync_Metas` via `pll_copy_post_metas` without extra serialization or slashing by SYNC. |
-| No logged-in user (WP-CLI, cron, an import script) | `current_user_can( 'edit_post' )` is false, so SYNC adds no keys and only Polylang's own sync runs (see open question 8). |
+| No logged-in user (WP-CLI, cron, an import script) | SYNC skips the `edit_post` check and syncs rule keys, as Polylang's own sync does (SYNC-07). |
+| A logged-in user who loses `edit_post` on a translation (role change) | From the next write on, that translation stops receiving rule keys from this user's edits; values already synced stay. |
 | Multisite blog switched (`is_multisite() && ms_is_switched()`) with no languages on switched site | Polylang has no sync context; SYNC adds no behaviour and triggers no notice. |
 
 ## Non-goals
@@ -106,12 +112,12 @@ Fixtures used below:
 - Syncing `_wp_attachment_image_alt` or attachment title/caption/description (owned by MEDIA, so `_wp_attachment_image_alt` is a blocked key).
 - Re-syncing `_thumbnail_id` or `_wp_page_template`: Polylang's own checkboxes own them, so both are blocked keys.
 
-## Open questions (for owner approval)
-1. **Direction default & dynamic `'default'` language:** Should new rules default to `'any'` (bidirectional, matching Polylang's own sync) or unidirectional from the site's default language? And should `source` support only `'any'` + specific language slugs (e.g. `'en'`), or also a dynamic `'default'` option? (Draft defaults to `'any'` + specific language slugs.)
-2. **Initial copy (`$sync = false`) for protected keys:** Free Polylang copies all non-protected keys on `+` (`$sync = false`), but skips protected (`_`-prefixed) keys. Should SYNC include matching rule keys on `$sync = false` as well (draft default, preventing bidirectional sync from deleting `_sku` on `P_en` when `P_fr` is first saved), or only on `$sync = true`?
-3. **Deleted/omitted keys on `pll_save_post`:** When `$sync = true`, Polylang's `PLL_Sync_Metas::copy()` deletes a synced key on target posts if it is absent from the saved source post. Confirm keeping Polylang's native behaviour (especially important when adding a bidirectional rule for already-existing translations where one side lacks the field).
-4. **Additive-only vs exclude rules:** Confirm Phase 1 SYNC rules are strictly additive (select fields to sync when Polylang's global `post_meta` is off, or add protected fields), rather than also offering an "exclude" list when Polylang's global `post_meta` is on. Without one, a one-way rule on a public key does nothing while `post_meta` is on (SYNC-03, warning in SYNC-08); an exclude mode (removing the key from `pll_copy_post_metas` when `$from` is not in the rule's `source`) would make it work.
-5. **Protected (`_`-prefixed) custom fields:** Confirm allowing user-specified protected meta keys (like `_price`, `_sku`) while blocking WordPress internal state keys (`_edit_lock`, `_wp_old_slug`, etc.), Polylang media keys, `_wp_attachment_image_alt` (MEDIA), `_thumbnail_id` and `_wp_page_template` (Polylang's own checkboxes), and `_tkpll_*`.
-6. **`overlaps_pro()`:** Confirm `SyncModule::overlaps_pro()` should return `true` (switch off when `POLYLANG_PRO` is defined, consistent with `DUP`, `SLUG`, and `MEDIA`) rather than `false`.
-7. **AI add-on coexistence (`COMPAT`):** If an AI add-on translates a custom field on a translation, a bidirectional SYNC rule on that same field would push the translated value back to the source. Confirm relying on unidirectional rules + non-translatable field usage for M4, and deferring any programmatic AI-addon pause hook to `COMPAT` (M5) if needed.
-8. **No logged-in user:** with the `edit_post` check of SYNC-07, rules never sync from WP-CLI, cron or import scripts. Keep that (draft), or skip the check when there is no current user, as Polylang's own sync does by default?
+## Owner decisions (2026-11-29)
+1. **Direction:** rules sync in both directions (`'any'`) by default and may name a specific language slug as their only source. There is no dynamic `'default'` option.
+2. **Initial copy:** on the initial copy (`$sync = false`), protected keys that match a rule are copied too (SYNC-04).
+3. **Missing keys:** Polylang's native behaviour stays: a rule key missing from the saved source is deleted on its targets.
+4. **Add-only rules:** Phase 1 rules only add fields. There is no exclude mode, and the SYNC-08 warning for one-way rules on public keys stays.
+5. **Protected keys:** user-specified protected keys are allowed, and the blocklist in SYNC-08 stays as written.
+6. **Polylang Pro:** `overlaps_pro()` returns `true` (SYNC-09).
+7. **AI add-ons:** rely on one-way rules. Any pause hook for AI add-ons is deferred to COMPAT (M5).
+8. **No logged-in user:** SYNC skips the `edit_post` check when no user is logged in (WP-CLI, cron, imports), as Polylang's own sync does. A logged-in user still needs `edit_post` on the source and the target (SYNC-07).
