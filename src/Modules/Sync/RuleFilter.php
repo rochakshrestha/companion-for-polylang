@@ -72,7 +72,7 @@ final class RuleFilter {
 	 * Adds the filter and the guard's brackets.
 	 */
 	public function register(): void {
-		add_filter( 'pll_copy_post_metas', array( $this, 'copy_post_metas' ), 10, 5 );
+		add_filter( 'pll_copy_post_metas', array( $this, 'copy_post_metas' ), 10, 4 );
 
 		foreach ( self::META_ACTIONS as $action ) {
 			add_action( $action, array( $this, 'open_meta' ), 9, 2 );
@@ -133,10 +133,9 @@ final class RuleFilter {
 	 * @param mixed $sync True for synchronization, false for the initial copy.
 	 * @param mixed $from Source post ID.
 	 * @param mixed $to   Target post ID.
-	 * @param mixed $lang Target language slug.
 	 * @return mixed
 	 */
-	public function copy_post_metas( $keys, $sync = false, $from = 0, $to = 0, $lang = '' ) {
+	public function copy_post_metas( $keys, $sync = false, $from = 0, $to = 0 ) {
 		if ( ! is_array( $keys ) || ( defined( 'WP_IMPORTING' ) && (bool) constant( 'WP_IMPORTING' ) ) ) {
 			return $keys;
 		}
