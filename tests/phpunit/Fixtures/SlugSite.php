@@ -73,6 +73,9 @@ trait SlugSite {
 		$this->slug_save_polylang();
 		$this->slug_clean_polylang_cache();
 		$this->slug_add_languages();
+		// Before the types: WordPress adds a type's permastruct only when pretty permalinks are on
+		// at registration (WP_Post_Type::add_rewrite_rules()), otherwise links stay `?product=…`.
+		$this->set_permalink_structure( '/%postname%/' );
 
 		register_post_type(
 			'product',
@@ -122,7 +125,6 @@ trait SlugSite {
 			}
 		);
 
-		$this->set_permalink_structure( '/%postname%/' );
 		$this->slug_set_url_mode( $hide_default, $force_lang );
 		$this->slug_create_content();
 		update_option(

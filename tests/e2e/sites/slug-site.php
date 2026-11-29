@@ -63,8 +63,10 @@ add_action(
 		echo '<ul class="tkpll-e2e-switcher">';
 		pll_the_languages(
 			array(
-				'show_names'   => 1,
-				'hide_current' => 0,
+				'show_wrapper'  => false,
+				'show_labels'   => 'names',
+				'hide_if_empty' => false,
+				'hide_current'  => false,
 			)
 		);
 		echo '</ul>';

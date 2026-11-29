@@ -455,7 +455,8 @@ class SlugSettingsTest extends WP_UnitTestCase {
 
 		$before = get_num_queries();
 		( new Plugin() )->boot();
-		$links = array(
+
+		$links   = array(
 			(string) get_permalink( $this->slug_ids['chair'] ),
 			(string) get_permalink( $this->slug_ids['chaise'] ),
 			(string) get_permalink( $this->slug_ids['kursi'] ),
