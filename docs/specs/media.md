@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-11-29. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 Delta over free Polylang: with `media_support` on (Polylang's default is off), free Polylang creates a media translation only one at a time, from the "+" link of the Media screen (`admin.php?action=translate_media`, handled on `admin_init`). `create_media_translation()` then copies title, caption, description and alt text once, and the translation shares the source's file. Free has no bulk action for media translations and does not create them on upload: it never applies `pll_enable_duplicate_media`, it only forces it off while it creates a translation. Its live sync keeps only the file keys (`_wp_attached_file`, `_wp_attachment_metadata`, `_wp_attachment_backup_sizes`, `_wp_attachment_is_custom_header`) and the sync-option terms and metas equal across a media group. Title, caption and description are post fields it never syncs, and `_wp_attachment_image_alt` is protected meta, which its meta sync skips. So a later edit of those four values stays on the edited item. MEDIA adds three things:
 - It propagates edits of those four values to the translations that still hold the previous value.
 - An optional setting creates translations in every other language on upload, sharing the file.
