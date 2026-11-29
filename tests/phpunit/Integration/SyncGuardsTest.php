@@ -58,7 +58,6 @@ class SyncGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SYNC-05
-	 * @group pending
 	 */
 	public function test_syncing_never_alters_status_slug_text_author_or_language(): void {
 		$other  = self::factory()->user->create( array( 'role' => 'editor' ) );
@@ -133,7 +132,6 @@ class SyncGuardsTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider source_writes
 	 * @spec SYNC-05
-	 * @group pending
 	 *
 	 * @param string $how How P_en is written.
 	 */
@@ -188,7 +186,6 @@ class SyncGuardsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_logged_in_user_syncs_only_to_translations_they_can_edit(): void {
 		$author = self::factory()->user->create( array( 'role' => 'author' ) );
@@ -243,7 +240,6 @@ class SyncGuardsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_with_no_logged_in_user_the_edit_post_check_is_skipped(): void {
 		$owner = self::factory()->user->create( array( 'role' => 'editor' ) );

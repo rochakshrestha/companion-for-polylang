@@ -10,6 +10,7 @@ namespace CompanionForPolylang\Modules;
 use CompanionForPolylang\Dependency;
 use CompanionForPolylang\Modules\Dup\DupModule;
 use CompanionForPolylang\Modules\Media\MediaModule;
+use CompanionForPolylang\Modules\Sync\SyncModule;
 use CompanionForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
@@ -88,6 +89,7 @@ final class Registry {
 		return array(
 			new DupModule(),
 			new MediaModule(),
+			new SyncModule(),
 		);
 	}
 

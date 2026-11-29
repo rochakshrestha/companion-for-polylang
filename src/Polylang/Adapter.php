@@ -54,6 +54,32 @@ class Adapter {
 	}
 
 	/**
+	 * Language names keyed by slug, in Polylang's order. Uses `pll_languages_list()`.
+	 *
+	 * @return array<string, string>
+	 */
+	public function language_names(): array {
+		if ( ! $this->api_loaded() ) {
+			return array();
+		}
+		$slugs = pll_languages_list( array( 'fields' => 'slug' ) );
+		$names = pll_languages_list( array( 'fields' => 'name' ) );
+		if ( ! is_array( $slugs ) || ! is_array( $names ) || count( $slugs ) !== count( $names ) ) {
+			return array();
+		}
+		return array_combine( array_map( 'strval', $slugs ), array_map( 'strval', $names ) );
+	}
+
+	/**
+	 * Whether Polylang translates a post type. Uses `pll_is_translated_post_type()`.
+	 *
+	 * @param string $post_type Post type.
+	 */
+	public function is_translated_post_type( string $post_type ): bool {
+		return function_exists( 'pll_is_translated_post_type' ) && (bool) pll_is_translated_post_type( $post_type );
+	}
+
+	/**
 	 * Default language slug, or null. Uses `pll_default_language()`.
 	 */
 	public function default_language(): ?string {

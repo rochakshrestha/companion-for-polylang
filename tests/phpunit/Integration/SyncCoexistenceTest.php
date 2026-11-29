@@ -122,7 +122,6 @@ class SyncCoexistenceTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-06
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_with_polylang_sync_on_every_meta_is_written_once_and_polylang_works_as_before(): void {
 		$category = $this->category_pair();

@@ -145,7 +145,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-08
 	 * @group security
-	 * @group pending
 	 */
 	public function test_defaults(): void {
 		$this->assertSame( array( 'rules' => array() ), $this->module()->default_settings() );
@@ -155,7 +154,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	 * @dataProvider inputs
 	 * @spec SYNC-08
 	 * @group security
-	 * @group pending
 	 *
 	 * @param mixed                $input    Raw input.
 	 * @param array<string, mixed> $expected Clean settings.
@@ -201,7 +199,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	 * @dataProvider blocked_keys
 	 * @spec SYNC-08
 	 * @group security
-	 * @group pending
 	 *
 	 * @param string $key Blocked meta key.
 	 */
@@ -218,7 +215,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-08
 	 * @group security
-	 * @group pending
 	 */
 	public function test_saving_the_tab_stores_the_sanitized_settings_and_stays_admin_only(): void {
 		$module = $this->module();
@@ -289,7 +285,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-08
 	 * @group security
-	 * @group pending
 	 */
 	public function test_the_tab_shows_what_syncs_and_labels_every_control(): void {
 		PLL()->options['sync'] = array( 'taxonomies', 'post_meta' );
@@ -314,7 +309,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-08
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_one_way_rule_on_a_public_key_warns_while_polylang_syncs_custom_fields(): void {
 		PLL()->options['sync'] = array( 'post_meta' );
@@ -333,7 +327,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-09
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_is_registered_and_off_by_default(): void {
 		delete_option( Options::OPTION_NAME );
@@ -347,7 +340,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-09
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_overlaps_pro_and_is_held_back_when_pro_is_active(): void {
 		$plugin  = new Plugin();
@@ -364,7 +356,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-09
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_off_changes_nothing_even_with_rules_saved(): void {
 		$rules  = array( self::rule( 'price' ), self::rule( '_sku' ) );
@@ -441,7 +432,6 @@ class SyncSettingsTest extends WP_UnitTestCase {
 	 *
 	 * @spec SYNC-10
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_requests_with_nothing_to_do_run_no_query_from_the_module(): void {
 		$rules = array( self::rule( 'price' ), self::rule( '_sku', self::$product, 'en' ) );
