@@ -318,8 +318,9 @@ class DupGuardsTest extends WP_UnitTestCase {
 		$this->login();
 		$existing = $this->source();
 
-		// The option exists before either boot, so both boots below update it the same way.
-		update_option( Options::OPTION_NAME, array( 'modules' => array( 'dup' => false ) ) );
+		// The option exists with another value before either boot, so both boots below really write it
+		// (update_option() skips a write that keeps the value, which would make the two states differ).
+		update_option( Options::OPTION_NAME, array( 'modules' => array() ) );
 
 		// Warm caches, then measure each state right after the same kind of boot (an option write and a fresh plugin).
 		$this->plain_admin_request( $existing );
