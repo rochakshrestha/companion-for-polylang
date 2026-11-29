@@ -330,7 +330,9 @@ trait SlugSite {
 				),
 				'cookies'  => array(),
 			);
+
 			add_filter( 'pre_http_request', $no_http );
+
 			PLL()->options['domains'] = array(
 				'en' => 'http://example.org',
 				'fr' => 'http://fr.example.org',
