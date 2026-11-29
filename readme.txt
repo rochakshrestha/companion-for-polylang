@@ -16,12 +16,13 @@ Companion for Polylang is a free add-on for the free Polylang plugin. Each featu
 
 **This plugin is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.** For official premium support and advanced features, see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-This early version has two modules, both off until you switch them on under Languages > Companion:
+This early version has three modules, all off until you switch them on under Languages > Companion:
 
 * **Content duplication.** When you click Polylang's "+" to add a translation, the new post opens with the original's title, content and excerpt. Images, galleries, synced patterns and links to your own posts point to their translations where those exist. Works in the block and the classic editor.
 * **Improved media.** Edits to an image's title, alt text, caption or description carry over to its translations that still have the old value. Optionally, new uploads get a translation in every language, and a bulk action creates the missing ones for existing media. Needs Polylang's media translation turned on.
+* **Basic synchronization.** Choose single custom fields to keep the same across translations, such as a price, a phone number or opening hours, for every translated post type or just one, and from every language or just one. Polylang's own "Custom fields" sync copies all of them or none; this lets you pick. Hidden fields like `_price` work too. The Sync tab shows what syncs and from where.
 
-Planned modules: translated URL slugs and per-field synchronization.
+Planned: translated URL slugs.
 
 == Installation ==
 
@@ -43,6 +44,9 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 == Changelog ==
 
 = 0.2.0 =
+* New: Basic synchronization module. Per-field sync rules for custom fields, optionally per post type and from one language only, on top of Polylang's own sync.
+
+= 0.1.1 =
 * Renamed from Toolkit for Polylang to Companion for Polylang, because another plugin already uses that name. If you installed Toolkit for Polylang 0.1.0: install and activate Companion for Polylang first, so your settings move over, then deactivate and delete Toolkit for Polylang. Companion for Polylang stays paused while the old plugin is active.
 
 = 0.1.0 =
