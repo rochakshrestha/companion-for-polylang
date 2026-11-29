@@ -276,14 +276,7 @@ trait SyncSite {
 	protected function seed( int $id, array $values ): void {
 		global $wpdb;
 		foreach ( $values as $key => $value ) {
-			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$wpdb->postmeta,
-				array(
-					'post_id'    => $id,
-					'meta_key'   => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_key
-					'meta_value' => $value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_value
-				)
-			);
+			$wpdb->query( $wpdb->prepare( "INSERT INTO $wpdb->postmeta (post_id, meta_key, meta_value) VALUES (%d, %s, %s)", $id, $key, $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
 		wp_cache_delete( $id, 'post_meta' );
 	}

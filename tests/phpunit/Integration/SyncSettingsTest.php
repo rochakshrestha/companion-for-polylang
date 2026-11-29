@@ -264,12 +264,9 @@ class SyncSettingsTest extends WP_UnitTestCase {
 		$xpath = new \DOMXPath( $dom );
 
 		$missing = array();
-		foreach ( $xpath->query( '//input | //select | //textarea' ) ?: array() as $control ) {
+		$controls = $xpath->query( '//input[not(@type="hidden" or @type="submit" or @type="button" or @type="reset" or @type="image")] | //select | //textarea' );
+		foreach ( false === $controls ? array() : $controls as $control ) {
 			if ( ! $control instanceof \DOMElement ) {
-				continue;
-			}
-			$type = strtolower( $control->getAttribute( 'type' ) );
-			if ( 'input' === $control->nodeName && in_array( $type, array( 'hidden', 'submit', 'button', 'reset', 'image' ), true ) ) {
 				continue;
 			}
 			$id        = $control->getAttribute( 'id' );
@@ -324,9 +321,9 @@ class SyncSettingsTest extends WP_UnitTestCase {
 		$this->boot_sync( true, array( self::rule( 'price', '', 'en' ), self::rule( '_sku', '', 'en' ), self::rule( 'color' ) ) );
 		$this->login();
 
-		$with_post_meta = $this->tab_text();
+		$with_post_meta        = $this->tab_text();
 		PLL()->options['sync'] = array();
-		$without_post_meta = $this->tab_text();
+		$without_post_meta     = $this->tab_text();
 
 		$this->assert_sync_booted();
 		$this->assertSame( 1, substr_count( $with_post_meta, self::$warning ), 'Only the one-way rule on a public key warns.' );

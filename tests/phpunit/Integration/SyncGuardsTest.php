@@ -61,8 +61,8 @@ class SyncGuardsTest extends WP_UnitTestCase {
 	 * @group pending
 	 */
 	public function test_syncing_never_alters_status_slug_text_author_or_language(): void {
-		$other = self::factory()->user->create( array( 'role' => 'editor' ) );
-		$group = $this->group(
+		$other  = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$group  = $this->group(
 			'post',
 			array( 'en', 'fr', 'ne' ),
 			array(
