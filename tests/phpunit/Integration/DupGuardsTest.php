@@ -315,7 +315,6 @@ class DupGuardsTest extends WP_UnitTestCase {
 	 * @group performance
 	 */
 	public function test_enabled_module_adds_no_query_outside_new_translation_requests(): void {
-		global $wpdb;
 		$this->login();
 		$existing = $this->source();
 
@@ -324,27 +323,35 @@ class DupGuardsTest extends WP_UnitTestCase {
 		$this->front_end_request( $existing );
 
 		$this->boot_dup( false );
-		$before = $wpdb->num_queries;
-		$this->plain_admin_request( $existing );
-		$admin_off = $wpdb->num_queries - $before;
-
-		$before = $wpdb->num_queries;
-		$this->front_end_request( $existing );
-		$front_off = $wpdb->num_queries - $before;
+		$admin_off = $this->queries( fn() => $this->plain_admin_request( $existing ) );
+		$front_off = $this->queries( fn() => $this->front_end_request( $existing ) );
 
 		$this->boot_dup();
 		$this->assert_dup_booted();
+		$admin_on = $this->queries( fn() => $this->plain_admin_request( $existing ) );
+		$front_on = $this->queries( fn() => $this->front_end_request( $existing ) );
 
-		$before = $wpdb->num_queries;
-		$this->plain_admin_request( $existing );
-		$admin_on = $wpdb->num_queries - $before;
-
-		$before = $wpdb->num_queries;
-		$this->front_end_request( $existing );
-		$front_on = $wpdb->num_queries - $before;
-
+		// Comparing the statements, not only their number, shows any extra query in the failure diff.
 		$this->assertSame( $admin_off, $admin_on, 'Admin request that is not a new-translation request.' );
 		$this->assertSame( $front_off, $front_on, 'Front-end request.' );
 		$this->assertSame( array(), $this->duplicated );
+	}
+
+	/**
+	 * SQL statements a callback runs, with numbers replaced by N so new post IDs and dates compare equal.
+	 *
+	 * @param callable $run Callback.
+	 * @return string[]
+	 */
+	private function queries( callable $run ): array {
+		$sql      = array();
+		$recorder = static function ( $query ) use ( &$sql ) {
+			$sql[] = (string) preg_replace( '/\d+/', 'N', (string) $query );
+			return $query;
+		};
+		add_filter( 'query', $recorder, PHP_INT_MAX );
+		$run();
+		remove_filter( 'query', $recorder, PHP_INT_MAX );
+		return $sql;
 	}
 }
