@@ -425,7 +425,7 @@ class DupGuardsTest extends WP_UnitTestCase {
 	 * Stacks of the recorded queries whose SQL contains a string.
 	 *
 	 * @param array<int, array{sql: string, stack: string, toolkit: bool}> $queries Recorded queries.
-	 * @param string                                                      $needle  Text to look for.
+	 * @param string                                                       $needle  Text to look for.
 	 * @return string[]
 	 */
 	private function stacks_of( array $queries, string $needle ): array {
