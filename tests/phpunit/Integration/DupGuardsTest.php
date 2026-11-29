@@ -349,8 +349,8 @@ class DupGuardsTest extends WP_UnitTestCase {
 	private function queries( callable $run ): array {
 		$queries  = array();
 		$recorder = static function ( $query ) use ( &$queries ) {
-			$frames  = (array) wp_debug_backtrace_summary( null, 0, false ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary -- attributes each query to its caller.
-			$ours = false;
+			$frames = (array) wp_debug_backtrace_summary( null, 0, false ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary -- attributes each query to its caller.
+			$ours   = false;
 			foreach ( $frames as $frame ) {
 				$frame = (string) $frame;
 				if ( str_starts_with( $frame, 'CompanionForPolylang\\' ) && ! str_starts_with( $frame, 'CompanionForPolylang\\Tests\\' ) ) {
@@ -358,9 +358,9 @@ class DupGuardsTest extends WP_UnitTestCase {
 				}
 			}
 			$queries[] = array(
-				'sql'     => (string) $query,
-				'stack'   => implode( ', ', array_map( 'strval', $frames ) ),
-				'ours' => $ours,
+				'sql'   => (string) $query,
+				'stack' => implode( ', ', array_map( 'strval', $frames ) ),
+				'ours'  => $ours,
 			);
 			return $query;
 		};
