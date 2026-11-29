@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.1.0-dev
+Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,12 @@ Toolkit for Polylang is a free companion plugin for the free Polylang plugin. Ea
 
 **This plugin is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.** For official premium support and advanced features, see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-This early version contains the foundation only: a settings page under Languages > Toolkit, a Polylang compatibility check and the module framework. Planned modules: translated URL slugs, content duplication, field synchronization, and improved media handling.
+This early version has two modules, both off until you switch them on under Languages > Toolkit:
+
+* **Content duplication.** When you click Polylang's "+" to add a translation, the new post opens with the original's title, content and excerpt. Images, galleries, synced patterns and links to your own posts point to their translations where those exist. Works in the block and the classic editor.
+* **Improved media.** Edits to an image's title, alt text, caption or description carry over to its translations that still have the old value. Optionally, new uploads get a translation in every language, and a bulk action creates the missing ones for existing media. Needs Polylang's media translation turned on.
+
+Planned modules: translated URL slugs and per-field synchronization.
 
 == Installation ==
 
@@ -38,4 +43,6 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 == Changelog ==
 
 = 0.1.0 =
-* Foundation: settings page, dependency check, module registry.
+* New: Content duplication module. Fills a new translation with the original's title, content and excerpt, with media and links mapped to their translations.
+* New: Improved media module. Carries title, alt text, caption and description edits across media translations; optional translations on upload; bulk action to create missing media translations.
+* Foundation: settings page with one tab per module, Polylang dependency check, Polylang Pro detection, module registry, clean uninstall.
