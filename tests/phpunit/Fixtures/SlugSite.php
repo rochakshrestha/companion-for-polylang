@@ -49,6 +49,13 @@ trait SlugSite {
 	private ?array $slug_saved_polylang = null;
 
 	/**
+	 * Polylang link filters this fixture built (see slug_build_link_filters()), or null.
+	 *
+	 * @var \PLL_Filters_Links|null
+	 */
+	private ?\PLL_Filters_Links $slug_filters = null;
+
+	/**
 	 * The SLUG settings the fixture stores.
 	 *
 	 * @return array<string, mixed>
@@ -162,10 +169,13 @@ trait SlugSite {
 				foreach ( array( 'force_lang', 'hide_default', 'domains' ) as $key ) {
 					PLL()->options[ $key ] = $this->slug_saved_polylang[ $key ];
 				}
-				PLL()->links_model = $this->slug_saved_polylang['links_model'];
+				PLL()->links_model   = $this->slug_saved_polylang['links_model'];
+				PLL()->links         = $this->slug_saved_polylang['links'];
+				PLL()->filters_links = $this->slug_saved_polylang['filters_links'];
 			}
 		}
 		$this->slug_saved_polylang = null;
+		$this->slug_filters        = null; // WP_UnitTestCase removes its hooks.
 		$this->set_permalink_structure( '' );
 		$this->slug_clean_polylang_cache();
 	}
@@ -178,10 +188,12 @@ trait SlugSite {
 			return;
 		}
 		$this->slug_saved_polylang = array(
-			'force_lang'   => PLL()->options['force_lang'],
-			'hide_default' => PLL()->options['hide_default'],
-			'domains'      => PLL()->options['domains'],
-			'links_model'  => PLL()->links_model,
+			'force_lang'    => PLL()->options['force_lang'],
+			'hide_default'  => PLL()->options['hide_default'],
+			'domains'       => PLL()->options['domains'],
+			'links_model'   => PLL()->links_model,
+			'links'         => PLL()->links,
+			'filters_links' => PLL()->filters_links,
 		);
 	}
 
@@ -307,20 +319,67 @@ trait SlugSite {
 	 */
 	private function slug_set_url_mode( bool $hide_default, int $force_lang ): void {
 		$this->slug_save_polylang();
-		PLL()->options['force_lang']   = $force_lang;
-		PLL()->options['hide_default'] = $hide_default;
 		if ( 3 === $force_lang ) {
+			// Set before force_lang, and without network: in domains mode Polylang pings each URL.
+			$no_http = static fn() => array(
+				'headers'  => array(),
+				'body'     => '',
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+			);
+			add_filter( 'pre_http_request', $no_http );
 			PLL()->options['domains'] = array(
 				'en' => 'http://example.org',
 				'fr' => 'http://fr.example.org',
 				'ne' => 'http://ne.example.org',
 			);
+			remove_filter( 'pre_http_request', $no_http );
 		}
+		PLL()->options['force_lang']   = $force_lang;
+		PLL()->options['hide_default'] = $hide_default;
+
 		PLL()->links_model = PLL()->model->get_links_model();
 		if ( method_exists( PLL()->links_model, 'init' ) ) {
 			PLL()->links_model->init();
 		}
+		$this->slug_build_link_filters();
 		$this->slug_clean_polylang_cache();
+	}
+
+	/**
+	 * Builds Polylang's admin link filters when Polylang did not.
+	 *
+	 * PLL_Admin::init() creates `links` and `filters_links` (the `post_type_link`, `term_link` and
+	 * `post_type_archive_link` filters) only when languages exist at load, and the PHPUnit database
+	 * has none then. PLL_Filters_Links reads `force_lang` in its constructor, so it is rebuilt after
+	 * each URL mode change, and the previous instance's hooks are removed first.
+	 */
+	private function slug_build_link_filters(): void {
+		if ( null !== $this->slug_saved_polylang && null !== $this->slug_saved_polylang['filters_links'] ) {
+			return; // Polylang built its own; it holds links_model by reference.
+		}
+		if ( null !== $this->slug_filters ) {
+			$hooks = array(
+				'post_link'              => 'post_type_link',
+				'_get_page_link'         => '_get_page_link',
+				'post_type_link'         => 'post_type_link',
+				'term_link'              => 'term_link',
+				'attachment_link'        => 'attachment_link',
+				'preview_post_link'      => 'preview_post_link',
+				'post_type_archive_link' => 'post_type_archive_link',
+			);
+			foreach ( $hooks as $hook => $method ) {
+				remove_filter( $hook, array( $this->slug_filters, $method ), 20 );
+			}
+		}
+
+		$pll                = PLL(); // The constructors take the Polylang object by reference.
+		$pll->links         = new \PLL_Admin_Links( $pll );
+		$this->slug_filters = new \PLL_Filters_Links( $pll );
+		$pll->filters_links = $this->slug_filters;
 	}
 
 	/**
