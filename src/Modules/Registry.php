@@ -8,6 +8,7 @@
 namespace ToolkitForPolylang\Modules;
 
 use ToolkitForPolylang\Dependency;
+use ToolkitForPolylang\Modules\Dup\DupModule;
 use ToolkitForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
@@ -78,12 +79,14 @@ final class Registry {
 	}
 
 	/**
-	 * Built-in modules. Empty in M0; each milestone adds its module here.
+	 * Built-in modules. Each milestone adds its module here.
 	 *
 	 * @return ModuleInterface[]
 	 */
 	public static function builtin(): array {
-		return array();
+		return array(
+			new DupModule(),
+		);
 	}
 
 	/**

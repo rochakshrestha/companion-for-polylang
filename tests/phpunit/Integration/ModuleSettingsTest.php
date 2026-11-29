@@ -24,6 +24,15 @@ use WP_UnitTestCase;
 class ModuleSettingsTest extends WP_UnitTestCase {
 
 	/**
+	 * Starts every test from an empty module list, so the expected settings hold only the fake modules
+	 * the test adds, whatever modules the plugin ships.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		add_filter( 'tkpll_modules', '__return_empty_array', 0 );
+	}
+
+	/**
 	 * Clears request state and the registered setting between tests.
 	 */
 	public function tear_down(): void {
