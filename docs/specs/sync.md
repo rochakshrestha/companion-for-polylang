@@ -50,22 +50,23 @@ Fixtures used below:
   - Positive path: when an administrator saves `P_en` with `price = '30'`, then `P_fr` and `P_ne` become `'30'`.
   - Negative path (control above): when an administrator then edits `P_fr` and sets `price = '99'`, `P_en` and `P_ne` remain `'30'`.
   - Given `source` is `'any'`, edits on `P_fr` sync to `P_en` and `P_ne` as peers.
-- **SYNC-04** Given `rules` contains a protected field `{ key: '_sku', post_type: '', source: 'any' }` and `P_en` has `_sku = 'CH-01'`, when an administrator creates a new French translation via Polylang's "+" link (`new_post_translation_request` / `use_block_editor_for_post`) and then publishes `P_fr`, then `P_fr` receives `_sku = 'CH-01'` on creation (`$sync = false`) and publishing `P_fr` keeps `_sku = 'CH-01'` on both `P_en` and `P_fr` (does not delete `_sku` on `P_en`).
+  - SYNC only adds keys, so the direction is enforced only for keys Polylang does not already sync. Given Polylang's `post_meta` sync is on and the key is public (`! is_protected_meta()`), Polylang keeps syncing it from every language, and the tab warns about it (SYNC-08).
+- **SYNC-04** Given `rules` contains a protected field `{ key: '_sku', post_type: '', source: 'any' }` and `P_en` has `_sku = 'CH-01'`, when an administrator creates a new French translation via Polylang's "+" link (`PLL()->links->get_data_from_new_post_translation_request()`, then Polylang's `copy()` on `use_block_editor_for_post` priority 5000) and then publishes `P_fr`, then `P_fr` receives `_sku = 'CH-01'` on creation (`$sync = false`) and publishing `P_fr` keeps `_sku = 'CH-01'` on both `P_en` and `P_fr` (does not delete `_sku` on `P_en`).
 
 **Guards and coexistence**
-- **SYNC-05** Syncing never alters `post_status`, `post_name` (slug), `post_title`, `post_content`, `post_excerpt`, `post_author`, or a post's language or translation group. Given a third-party callback hooked to `updated_post_meta` or `added_post_meta` calls `wp_update_post()` on the target post `P_fr` while `P_en` is being synced, SYNC's re-entrancy guard prevents any write back to `P_en` or recursive loop: each synced key is written at most once per target translation per save.
+- **SYNC-05** Syncing never alters `post_status`, `post_name` (slug), `post_title`, `post_content`, `post_excerpt`, `post_author`, or a post's language or translation group. Given a third-party callback hooked to `updated_post_meta` or `added_post_meta` calls `wp_update_post()` on the target post `P_fr` while `P_en` is being synced, SYNC's re-entrancy guard prevents any write back to `P_en` and any recursive loop: the save ends, `P_en` keeps the values it was saved with, and each rule key on `P_fr` ends with exactly the rows it would have with the third-party callback removed.
 - **SYNC-06** [coexistence] Given Polylang's `options['sync']` already contains `post_meta`, `taxonomies` and `_thumbnail_id`, and `rules` contains `{ key: 'price', post_type: '', source: 'any' }` and `{ key: '_sku', post_type: '', source: 'any' }`, when `P_en` is saved or `price` is updated, then:
   - `price`, `_sku`, `_thumbnail_id` and any other public meta each have **exactly one** row on `P_fr` (no duplicate meta rows);
-  - `update_post_meta` / `add_post_meta` runs at most once per key per target translation (no double write);
+  - the number of `added_post_meta`, `updated_post_meta` and `deleted_post_meta` events on `P_fr` for `price` equals the number with the module off (SYNC adds no write of its own; `price` is already synced by Polylang, and Polylang's `copy()` deletes and re-adds multi-value keys on every save either way);
   - Polylang's taxonomy sync and `_thumbnail_id` translation via `pll_translate_post_meta` work identically to Polylang without the toolkit.
 
 **Security and settings**
 - **SYNC-07** [security] Given a user with the `author` role who can `edit_post` on `P_en` and `P_ne`, while `P_fr` belongs to another user so the author cannot `edit_post` on `P_fr`, when that author saves `P_en` or updates `price` on `P_en`, then `P_en` and `P_ne` get the new `price` (control) and `P_fr` is unchanged. Control assertion: an administrator's same edit updates `P_fr`.
 - **SYNC-08** [security]
-  - On `admin.php?page=tkpll&tab=sync`, the tab displays a summary of what currently syncs and from which source (Polylang's active `options['sync']` items labelled as Polylang global settings, and each Toolkit rule showing meta key, post type scope and source language), plus accessible form controls (`<label>` for every input/select) to manage `rules`.
+  - On `admin.php?page=tkpll&tab=sync`, the tab displays a summary of what currently syncs and from which source (Polylang's active `options['sync']` items labelled as Polylang global settings, and each Toolkit rule showing meta key, post type scope and source language), plus accessible form controls (`<label>` for every input/select) to manage `rules`. Given Polylang's `post_meta` sync is on, a rule whose `source` is a language slug and whose key is public is shown with the warning "Polylang's Custom fields sync is on, so this field also syncs from every other language." Control assertion: with `post_meta` off, the same rule shows no warning.
   - Given the tab is saved through `options.php`, `sanitize_settings()` stores only clean `rules` entries:
     - `key` is `trim( sanitize_text_field( ... ) )`; rows with an empty `key` are dropped;
-    - blocked internal keys (`_edit_lock`, `_edit_last`, `_wp_old_slug`, `_wp_old_date`, `_wp_trash_meta_status`, `_wp_trash_meta_time`, `_wp_desired_post_slug`, `_encloseme`, `_pingme`, `_wp_attached_file`, `_wp_attachment_metadata`, `_wp_attachment_backup_sizes`, `_wp_attachment_is_custom_header`, and any `_tkpll_*` prefix) are rejected with an admin notice (`add_settings_error()`) and not stored;
+    - blocked internal keys (`_edit_lock`, `_edit_last`, `_wp_old_slug`, `_wp_old_date`, `_wp_trash_meta_status`, `_wp_trash_meta_time`, `_wp_desired_post_slug`, `_encloseme`, `_pingme`, `_wp_attached_file`, `_wp_attachment_metadata`, `_wp_attachment_backup_sizes`, `_wp_attachment_is_custom_header`, `_wp_attachment_image_alt`, and any `_tkpll_*` prefix) and keys Polylang syncs through its own checkboxes (`_thumbnail_id`, `_wp_page_template`) are rejected with an admin notice (`add_settings_error()`) and not stored;
     - rules whose `post_type` is neither `""` nor a translated post type (`pll_is_translated_post_type()`) are dropped;
     - `source` outside `'any'` or active Polylang language slugs falls back to `'any'`;
     - duplicate `(key, post_type)` entries are deduplicated (keeping the first);
@@ -80,7 +81,9 @@ Fixtures used below:
 - **SYNC-10** [performance] Given the module is on with configured rules, then each of these runs no database query from the module (`ToolkitForPolylang\` outside tests on the query call stack) and writes no option:
   - a front-end request;
   - an admin request that neither saves a post nor writes post metadata;
-  - saving a post of an untranslated post type, saving a post with no translations, or updating a meta key that matches no rule.
+  - saving a post of an untranslated post type, or saving a post with no translations.
+
+  `pll_copy_post_metas` is not told which key is being written, so on a meta write to a translated post the callback runs its checks for every rule. It checks in this order and stops at the first mismatch: rule list empty, post type of `$from` against each rule's `post_type`, language of `$from` against `source`, then `current_user_can( 'edit_post' )` on `$from` and `$to`. The first three use only data already in the object cache; the capability check may load `$to`.
   - Control assertion: the query recorder observes queries during the request, and a matching sync save updates the target translation.
 
 ## Edge cases
@@ -88,10 +91,11 @@ Fixtures used below:
 |---|---|
 | A post with no language assigned yet, or with no translations | SYNC adds no keys; nothing fails. |
 | A rule scoped to a post type later unregistered (plugin deactivated) | Ignored at runtime while missing; dropped on the next save of the SYNC tab. |
-| A rule with `source` set to a language later deleted in Polylang | Ignored at runtime (does not match any post language); falls back to `'any'` or is flagged on the next tab save. |
+| A rule with `source` set to a language later deleted in Polylang | Ignored at runtime (does not match any post language); falls back to `'any'` on the next tab save (SYNC-08). |
 | `WP_IMPORTING` is defined (WXR import) | SYNC adds no keys, so imported translations keep their imported meta values regardless of import order. |
 | Polylang's `copy()` runs on `pll_save_post` when a rule key exists on `P_fr` but is absent on a saved `P_en` (matching rule direction) | Polylang deletes the key on `P_fr`, matching Polylang's native `post_meta` sync behaviour. |
 | Meta value is an object or nested serialized array | Handled by Polylang's `PLL_Sync_Metas` via `pll_copy_post_metas` without extra serialization or slashing by SYNC. |
+| No logged-in user (WP-CLI, cron, an import script) | `current_user_can( 'edit_post' )` is false, so SYNC adds no keys and only Polylang's own sync runs (see open question 8). |
 | Multisite blog switched (`is_multisite() && ms_is_switched()`) with no languages on switched site | Polylang has no sync context; SYNC adds no behaviour and triggers no notice. |
 
 ## Non-goals
@@ -99,13 +103,15 @@ Fixtures used below:
 - Excluding specific keys when Polylang's global `post_meta` sync is enabled (rules are additive in this version).
 - Conditional rules, ACF repeater sub-field mapping, or post-object ID remapping inside arbitrary meta values (Phase 2/3).
 - Retroactive / bulk sync of existing posts when a new rule is saved.
-- Syncing `_wp_attachment_image_alt` or attachment title/caption/description (owned by MEDIA).
+- Syncing `_wp_attachment_image_alt` or attachment title/caption/description (owned by MEDIA, so `_wp_attachment_image_alt` is a blocked key).
+- Re-syncing `_thumbnail_id` or `_wp_page_template`: Polylang's own checkboxes own them, so both are blocked keys.
 
 ## Open questions (for owner approval)
 1. **Direction default & dynamic `'default'` language:** Should new rules default to `'any'` (bidirectional, matching Polylang's own sync) or unidirectional from the site's default language? And should `source` support only `'any'` + specific language slugs (e.g. `'en'`), or also a dynamic `'default'` option? (Draft defaults to `'any'` + specific language slugs.)
 2. **Initial copy (`$sync = false`) for protected keys:** Free Polylang copies all non-protected keys on `+` (`$sync = false`), but skips protected (`_`-prefixed) keys. Should SYNC include matching rule keys on `$sync = false` as well (draft default, preventing bidirectional sync from deleting `_sku` on `P_en` when `P_fr` is first saved), or only on `$sync = true`?
 3. **Deleted/omitted keys on `pll_save_post`:** When `$sync = true`, Polylang's `PLL_Sync_Metas::copy()` deletes a synced key on target posts if it is absent from the saved source post. Confirm keeping Polylang's native behaviour (especially important when adding a bidirectional rule for already-existing translations where one side lacks the field).
-4. **Additive-only vs exclude rules:** Confirm Phase 1 SYNC rules are strictly additive (select fields to sync when Polylang's global `post_meta` is off, or add protected fields), rather than also offering an "exclude" list when Polylang's global `post_meta` is on.
-5. **Protected (`_`-prefixed) custom fields:** Confirm allowing user-specified protected meta keys (like `_price`, `_sku`) while blocking WordPress internal state keys (`_edit_lock`, `_wp_old_slug`, etc.), Polylang media keys, and `_tkpll_*`.
+4. **Additive-only vs exclude rules:** Confirm Phase 1 SYNC rules are strictly additive (select fields to sync when Polylang's global `post_meta` is off, or add protected fields), rather than also offering an "exclude" list when Polylang's global `post_meta` is on. Without one, a one-way rule on a public key does nothing while `post_meta` is on (SYNC-03, warning in SYNC-08); an exclude mode (removing the key from `pll_copy_post_metas` when `$from` is not in the rule's `source`) would make it work.
+5. **Protected (`_`-prefixed) custom fields:** Confirm allowing user-specified protected meta keys (like `_price`, `_sku`) while blocking WordPress internal state keys (`_edit_lock`, `_wp_old_slug`, etc.), Polylang media keys, `_wp_attachment_image_alt` (MEDIA), `_thumbnail_id` and `_wp_page_template` (Polylang's own checkboxes), and `_tkpll_*`.
 6. **`overlaps_pro()`:** Confirm `SyncModule::overlaps_pro()` should return `true` (switch off when `POLYLANG_PRO` is defined, consistent with `DUP`, `SLUG`, and `MEDIA`) rather than `false`.
 7. **AI add-on coexistence (`COMPAT`):** If an AI add-on translates a custom field on a translation, a bidirectional SYNC rule on that same field would push the translated value back to the source. Confirm relying on unidirectional rules + non-translatable field usage for M4, and deferring any programmatic AI-addon pause hook to `COMPAT` (M5) if needed.
+8. **No logged-in user:** with the `edit_post` check of SYNC-07, rules never sync from WP-CLI, cron or import scripts. Keep that (draft), or skip the check when there is no current user, as Polylang's own sync does by default?
