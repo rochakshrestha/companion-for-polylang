@@ -24,8 +24,9 @@ jobs:
       - run: npm ci
       - run: bash bin/build-zip.sh
       - run: bash bin/package-smoke.sh
+      # Deploys only once the WPORG_DEPLOY repository variable is 'true' (after WordPress.org approval).
       - name: Deploy to WordPress.org
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ github.event_name == 'push' && vars.WPORG_DEPLOY == 'true' }}
         uses: 10up/action-wordpress-plugin-deploy@2.3.0
         env:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
@@ -35,3 +36,8 @@ jobs:
         with:
           name: toolkit-for-polylang
           path: dist/toolkit-for-polylang.zip
+      - name: GitHub release
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/toolkit-for-polylang.zip --title "$GITHUB_REF_NAME" --generate-notes --prerelease

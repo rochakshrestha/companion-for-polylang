@@ -6,7 +6,7 @@ Toolkit for Polylang is a free companion plugin for the free [Polylang](https://
 
 > Not affiliated with or endorsed by WP SYNTEX, the makers of Polylang. For official premium support and advanced features see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-**Status: early development (0.1.0-dev).** The foundation is in place; the features below are on the way. Watch or star the repo to follow along.
+**Status: early development (0.1.0).** One-click duplication and translated media details are ready to try; the other features below are on the way. Download the zip from [Releases](https://github.com/rochakshrestha/polylang-toolkit/releases). Watch or star the repo to follow along.
 
 **Requirements:** WordPress 6.8+, PHP 8.1+ and free Polylang 3.9+.
 
