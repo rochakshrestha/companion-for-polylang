@@ -42,7 +42,7 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	/**
 	 * The registered `media` module, which must have settings.
 	 */
-	private function module(): HasSettings {
+	protected function module(): HasSettings {
 		$modules = ( new Plugin() )->registry()->all();
 		$this->assertArrayHasKey( 'media', $modules, 'No module with id "media" is registered.' );
 		$this->assertInstanceOf( HasSettings::class, $modules['media'], 'The "media" module has no settings.' );
@@ -254,7 +254,7 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	 * @param callable $run Callback.
 	 * @return string[]
 	 */
-	private function queries( callable $run ): array {
+	protected function queries( callable $run ): array {
 		$sql      = array();
 		$recorder = static function ( $query ) use ( &$sql ) {
 			$sql[] = (string) preg_replace( '/\d+/', 'N', (string) $query );
@@ -271,7 +271,7 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	 *
 	 * @param int $attachment Attachment.
 	 */
-	private function front_end_request( int $attachment ): void {
+	protected function front_end_request( int $attachment ): void {
 		$this->go_to( get_permalink( $attachment ) );
 		while ( have_posts() ) {
 			the_post();
@@ -286,7 +286,7 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	 *
 	 * @param int $attachment Attachment.
 	 */
-	private function plain_admin_request( int $attachment ): void {
+	protected function plain_admin_request( int $attachment ): void {
 		set_current_screen( 'upload' );
 		apply_filters( 'bulk_actions-upload', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- core hook name.
 		ob_start();
@@ -306,44 +306,60 @@ class MediaSettingsTest extends WP_UnitTestCase {
 			'propagate'   => true,
 			'auto_create' => true,
 		);
-		$off      = $this->media_group();
-		$on       = $this->media_group();
+		$group    = $this->media_group();
+		$id       = $group['en'];
 		$this->login();
 
-		// Warm caches, then measure each state right after the same kind of boot.
-		$this->plain_admin_request( $off['en'] );
-		$this->front_end_request( $off['en'] );
+		// Warm caches, then measure each state on the same attachment right after the same kind of boot.
+		// Each save sets another menu_order, so it really writes; the numbers compare equal as N.
+		$this->plain_admin_request( $id );
+		$this->front_end_request( $id );
+		$this->save_menu_order( $id, 2 );
 
 		$this->boot_media( false, $settings );
-		$admin_off = $this->queries( fn() => $this->plain_admin_request( $off['en'] ) );
-		$front_off = $this->queries( fn() => $this->front_end_request( $off['en'] ) );
-		$save_off  = $this->queries(
-			fn() => wp_update_post(
-				array(
-					'ID'         => $off['en'],
-					'menu_order' => 3,
-				)
-			)
-		);
+		$admin_off = $this->queries( fn() => $this->plain_admin_request( $id ) );
+		$front_off = $this->queries( fn() => $this->front_end_request( $id ) );
+		$save_off  = $this->queries( fn() => $this->save_menu_order( $id, 3 ) );
 
 		$this->boot_media( true, $settings );
 		$this->assert_media_booted();
-		$admin_on = $this->queries( fn() => $this->plain_admin_request( $on['en'] ) );
-		$front_on = $this->queries( fn() => $this->front_end_request( $on['en'] ) );
-		$save_on  = $this->queries(
-			fn() => wp_update_post(
-				array(
-					'ID'         => $on['en'],
-					'menu_order' => 3,
-				)
-			)
-		);
+		$admin_on = $this->queries( fn() => $this->plain_admin_request( $id ) );
+		$front_on = $this->queries( fn() => $this->front_end_request( $id ) );
+		$save_on  = $this->queries( fn() => $this->save_menu_order( $id, 4 ) );
 
 		// Comparing the statements, not only their number, shows any extra query in the failure diff.
 		$this->assertSame( $admin_off, $admin_on, 'Admin request with nothing to do.' );
 		$this->assertSame( $front_off, $front_on, 'Front-end request.' );
 		$this->assertSame( $save_off, $save_on, 'Attachment save that changes none of the four values.' );
-		$this->assertSame( self::$a_values, $this->values( $on['fr'] ) );
+		$this->assertSame( self::$a_values, $this->values( $group['fr'] ) );
+	}
+
+	/**
+	 * Saves an attachment with a new menu order only.
+	 *
+	 * @param int $id    Attachment.
+	 * @param int $order Menu order.
+	 */
+	private function save_menu_order( int $id, int $order ): void {
+		wp_update_post(
+			array(
+				'ID'         => $id,
+				'menu_order' => $order,
+			)
+		);
+	}
+
+	/**
+	 * An image whose title, and so slug, no other image shares: WordPress runs one slug query per
+	 * suffix it tries, so shared titles would make the query count grow with the library.
+	 *
+	 * @param string $title Title.
+	 * @param string $lang  Language slug.
+	 */
+	private function titled_image( string $title, string $lang = 'en' ): int {
+		$values          = self::$a_values;
+		$values['title'] = $title;
+		return $this->make_image( $lang, $values );
 	}
 
 	/**
@@ -352,22 +368,22 @@ class MediaSettingsTest extends WP_UnitTestCase {
 	 * @group pending
 	 */
 	public function test_bulk_queries_do_not_grow_with_the_size_of_the_media_library(): void {
-		$warm  = $this->make_image( 'en' );
-		$small = $this->make_image( 'en' );
-		$large = $this->make_image( 'en' );
+		$warm  = $this->titled_image( 'Warm' );
+		$small = $this->titled_image( 'Small' );
+		$large = $this->titled_image( 'Large' );
 		$this->boot_media();
 		$this->assert_media_booted();
 		$this->login();
 		$key = $this->bulk_key();
 		$this->run_bulk( array( $warm ), null, $key ); // Warms caches, so both measured runs start alike.
 
-		$this->make_image( 'en' );
-		$this->make_image( 'fr' );
+		$this->titled_image( 'Filler en' );
+		$this->titled_image( 'Filler fr', 'fr' );
 		$with_two = count( $this->queries( fn() => $this->run_bulk( array( $small ), null, $key ) ) );
 		$this->assertCount( 3, $this->group_of( $small ), 'Control: the bulk action ran.' );
 
 		for ( $i = 0; $i < 20; $i++ ) {
-			$this->make_image( 0 === $i % 2 ? 'en' : 'fr' );
+			$this->titled_image( 'Filler ' . $i, 0 === $i % 2 ? 'en' : 'fr' );
 		}
 		$with_twenty_two = count( $this->queries( fn() => $this->run_bulk( array( $large ), null, $key ) ) );
 		$this->assertCount( 3, $this->group_of( $large ) );

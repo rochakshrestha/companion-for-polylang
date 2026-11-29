@@ -54,7 +54,7 @@ class MediaPropagateTest extends WP_UnitTestCase {
 	 * @param string $field   `title`, `alt`, `caption` or `description`.
 	 * @param string $value   New value.
 	 */
-	private function edit( string $channel, int $id, string $field, string $value ): void {
+	protected function edit( string $channel, int $id, string $field, string $value ): void {
 		$this->edit_fields( $channel, $id, array( $field => $value ) );
 	}
 
@@ -65,7 +65,7 @@ class MediaPropagateTest extends WP_UnitTestCase {
 	 * @param int                   $id      Attachment.
 	 * @param array<string, string> $fields  Field => new value.
 	 */
-	private function edit_fields( string $channel, int $id, array $fields ): void {
+	protected function edit_fields( string $channel, int $id, array $fields ): void {
 		if ( 'api' === $channel ) {
 			$this->edit_through_api( $id, $fields );
 			return;
@@ -112,7 +112,7 @@ class MediaPropagateTest extends WP_UnitTestCase {
 	 * @param int                   $id     Attachment.
 	 * @param array<string, string> $fields Field => new value.
 	 */
-	private function edit_through_api( int $id, array $fields ): void {
+	protected function edit_through_api( int $id, array $fields ): void {
 		$columns = array(
 			'title'       => 'post_title',
 			'caption'     => 'post_excerpt',
