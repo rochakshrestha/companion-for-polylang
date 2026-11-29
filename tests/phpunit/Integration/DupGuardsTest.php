@@ -308,7 +308,7 @@ class DupGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * Same sequence with the module off and on; the module may add no query. The sequence runs once
-	 * before measuring so caches are warm in both measurements. The PHPUnit bootstrap forces Polylang's
+	 * first so caches are warm, and each state is measured right after an identical boot. The PHPUnit bootstrap forces Polylang's
 	 * admin context, so the front-end half measures WordPress's front-end rendering, not PLL_Frontend.
 	 *
 	 * @spec DUP-13
@@ -319,12 +319,15 @@ class DupGuardsTest extends WP_UnitTestCase {
 		$this->login();
 		$existing = $this->source();
 
+		// Warm caches, then measure each state right after the same kind of boot (an option write and a fresh plugin).
 		$this->plain_admin_request( $existing );
+		$this->front_end_request( $existing );
+
+		$this->boot_dup( false );
 		$before = $wpdb->num_queries;
 		$this->plain_admin_request( $existing );
 		$admin_off = $wpdb->num_queries - $before;
 
-		$this->front_end_request( $existing );
 		$before = $wpdb->num_queries;
 		$this->front_end_request( $existing );
 		$front_off = $wpdb->num_queries - $before;
