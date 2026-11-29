@@ -14,6 +14,9 @@ let previousSettings = '';
 let sourceId = '';
 
 test.describe( 'Content duplication', () => {
+	// WordPress's Classic Editor scripts add an `unload` listener, which Chrome reports under its permissions policy.
+	test.use( { allowedConsoleErrors: [ /Permissions policy violation: unload is not allowed in this document/ ] } );
+
 	test.beforeAll( () => {
 		previousSettings = wpCliOk( 'option', 'get', 'tkpll_settings' ) ? wpCli( 'option', 'get', 'tkpll_settings', '--format=json' ) : '';
 		wpCli( 'option', 'update', 'tkpll_settings', JSON.stringify( { modules: { dup: true } } ), '--format=json' );
