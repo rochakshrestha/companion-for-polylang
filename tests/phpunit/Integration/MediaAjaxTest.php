@@ -56,7 +56,6 @@ class MediaAjaxTest extends WP_Ajax_UnitTestCase {
 	/**
 	 * @dataProvider fields
 	 * @spec MEDIA-02
-	 * @group pending
 	 *
 	 * @param string $field Edited value.
 	 */

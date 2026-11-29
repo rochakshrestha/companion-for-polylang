@@ -1,6 +1,6 @@
 # Improved media (MEDIA)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-11-29. The owner also approved these changes made while writing the tests (2026-11-29):
 - MEDIA-01 names the exact sentence the module's tab shows while media translation is off.
