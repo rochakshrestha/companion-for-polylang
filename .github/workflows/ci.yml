@@ -4,9 +4,13 @@ on:
   pull_request:
   push:
     branches: [ main ]
+  # Weekly run so a new Polylang or WordPress release that breaks us shows up before the next PR does.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
