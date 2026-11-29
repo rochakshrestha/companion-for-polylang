@@ -1,16 +1,58 @@
 # Toolkit for Polylang
 
-Essential extras for **free** Polylang: translated slugs, content duplication, field sync and better media handling. Free, GPL-2.0-or-later.
+**Speak your visitors' language, without a premium budget.**
 
-> Not affiliated with or endorsed by WP SYNTEX, the makers of Polylang. For official premium support and advanced features see [Polylang Pro](https://polylang.pro/).
+Toolkit for Polylang is a free companion plugin for the free [Polylang](https://wordpress.org/plugins/polylang/) plugin. It adds the everyday extras a multilingual WordPress site needs, so a small business, blogger or non-profit can reach customers in their own language.
 
-Requires WordPress 6.8+, PHP 8.1+ and free Polylang 3.9+. Status: **0.1.0-dev, foundation only** (no user-facing modules yet). See [docs/ROADMAP.md](docs/ROADMAP.md).
+> Not affiliated with or endorsed by WP SYNTEX, the makers of Polylang. For official premium support and advanced features see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-## Contributing
-Agents and humans: read [AGENTS.md](AGENTS.md) first. Work is spec-first, test-second, code-third, and `bin/benchmark` is the definition of done.
+**Status: early development (0.1.0-dev).** The foundation is in place; the features below are on the way. Watch or star the repo to follow along.
 
-```bash
-composer install && npm ci
-npm run env:start:coverage   # needs Docker
-npm run benchmark
-```
+**Requirements:** WordPress 6.8+, PHP 8.1+ and free Polylang 3.9+.
+
+## Why a multilingual site matters
+
+People trust and buy from sites in their own language. A site in your visitors' language helps you:
+
+- **Reach new markets.** Show up in search results in each country and language you serve.
+- **Convert more visitors.** Visitors stay longer and act more often when they don't have to translate the page in their head.
+- **Build trust.** Local words in the address bar, the menus and the content tell visitors the site was made for them.
+
+## Why we built this
+
+Polylang is an excellent way to make a WordPress site multilingual, and its free version already does a lot. Running a site on free Polylang day to day still leaves some jobs to do by hand: translating URLs, copying content into each new language, keeping fields in step, and retyping image details for every language.
+
+Not every site has the budget for a premium licence. Personal sites, small shops, local clubs and non-profits often don't. Toolkit for Polylang is for sites that want to stay on free Polylang and still save time on these everyday jobs.
+
+**Running a commercial or business-critical site? Use [Polylang Pro](https://polylang.pro/).** It's the official, supported choice from the people who make Polylang, and it helps fund the plugin the whole community relies on.
+
+## What you'll get
+
+| | Feature | What it does for you |
+|---|---|---|
+| 🔗 | **Translated URLs** | Addresses in each visitor's language, like `/en/products/` and `/fr/produits/`. Better for local search and easier to share. |
+| 📄 | **One-click duplication** | Start a new translation with the content already in place, images and links included, then just translate. |
+| 🔄 | **Field sync you choose** | Keep opening hours, phone numbers or other custom fields the same across languages, one field at a time. |
+| 🖼️ | **Translated media details** | Alt text, captions and descriptions carried over to every language, for better accessibility and image search. |
+| 🤝 | **Plays well with others** | Works alongside Yoast SEO, Rank Math and popular AI translation add-ons for Polylang. |
+
+## Our promises
+
+- **Free and open source**, GPL-licensed, made for WordPress.org.
+- **Switch on only what you need.** Every feature has its own switch. Turn them all off and your site is exactly as it was.
+- **Safe for your site.** If Polylang is missing, the toolkit waits quietly and shows a notice. If you move to Polylang Pro, overlapping features step aside automatically.
+- **Respectful of Polylang.** Built only on free Polylang's public tools, with no Polylang Pro code inside.
+
+## Coming later
+
+Better string translation management, translation import and export, a report of missing translations, page builder and ACF support, and optional machine translation with your own API key. See the [roadmap](docs/ROADMAP.md).
+
+## Get involved
+
+Running free Polylang on a real site? Your feedback shapes what we build first: open an issue and tell us what slows you down.
+
+Developers and contributors: start with [AGENTS.md](AGENTS.md) for the rules, commands and how work is checked, and [docs/PLAN.md](docs/PLAN.md) for the full plan.
+
+## License
+
+[GPL-2.0-or-later](LICENSE).
