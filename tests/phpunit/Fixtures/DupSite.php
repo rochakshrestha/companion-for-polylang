@@ -26,11 +26,15 @@ trait DupSite {
 
 	/**
 	 * Translated custom post type.
+	 *
+	 * @var string
 	 */
 	protected static string $book = 'tkpll_book';
 
 	/**
 	 * Custom post type that Polylang does not translate.
+	 *
+	 * @var string
 	 */
 	protected static string $memo = 'tkpll_memo';
 
@@ -253,6 +257,7 @@ trait DupSite {
 			'new_lang'  => $lang,
 			'post_type' => $post_type,
 		);
+
 		$nonce = $nonce ?? wp_create_nonce( 'new-post-translation' );
 		if ( '' !== $nonce ) {
 			$request['_wpnonce'] = $nonce;

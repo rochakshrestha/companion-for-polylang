@@ -195,6 +195,7 @@ class DupContentTest extends WP_UnitTestCase {
 				'post_status' => 'publish',
 				'post_name'   => 'tkpll-' . str_replace( '_', '-', $item ),
 			);
+
 			$en = $this->make_post( 'en', $args );
 
 			$map[ '{{post:' . $item . '}}' ] = (string) $en;
@@ -235,6 +236,7 @@ class DupContentTest extends WP_UnitTestCase {
 				'<!-- wp:group --><div class="wp-block-group"><p>unclosed group</p></div>',
 			)
 		);
+
 		$source = $this->source( array( 'post_content' => $content ) );
 
 		$post = $this->new_translation( $source );
@@ -331,6 +333,7 @@ class DupContentTest extends WP_UnitTestCase {
 				'post_content' => 'Source content',
 			)
 		);
+
 		$translator = $this->login( 'editor' );
 
 		$post = $this->new_translation( $source );
