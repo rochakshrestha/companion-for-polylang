@@ -226,9 +226,16 @@ class SyncGuardsTest extends WP_UnitTestCase {
 		$this->assertSame( array( '7' ), $this->rows( $group['ne'], 'price' ), 'Control: the author\'s save reaches P_ne.' );
 		$this->assertSame( array( 'old' ), $this->rows( $group['fr'], 'price' ), 'The author\'s save leaves P_fr unchanged.' );
 
-		// Control: an administrator's same edit updates P_fr.
+		// Control: an administrator's same edit updates P_fr. It is saved too: Polylang's live update
+		// only rewrites target rows that held the source's previous value, and P_fr still holds 'old'.
 		$this->login();
 		update_post_meta( $group['en'], 'price', '6' );
+		wp_update_post(
+			array(
+				'ID'         => $group['en'],
+				'post_title' => 'Saved by an administrator',
+			)
+		);
 		$this->assertSame( array( '6' ), $this->rows( $group['fr'], 'price' ) );
 		$this->assertSame( array( '6' ), $this->rows( $group['ne'], 'price' ) );
 	}
