@@ -307,9 +307,15 @@ class DupGuardsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Same sequence with the module off and on; the module may add no query. The sequence runs once
-	 * first so caches are warm, and each state is measured right after an identical boot. The PHPUnit bootstrap forces Polylang's
-	 * admin context, so the front-end half measures WordPress's front-end rendering, not PLL_Frontend.
+	 * DUP-13 in its own terms: with the module on, no query of an admin request that is not a
+	 * new-translation request, nor of a front-end request, is issued from toolkit code (a frame of
+	 * `ToolkitForPolylang\` outside the tests on its call stack). Each request is measured on its first
+	 * run after boot, as in production where every request is a fresh process, then once more.
+	 *
+	 * A differential against the module off was dropped: on recent WordPress, `wp_insert_post()` reads the
+	 * uncached `permalink_structure` option after some option writes and not others, a core cache effect
+	 * that a stack trace showed has no toolkit frame. The PHPUnit bootstrap forces Polylang's admin
+	 * context, so the front-end half covers WordPress's front-end rendering, not PLL_Frontend.
 	 *
 	 * @spec DUP-13
 	 * @group performance
@@ -318,58 +324,24 @@ class DupGuardsTest extends WP_UnitTestCase {
 		$this->login();
 		$existing = $this->source();
 
-		// The option exists with another value before either boot, so both boots below really write it
-		// (update_option() skips a write that keeps the value, which would make the two states differ).
-		update_option( Options::OPTION_NAME, array( 'modules' => array() ) );
-
-		// Warm caches, then measure each state right after the same kind of boot (an option write and a fresh plugin).
-		$this->plain_admin_request( $existing );
-		$this->front_end_request( $existing );
-
-		$this->boot_dup( false );
-		$cache_off = $this->permalink_cache_state();
-		$admin_off = $this->queries( fn() => $this->plain_admin_request( $existing ) );
-		$front_off = $this->queries( fn() => $this->front_end_request( $existing ) );
-
 		$this->boot_dup();
 		$this->assert_dup_booted();
-		$cache_on1 = $this->permalink_cache_state();
-		$admin_on1 = $this->queries( fn() => $this->plain_admin_request( $existing ) );
-		$front_on  = $this->queries( fn() => $this->front_end_request( $existing ) );
-		$cache_on2 = $this->permalink_cache_state();
-		$admin_on2 = $this->queries( fn() => $this->plain_admin_request( $existing ) );
 
-		// The spec's own terms: no query is issued from toolkit code. In production every request is a fresh
-		// process, so this also catches a query the module would run only on its first call.
-		$this->assertSame( array(), $this->from_toolkit( $admin_on1 ), 'Admin request that is not a new-translation request.' );
-		$this->assertSame( array(), $this->from_toolkit( $admin_on2 ), 'Second admin request.' );
-		$this->assertSame( array(), $this->from_toolkit( $front_on ), 'Front-end request.' );
+		$admin_first  = $this->queries( fn() => $this->plain_admin_request( $existing ) );
+		$front_first  = $this->queries( fn() => $this->front_end_request( $existing ) );
+		$admin_second = $this->queries( fn() => $this->plain_admin_request( $existing ) );
+		$front_second = $this->queries( fn() => $this->front_end_request( $existing ) );
 
-		// Differential with the module off. On failure the message names the cache state and the stack of
-		// every permalink_structure query, so a difference can be traced to its caller.
-		$details = wp_json_encode(
-			array(
-				'permalink_cache' => array(
-					'off' => $cache_off,
-					'on1' => $cache_on1,
-					'on2' => $cache_on2,
-				),
-				'stacks'          => array(
-					'off' => $this->stacks_of( $admin_off, 'permalink_structure' ),
-					'on1' => $this->stacks_of( $admin_on1, 'permalink_structure' ),
-					'on2' => $this->stacks_of( $admin_on2, 'permalink_structure' ),
-				),
-			),
-			JSON_PRETTY_PRINT
-		);
-		$this->assertSame( array_column( $admin_off, 'sql' ), array_column( $admin_on1, 'sql' ), 'Admin request, module off and on. ' . $details );
-		$this->assertSame( array_column( $front_off, 'sql' ), array_column( $front_on, 'sql' ), 'Front-end request, module off and on.' );
+		$this->assertNotSame( array(), $admin_first, 'Control: the recorder sees the queries of the request.' );
+		$this->assertSame( array(), $this->from_toolkit( $admin_first ), 'Admin request that is not a new-translation request.' );
+		$this->assertSame( array(), $this->from_toolkit( $front_first ), 'Front-end request.' );
+		$this->assertSame( array(), $this->from_toolkit( $admin_second ), 'Second admin request.' );
+		$this->assertSame( array(), $this->from_toolkit( $front_second ), 'Second front-end request.' );
 		$this->assertSame( array(), $this->duplicated );
 	}
 
 	/**
-	 * Queries a callback runs: SQL with numbers replaced by N (so new post IDs and dates compare equal),
-	 * the call stack, and whether toolkit code outside the tests is on that stack.
+	 * Queries a callback runs, each with its call stack and whether toolkit code outside the tests is on it.
 	 *
 	 * @param callable $run Callback.
 	 * @return array<int, array{sql: string, stack: string, toolkit: bool}>
@@ -377,7 +349,7 @@ class DupGuardsTest extends WP_UnitTestCase {
 	private function queries( callable $run ): array {
 		$queries  = array();
 		$recorder = static function ( $query ) use ( &$queries ) {
-			$frames  = (array) wp_debug_backtrace_summary( null, 0, false );
+			$frames  = (array) wp_debug_backtrace_summary( null, 0, false ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary -- attributes each query to its caller.
 			$toolkit = false;
 			foreach ( $frames as $frame ) {
 				$frame = (string) $frame;
@@ -386,7 +358,7 @@ class DupGuardsTest extends WP_UnitTestCase {
 				}
 			}
 			$queries[] = array(
-				'sql'     => (string) preg_replace( '/\d+/', 'N', (string) $query ),
+				'sql'     => (string) $query,
 				'stack'   => implode( ', ', array_map( 'strval', $frames ) ),
 				'toolkit' => $toolkit,
 			);
@@ -399,7 +371,7 @@ class DupGuardsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Queries issued from toolkit code, with their stacks.
+	 * Queries issued from toolkit code, each with its stack.
 	 *
 	 * @param array<int, array{sql: string, stack: string, toolkit: bool}> $queries Recorded queries.
 	 * @return string[]
@@ -412,35 +384,5 @@ class DupGuardsTest extends WP_UnitTestCase {
 			}
 		}
 		return $out;
-	}
-
-	/**
-	 * Stacks of the recorded queries whose SQL contains a string.
-	 *
-	 * @param array<int, array{sql: string, stack: string, toolkit: bool}> $queries Recorded queries.
-	 * @param string                                                       $needle  Text to look for.
-	 * @return string[]
-	 */
-	private function stacks_of( array $queries, string $needle ): array {
-		$out = array();
-		foreach ( $queries as $q ) {
-			if ( str_contains( $q['sql'], $needle ) ) {
-				$out[] = $q['stack'];
-			}
-		}
-		return $out;
-	}
-
-	/**
-	 * Whether `permalink_structure` is in the object cache, on its own or in `alloptions`. Runs no query.
-	 *
-	 * @return array{own: bool, alloptions: bool}
-	 */
-	private function permalink_cache_state(): array {
-		$all = wp_cache_get( 'alloptions', 'options' );
-		return array(
-			'own'        => false !== wp_cache_get( 'permalink_structure', 'options' ),
-			'alloptions' => is_array( $all ) && array_key_exists( 'permalink_structure', $all ),
-		);
 	}
 }
