@@ -59,6 +59,14 @@ Prefer these over anything else. Everything else goes through `src/Polylang/Adap
 | `pll_translate_media` action `( $src_id, $tr_id, $lang_slug )` after a media translation is created | `translated-post.php:384` |
 | `pll_enable_duplicate_media` is **not applied** anywhere in free. Free only *disables* it during `create_media_translation()`, so automatic duplication on upload is not a free feature. | `translated-post.php:340` |
 | Edits to alt/caption on one media item are **not** propagated to its translations. | (no code path) |
+| `media_support` defaults to **false** | `src/Options/Primitive/Abstract_Boolean.php:26` |
+| With `media_support` on, Polylang assigns a new attachment's language on `add_attachment` priority 10 (`set_default_language`), and unlinks it on `delete_attachment` | `crud-posts.php:71-73` |
+| `wp_delete_file` filter keeps a file on disk while another attachment still references it, so media translations share files safely | `crud-posts.php:74,274` |
+| "+" link of a media item: `admin.php?action=translate_media&from_media=ID&new_lang=slug`, nonce action `translate_media`. `PLL_Admin_Filters_Media::translate_media()` handles it on `admin_init` through `PLL()->links->get_data_from_new_media_translation_request()`, and redirects back without creating anything when the translation already exists. Free has no bulk action for media translations. | `admin/admin-links.php:82-94,382`, `admin/admin-filters-media.php:43,107` |
+| `create_media_translation( $post_id, $lang )` does **no** capability check and **no** existing-translation check: called twice, it creates two translations. It translates `post_parent` and reloads string translations for the target language. | `translated-post.php:322-390` |
+| Live sync of media file keys: with `media_support` on, `_wp_attached_file`, `_wp_attachment_metadata`, `_wp_attachment_backup_sizes` and `_wp_attachment_is_custom_header` are always in the keys to sync, whatever the sync options say. They are copied to every translation on `added_post_meta` and `update_post_meta`, so metadata written after an upload reaches translations made earlier. | `modules/sync/sync-post-metas.php:70-75`, `modules/sync/sync-metas.php:82-85,182,234` |
+| `_wp_attachment_image_alt` is protected meta (leading `_`), so `get_metas_to_copy()` never syncs it. Title, caption and description are post fields Polylang does not sync. | `modules/sync/sync-post-metas.php:50-58` |
+| `edit_attachment` re-runs `pll_save_post` sync (sync-option terms and metas) for the attachment's group | `modules/sync/sync.php:67,249` |
 
 ### URLs, rewrite, SEO
 | Hook | Type | Where | Notes |
