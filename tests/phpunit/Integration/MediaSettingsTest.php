@@ -2,17 +2,17 @@
 /**
  * Tests the MEDIA module's settings, its Polylang Pro guard and its cost (docs/specs/media.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Modules\HasSettings;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
-use ToolkitForPolylang\Tests\Fixtures\MediaSite;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Tests\Fixtures\MediaSite;
 use WP_UnitTestCase;
 
 /**

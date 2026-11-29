@@ -1,13 +1,13 @@
 <?php
 /**
- * Contract every toolkit module implements.
+ * Contract every Companion module implements.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Modules;
+namespace CompanionForPolylang\Modules;
 
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -15,10 +15,10 @@ Delta over free Polylang: free Polylang keeps slugs unique across languages. A t
 | `pll_inserted_term_language` `( null, $taxonomy, $slug )` and WordPress `pre_term_slug` | Know the language of a term being saved, and leave a slug shared with another language's term without Polylang's `-<lang>` suffix. |
 | WordPress `wp_unique_post_slug` | Allow a post slug already used by a post of the same post type in another language. |
 | `pll_get_post_language`, `pll_get_term_language` | Compare languages. |
-| WordPress `update_option_tkpll_settings`, `flush_rewrite_rules()` | Rebuild rewrite rules once when the option changes. |
+| WordPress `update_option_cfpll_settings`, `flush_rewrite_rules()` | Rebuild rewrite rules once when the option changes. |
 
 ## Settings
-`tkpll_settings[slug][share_slugs]`, `bool`, default `false`, on the SLUG module's tab.
+`cfpll_settings[slug][share_slugs]`, `bool`, default `false`, on the SLUG module's tab.
 
 ## Data stored
 Nothing beyond the setting.
@@ -29,7 +29,7 @@ Fixtures: languages en (default) and fr, directory URL mode, the SLUG module on.
 - **SLUG-12** Given `share_slugs` is on, when a French page is saved with the slug `contact` while its English translation is `contact`, then the French page keeps `contact` (no `-2`), and `/en/contact/` and `/fr/contact/` each answer 200 with their own language. Two posts of the same post type in the same language still get unique slugs.
 - **SLUG-13** Given `share_slugs` is on, when a French term is saved with the slug of its English translation, then it keeps that slug (no `-fr` suffix), and both term archives resolve in their own language. Two terms of the same taxonomy and language still get unique slugs.
 - **SLUG-14** [seo] Given shared slugs `contact` in en and fr, then the language switcher, hreflang and canonical of each page point to that language's URL, and with `hide_default` on, `/contact/` answers with the English page and `/fr/contact/` with the French one.
-- **SLUG-15** [coexistence] Given `share_slugs` is switched off, then no existing slug is changed; only slugs saved afterwards are made unique again. With the option off, slug handling is identical to a site without the toolkit.
+- **SLUG-15** [coexistence] Given `share_slugs` is switched off, then no existing slug is changed; only slugs saved afterwards are made unique again. With the option off, slug handling is identical to a site without Companion.
 
 ## Edge cases
 | Input | Expected |

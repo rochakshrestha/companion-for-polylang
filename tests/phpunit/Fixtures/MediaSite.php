@@ -2,19 +2,19 @@
 /**
  * Shared site set-up for the MEDIA tests (docs/specs/media.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Fixtures;
+namespace CompanionForPolylang\Tests\Fixtures;
 
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
 
 /**
  * Builds a three-language site (en default, fr, ne) with Polylang's media translation on.
  *
- * The module is found only by its id `media` and configured only through `tkpll_settings`, so these
+ * The module is found only by its id `media` and configured only through `cfpll_settings`, so these
  * tests depend on nothing but the surface the spec names. Its bulk action is found by its label.
  *
  * The test database has no languages when Polylang initialises, so Polylang builds neither
@@ -117,7 +117,7 @@ trait MediaSite {
 	 * Restores Polylang and removes the files the test uploaded.
 	 */
 	protected function tear_down_media_site(): void {
-		foreach ( array( 'tab', 'tkpll_media_created' ) as $key ) {
+		foreach ( array( 'tab', 'cfpll_media_created' ) as $key ) {
 			unset( $_GET[ $key ] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
 		}
 		unset( $_REQUEST['_wpnonce'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
@@ -145,8 +145,8 @@ trait MediaSite {
 	/**
 	 * Switches the module on (or off) and stores its settings, then boots a fresh plugin.
 	 *
-	 * @param bool                 $enabled  Value of `tkpll_settings[modules][media]`.
-	 * @param array<string, mixed> $settings Value of `tkpll_settings[media]`; the module's defaults if empty.
+	 * @param bool                 $enabled  Value of `cfpll_settings[modules][media]`.
+	 * @param array<string, mixed> $settings Value of `cfpll_settings[media]`; the module's defaults if empty.
 	 */
 	protected function boot_media( bool $enabled = true, array $settings = array() ): Plugin {
 		$option = array( 'modules' => array( 'media' => $enabled ) );
@@ -193,7 +193,7 @@ trait MediaSite {
 			array_merge(
 				array(
 					'post_mime_type' => 'image/jpeg',
-					'file'           => 'tkpll-' . wp_generate_password( 8, false, false ) . '.jpg',
+					'file'           => 'cfpll-' . wp_generate_password( 8, false, false ) . '.jpg',
 					'post_title'     => $values['title'],
 					'post_excerpt'   => $values['caption'],
 					'post_content'   => $values['description'],
@@ -326,7 +326,7 @@ trait MediaSite {
 	 * A unique file stem for an upload.
 	 */
 	protected function stem(): string {
-		return 'tkpll-up-' . strtolower( wp_generate_password( 10, false, false ) );
+		return 'cfpll-up-' . strtolower( wp_generate_password( 10, false, false ) );
 	}
 
 	/**
@@ -426,22 +426,22 @@ trait MediaSite {
 	}
 
 	/**
-	 * The `tkpll_media_created` value of a redirect location, or null when it has none.
+	 * The `cfpll_media_created` value of a redirect location, or null when it has none.
 	 *
 	 * @param string $location Redirect location.
 	 */
 	protected function created_count( string $location ): ?string {
 		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $args );
-		return isset( $args['tkpll_media_created'] ) && is_string( $args['tkpll_media_created'] ) ? $args['tkpll_media_created'] : null;
+		return isset( $args['cfpll_media_created'] ) && is_string( $args['cfpll_media_created'] ) ? $args['cfpll_media_created'] : null;
 	}
 
 	/**
 	 * Text of the admin notices on the Media list, after a redirect with the given count.
 	 *
-	 * @param string $count Value of `tkpll_media_created`.
+	 * @param string $count Value of `cfpll_media_created`.
 	 */
 	protected function notices( string $count ): string {
-		$_GET['tkpll_media_created'] = $count; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		$_GET['cfpll_media_created'] = $count; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
 		set_current_screen( 'upload' );
 		ob_start();
 		do_action( 'admin_notices' );

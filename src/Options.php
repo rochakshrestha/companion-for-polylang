@@ -1,13 +1,13 @@
 <?php
 /**
- * Stores the toolkit settings in a single option.
+ * Stores Companion settings in a single option.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang;
+namespace CompanionForPolylang;
 
-use ToolkitForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Modules\HasSettings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,14 +15,14 @@ defined( 'ABSPATH' ) || exit;
  * Settings shape: `[ 'modules' => [ '<module id>' => bool ], '<module id>' => [ ... ] ]`.
  *
  * A module that implements HasSettings stores its own settings under its id (module_settings()).
- * Secrets (API keys) never go in this option; they belong in `tkpll_secrets` (not autoloaded).
+ * Secrets (API keys) never go in this option; they belong in `cfpll_secrets` (not autoloaded).
  *
  * @phpstan-type SettingsShape array{modules: array<string, bool>}
  */
 final class Options {
 
-	public const OPTION_NAME  = 'tkpll_settings';
-	public const SECRETS_NAME = 'tkpll_secrets';
+	public const OPTION_NAME  = 'cfpll_settings';
+	public const SECRETS_NAME = 'cfpll_secrets';
 
 	/**
 	 * Returns default settings: every module off.

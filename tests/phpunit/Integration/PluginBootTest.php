@@ -2,14 +2,14 @@
 /**
  * Tests the boot sequence with real free Polylang loaded.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
-use ToolkitForPolylang\Tests\Fixtures\FakeModule;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Tests\Fixtures\FakeModule;
 use WP_UnitTestCase;
 
 /**
@@ -31,7 +31,7 @@ class PluginBootTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->module = new FakeModule( 'fake' );
 		add_filter(
-			'tkpll_modules',
+			'cfpll_modules',
 			function ( array $modules ): array {
 				$modules[] = $this->module;
 				return $modules;
@@ -46,7 +46,7 @@ class PluginBootTest extends WP_UnitTestCase {
 		update_option( Options::OPTION_NAME, array( 'modules' => array( 'fake' => true ) ) );
 		$fired = 0;
 		add_action(
-			'tkpll_booted',
+			'cfpll_booted',
 			function () use ( &$fired ) {
 				++$fired;
 			}
@@ -96,7 +96,7 @@ class PluginBootTest extends WP_UnitTestCase {
 
 		$autoloaded = wp_load_alloptions();
 		foreach ( $autoloaded as $name => $value ) {
-			if ( str_starts_with( $name, 'tkpll_' ) ) {
+			if ( str_starts_with( $name, 'cfpll_' ) ) {
 				$this->assertLessThan( 10240, strlen( (string) $value ), "{$name} is over 10 KB while autoloaded" );
 			}
 		}

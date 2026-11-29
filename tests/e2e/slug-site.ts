@@ -7,7 +7,7 @@ import { wpCli } from './wp-cli';
  * development site, built by tests/e2e/sites/slug-setup.php through WP-CLI.
  */
 
-const SETUP = '/var/www/html/wp-content/plugins/toolkit-for-polylang/tests/e2e/sites/slug-setup.php';
+const SETUP = '/var/www/html/wp-content/plugins/companion-for-polylang/tests/e2e/sites/slug-setup.php';
 
 /** Runs a slug-setup.php command (setup, teardown, x_default, hide_default, module). */
 export function slugSite( command: string, value?: string ): void {
@@ -45,7 +45,7 @@ export async function hreflangs( page: Page ): Promise< Record< string, string[]
 
 /** Hrefs of the fixture's language switcher (printed in the footer by tests/e2e/sites/slug-site.php). */
 export async function switcherLinks( page: Page ): Promise< string[] > {
-	return page.locator( '.tkpll-e2e-switcher a' ).evaluateAll( ( links ) => links.map( ( l ) => l.getAttribute( 'href' ) ?? '' ) );
+	return page.locator( '.cfpll-e2e-switcher a' ).evaluateAll( ( links ) => links.map( ( l ) => l.getAttribute( 'href' ) ?? '' ) );
 }
 
 /**

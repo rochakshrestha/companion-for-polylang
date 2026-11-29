@@ -2,15 +2,15 @@
 /**
  * Tests the settings page output and access control.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
-use ToolkitForPolylang\Tests\Fixtures\FakeModule;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Tests\Fixtures\FakeModule;
 use WP_UnitTestCase;
 
 /**
@@ -47,7 +47,7 @@ class SettingsPageTest extends WP_UnitTestCase {
 	public function test_registered_modules_are_listed_with_labelled_checkboxes(): void {
 		$module = new FakeModule( 'fake' );
 		add_filter(
-			'tkpll_modules',
+			'cfpll_modules',
 			static function ( array $modules ) use ( $module ): array {
 				$modules[] = $module;
 				return $modules;
@@ -57,9 +57,9 @@ class SettingsPageTest extends WP_UnitTestCase {
 
 		$html = $this->render_as( 'administrator' );
 
-		$this->assertStringContainsString( '<label for="tkpll-module-fake">Fake fake</label>', $html );
-		$this->assertStringContainsString( 'name="tkpll_settings[modules][fake]"', $html );
-		$this->assertStringContainsString( 'aria-describedby="tkpll-module-fake-desc"', $html );
+		$this->assertStringContainsString( '<label for="cfpll-module-fake">Fake fake</label>', $html );
+		$this->assertStringContainsString( 'name="cfpll_settings[modules][fake]"', $html );
+		$this->assertStringContainsString( 'aria-describedby="cfpll-module-fake-desc"', $html );
 		$this->assertStringContainsString( "checked='checked'", $html );
 		$this->assertStringNotContainsString( 'No modules are available yet.', $html );
 	}
@@ -68,7 +68,7 @@ class SettingsPageTest extends WP_UnitTestCase {
 	 * @spec CORE-08
 	 */
 	public function test_empty_registry_says_so(): void {
-		add_filter( 'tkpll_modules', '__return_empty_array', 0 ); // No modules at all, whatever the plugin ships.
+		add_filter( 'cfpll_modules', '__return_empty_array', 0 ); // No modules at all, whatever the plugin ships.
 		$this->assertStringContainsString( 'No modules are available yet.', $this->render_as( 'administrator' ) );
 	}
 
@@ -92,6 +92,6 @@ class SettingsPageTest extends WP_UnitTestCase {
 	public function test_users_without_manage_options_get_nothing(): void {
 		$this->assertSame( '', $this->render_as( 'editor' ) );
 		$this->assertSame( 'manage_options', Settings::CAPABILITY );
-		$this->assertSame( 'tkpll', Settings::PAGE_SLUG );
+		$this->assertSame( 'cfpll', Settings::PAGE_SLUG );
 	}
 }

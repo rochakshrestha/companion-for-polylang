@@ -5,11 +5,11 @@ import { DEBUG_LOG, SITE_DEBUG_LOG, restoreBlockSite, wpCli, wpCliOk } from './w
 /**
  * Checks the site logs where the fixtures read, so "no new debug.log lines" cannot pass just
  * because nothing reads the right file. The seed tests/benchmark-seeds/gate-06-php-notice.patch
- * proves a notice in a page request really lands there. TKPLL_DEBUG_LOG=off skips this for a site
+ * proves a notice in a page request really lands there. CFPLL_DEBUG_LOG=off skips this for a site
  * that is not wp-env.
  */
 function checkDebugLog() {
-	if ( process.env.TKPLL_DEBUG_LOG === 'off' ) {
+	if ( process.env.CFPLL_DEBUG_LOG === 'off' ) {
 		return;
 	}
 	if ( ! wpCliOk( 'eval', 'exit( WP_DEBUG ? 0 : 1 );' ) ) {

@@ -24,7 +24,7 @@
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
-SEEDS_DIR=${TKPLL_SEEDS_DIR:-tests/benchmark-seeds} # override only to test this script
+SEEDS_DIR=${CFPLL_SEEDS_DIR:-tests/benchmark-seeds} # override only to test this script
 STATIC_GATES=",1,2,5,15,"
 # Gates bin/benchmark runs locally. 9 and 10 are CI-only jobs and cannot be seeded here.
 LOCAL_GATES=(1 2 3 4 5 6 7 8 11 12 13 14 15)

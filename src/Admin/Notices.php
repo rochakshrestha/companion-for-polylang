@@ -2,18 +2,18 @@
 /**
  * Admin notices about the Polylang dependency and Polylang Pro.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Admin;
+namespace CompanionForPolylang\Admin;
 
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Plugin;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Shows why the toolkit is inactive, or which modules Polylang Pro replaces.
+ * Shows why Companion is inactive, or which modules Polylang Pro replaces.
  */
 final class Notices {
 
@@ -49,18 +49,23 @@ final class Notices {
 	 */
 	public static function message( string $status, array $blocked_by_pro ): ?array {
 		switch ( $status ) {
+			case Dependency::LEGACY:
+				return array(
+					'type'    => 'error',
+					'message' => __( 'Companion for Polylang is the new name of Toolkit for Polylang, which is still active. Your settings have moved to Companion for Polylang. Deactivate and delete Toolkit for Polylang; until then Companion for Polylang stays paused so the two do not run twice.', 'companion-for-polylang' ),
+				);
 			case Dependency::MISSING:
 				return array(
 					'type'    => 'error',
-					'message' => __( 'Toolkit for Polylang needs the free Polylang plugin. Install and activate Polylang to use the toolkit.', 'toolkit-for-polylang' ),
+					'message' => __( 'Companion for Polylang needs the free Polylang plugin. Install and activate Polylang to use it.', 'companion-for-polylang' ),
 				);
 			case Dependency::TOO_OLD:
 				return array(
 					'type'    => 'error',
 					'message' => sprintf(
 						/* translators: %s: minimum Polylang version. */
-						__( 'Toolkit for Polylang needs Polylang %s or newer. Please update Polylang; the toolkit is paused until then.', 'toolkit-for-polylang' ),
-						TKPLL_MIN_POLYLANG
+						__( 'Companion for Polylang needs Polylang %s or newer. Please update Polylang; it is paused until then.', 'companion-for-polylang' ),
+						CFPLL_MIN_POLYLANG
 					),
 				);
 			case Dependency::PRO_ACTIVE:
@@ -71,7 +76,7 @@ final class Notices {
 					'type'    => 'info',
 					'message' => sprintf(
 						/* translators: %s: comma-separated list of module names. */
-						__( 'Polylang Pro is active, so these Toolkit for Polylang modules are switched off to avoid conflicts. Use the matching Polylang Pro features instead: %s', 'toolkit-for-polylang' ),
+						__( 'Polylang Pro is active, so these Companion for Polylang modules are switched off to avoid conflicts. Use the matching Polylang Pro features instead: %s', 'companion-for-polylang' ),
 						implode( ', ', $blocked_by_pro )
 					),
 				);

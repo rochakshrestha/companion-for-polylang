@@ -1,11 +1,11 @@
 <?php
 /**
- * Decides whether the toolkit can run next to the installed Polylang.
+ * Decides whether Companion can run next to the installed Polylang.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang;
+namespace CompanionForPolylang;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,20 +18,26 @@ final class Dependency {
 	public const MISSING    = 'missing';
 	public const TOO_OLD    = 'too_old';
 	public const PRO_ACTIVE = 'pro_active';
+	public const LEGACY     = 'legacy_active';
 
 	/**
 	 * Evaluates the environment.
 	 *
-	 * Polylang Pro also defines POLYLANG_VERSION, so `PRO_ACTIVE` means the toolkit runs
+	 * Polylang Pro also defines POLYLANG_VERSION, so `PRO_ACTIVE` means Companion runs
 	 * but modules that overlap Pro features stay off.
 	 *
 	 * @param string|null $polylang_version Value of POLYLANG_VERSION, null when Polylang is not loaded.
 	 * @param bool        $polylang_active  Whether Polylang passed its own WP/PHP checks (POLYLANG_ACTIVE).
 	 * @param bool        $pro              Whether POLYLANG_PRO is defined and truthy.
 	 * @param string      $min_version      Minimum supported Polylang version.
+	 * @param bool        $legacy           Whether the plugin under its former name, Toolkit for Polylang, is active too.
 	 * @return string One of the class constants.
 	 */
-	public static function evaluate( ?string $polylang_version, bool $polylang_active, bool $pro, string $min_version ): string {
+	public static function evaluate( ?string $polylang_version, bool $polylang_active, bool $pro, string $min_version, bool $legacy = false ): string {
+		if ( $legacy ) {
+			return self::LEGACY;
+		}
+
 		if ( null === $polylang_version || ! $polylang_active ) {
 			return self::MISSING;
 		}
@@ -53,7 +59,8 @@ final class Dependency {
 			defined( 'POLYLANG_VERSION' ) ? (string) constant( 'POLYLANG_VERSION' ) : null,
 			defined( 'POLYLANG_ACTIVE' ) && constant( 'POLYLANG_ACTIVE' ),
 			defined( 'POLYLANG_PRO' ) && constant( 'POLYLANG_PRO' ),
-			TKPLL_MIN_POLYLANG
+			CFPLL_MIN_POLYLANG,
+			defined( 'TKPLL_VERSION' ) // Defined by Toolkit for Polylang, this plugin's former name.
 		);
 	}
 

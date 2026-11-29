@@ -3,7 +3,7 @@ parameters:
 	level: 8
 	phpVersion: 80100
 	paths:
-		- toolkit-for-polylang.php
+		- companion-for-polylang.php
 		- uninstall.php
 		- src
 	bootstrapFiles:

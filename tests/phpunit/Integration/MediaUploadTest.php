@@ -2,12 +2,12 @@
 /**
  * Tests MEDIA auto-creation on upload and its coexistence with Polylang (docs/specs/media.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Tests\Fixtures\MediaSite;
+use CompanionForPolylang\Tests\Fixtures\MediaSite;
 use WP_UnitTestCase;
 
 /**
@@ -22,7 +22,7 @@ class MediaUploadTest extends WP_UnitTestCase {
 	 *
 	 * @var string
 	 */
-	private static string $tag = 'tkpll_media_tag';
+	private static string $tag = 'cfpll_media_tag';
 
 	/**
 	 * Languages and Polylang's media objects; uploads in French.
@@ -246,13 +246,13 @@ class MediaUploadTest extends WP_UnitTestCase {
 			)
 		);
 		$this->login();
-		$file = 'tkpll-shared-' . wp_generate_password( 6, false, false ) . '.jpg';
+		$file = 'cfpll-shared-' . wp_generate_password( 6, false, false ) . '.jpg';
 
 		// Two identical English sources sharing one file.
 		$sources = array();
 		foreach ( array( 'reference', 'module' ) as $which ) {
 			$id = $this->make_image( 'en', null, array( 'file' => $file ) );
-			update_post_meta( $id, 'tkpll_credit', 'Studio' );
+			update_post_meta( $id, 'cfpll_credit', 'Studio' );
 			wp_update_attachment_metadata(
 				$id,
 				array(

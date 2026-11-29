@@ -2,11 +2,11 @@
 /**
  * Constants PHPStan needs to know about. Not loaded at runtime.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-define( 'TKPLL_VERSION', '0.1.0' );
-define( 'TKPLL_FILE', dirname( __DIR__, 2 ) . '/toolkit-for-polylang.php' );
-define( 'TKPLL_DIR', dirname( __DIR__, 2 ) );
-define( 'TKPLL_MIN_PHP', '8.1' );
-define( 'TKPLL_MIN_POLYLANG', '3.9' );
+define( 'CFPLL_VERSION', '0.2.0-dev' );
+define( 'CFPLL_FILE', dirname( __DIR__, 2 ) . '/companion-for-polylang.php' );
+define( 'CFPLL_DIR', dirname( __DIR__, 2 ) );
+define( 'CFPLL_MIN_PHP', '8.1' );
+define( 'CFPLL_MIN_POLYLANG', '3.9' );

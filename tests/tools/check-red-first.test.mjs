@@ -15,7 +15,7 @@ const phpClass = ( ...methods ) => `<?php\nclass DupTest {\n${ methods.join( '\n
 
 /** Creates a repo whose `main` has `base` files and whose HEAD adds `head` files. */
 function repo( base, head ) {
-	const root = mkdtempSync( join( tmpdir(), 'tkpll-red-' ) );
+	const root = mkdtempSync( join( tmpdir(), 'cfpll-red-' ) );
 	const g = ( ...a ) => execFileSync( 'git', a, { cwd: root, stdio: 'ignore' } );
 	const write = ( files ) => {
 		for ( const [ path, content ] of Object.entries( files ) ) {
@@ -49,8 +49,8 @@ const junit = ( ...cases ) =>
 	`<?xml version="1.0"?>\n<testsuites><testsuite name="all">${ cases.join( '' ) }</testsuite></testsuites>\n`;
 const tc = ( name, child = '' ) =>
 	child
-		? `<testcase name="${ name }" class="DupTest" file="/var/www/html/wp-content/plugins/toolkit-for-polylang/${ FILE }">${ child }</testcase>`
-		: `<testcase name="${ name }" class="DupTest" file="/var/www/html/wp-content/plugins/toolkit-for-polylang/${ FILE }"/>`;
+		? `<testcase name="${ name }" class="DupTest" file="/var/www/html/wp-content/plugins/companion-for-polylang/${ FILE }">${ child }</testcase>`
+		: `<testcase name="${ name }" class="DupTest" file="/var/www/html/wp-content/plugins/companion-for-polylang/${ FILE }"/>`;
 const FAIL = '<failure type="x">Failed asserting</failure>';
 
 function prRepo( extraHead = {} ) {

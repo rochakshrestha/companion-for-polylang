@@ -2,12 +2,12 @@
 /**
  * Tests what the DUP module copies into a new translation (docs/specs/dup.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Tests\Fixtures\DupSite;
+use CompanionForPolylang\Tests\Fixtures\DupSite;
 use WP_UnitTestCase;
 
 /**
@@ -189,7 +189,7 @@ class DupContentTest extends WP_UnitTestCase {
 			$args = array(
 				'post_type'   => $type,
 				'post_status' => 'publish',
-				'post_name'   => 'tkpll-' . str_replace( '_', '-', $item ),
+				'post_name'   => 'cfpll-' . str_replace( '_', '-', $item ),
 			);
 
 			$en = $this->make_post( 'en', $args );
@@ -317,7 +317,7 @@ class DupContentTest extends WP_UnitTestCase {
 			array(
 				'post_type'    => 'page',
 				'post_status'  => 'publish',
-				'post_name'    => 'tkpll-source-slug',
+				'post_name'    => 'cfpll-source-slug',
 				'post_author'  => $owner,
 				'post_date'    => '2020-01-02 03:04:05',
 				'post_parent'  => $parent,
@@ -332,7 +332,7 @@ class DupContentTest extends WP_UnitTestCase {
 
 		$this->assertSame( 'Source title', $post->post_title ); // Control: duplication ran.
 		$this->assertSame( 'auto-draft', $post->post_status );
-		$this->assertNotSame( 'tkpll-source-slug', $post->post_name );
+		$this->assertNotSame( 'cfpll-source-slug', $post->post_name );
 		$this->assertSame( (string) $translator, (string) $post->post_author );
 		$this->assertNotSame( '2020-01-02 03:04:05', $post->post_date );
 		$this->assertSame( 0, (int) $post->post_parent );
@@ -341,7 +341,7 @@ class DupContentTest extends WP_UnitTestCase {
 		clean_post_cache( $post->ID );
 		$stored = get_post( $post->ID );
 		$this->assertSame( 'auto-draft', $stored->post_status );
-		$this->assertNotSame( 'tkpll-source-slug', $stored->post_name );
+		$this->assertNotSame( 'cfpll-source-slug', $stored->post_name );
 		$this->assertSame( (string) $translator, (string) $stored->post_author );
 		$this->assertNotSame( '2020-01-02 03:04:05', $stored->post_date );
 		$this->assertSame( 0, (int) $stored->post_parent );

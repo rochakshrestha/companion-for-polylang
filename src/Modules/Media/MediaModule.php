@@ -2,14 +2,14 @@
 /**
  * Improved media module (docs/specs/media.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Modules\Media;
+namespace CompanionForPolylang\Modules\Media;
 
-use ToolkitForPolylang\Modules\HasSettings;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,14 +44,14 @@ final class MediaModule implements HasSettings {
 	 * Title.
 	 */
 	public function title(): string {
-		return __( 'Improved media', 'toolkit-for-polylang' );
+		return __( 'Improved media', 'companion-for-polylang' );
 	}
 
 	/**
 	 * Description.
 	 */
 	public function description(): string {
-		return __( 'Propagates title, alt text, caption and description edits across media translations, optionally creates translations on upload, and adds a bulk action to translate existing media.', 'toolkit-for-polylang' );
+		return __( 'Propagates title, alt text, caption and description edits across media translations, optionally creates translations on upload, and adds a bulk action to translate existing media.', 'companion-for-polylang' );
 	}
 
 	/**
@@ -100,26 +100,26 @@ final class MediaModule implements HasSettings {
 	public function render_settings( array $values, string $name_prefix ): void {
 		if ( ! $this->adapter()->media_support() ) {
 			printf(
-				'<div class="notice notice-warning inline tkpll-media-support-off"><p>%s</p></div>',
-				esc_html__( 'Turn on media translation in Languages → Settings → Media first. Until then this module does nothing.', 'toolkit-for-polylang' )
+				'<div class="notice notice-warning inline cfpll-media-support-off"><p>%s</p></div>',
+				esc_html__( 'Turn on media translation in Languages → Settings → Media first. Until then this module does nothing.', 'companion-for-polylang' )
 			);
 		}
 
 		$fields = array(
 			'propagate'   => array(
-				'label'       => __( 'Propagate edits across translations', 'toolkit-for-polylang' ),
-				'description' => __( 'Copy changes to title, alt text, caption and description to peer translations that still hold the previous value.', 'toolkit-for-polylang' ),
+				'label'       => __( 'Propagate edits across translations', 'companion-for-polylang' ),
+				'description' => __( 'Copy changes to title, alt text, caption and description to peer translations that still hold the previous value.', 'companion-for-polylang' ),
 			),
 			'auto_create' => array(
-				'label'       => __( 'Create translations on upload', 'toolkit-for-polylang' ),
-				'description' => __( 'Automatically create media translations in every other language when a new file is uploaded.', 'toolkit-for-polylang' ),
+				'label'       => __( 'Create translations on upload', 'companion-for-polylang' ),
+				'description' => __( 'Automatically create media translations in every other language when a new file is uploaded.', 'companion-for-polylang' ),
 			),
 		);
 		?>
 		<table class="form-table" role="presentation">
 			<tbody>
 			<?php foreach ( $fields as $key => $field ) : ?>
-				<?php $field_id = 'tkpll-media-' . $key; ?>
+				<?php $field_id = 'cfpll-media-' . $key; ?>
 				<tr>
 					<th scope="row">
 						<label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $field['label'] ); ?></label>

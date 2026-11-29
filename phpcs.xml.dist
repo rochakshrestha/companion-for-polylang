@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
-<ruleset name="Toolkit for Polylang">
-	<description>Coding standards for Toolkit for Polylang. Protected file: changes need the spec-change label.</description>
+<ruleset name="Companion for Polylang">
+	<description>Coding standards for Companion for Polylang. Protected file: changes need the spec-change label.</description>
 
-	<file>toolkit-for-polylang.php</file>
+	<file>companion-for-polylang.php</file>
 	<file>uninstall.php</file>
 	<file>src</file>
 	<file>tests/phpunit</file>
@@ -28,7 +28,7 @@
 	<rule ref="WordPress.WP.I18n">
 		<properties>
 			<property name="text_domain" type="array">
-				<element value="toolkit-for-polylang"/>
+				<element value="companion-for-polylang"/>
 			</property>
 		</properties>
 	</rule>
@@ -36,8 +36,8 @@
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<properties>
 			<property name="prefixes" type="array">
-				<element value="tkpll"/>
-				<element value="ToolkitForPolylang"/>
+				<element value="cfpll"/>
+				<element value="CompanionForPolylang"/>
 			</property>
 		</properties>
 	</rule>

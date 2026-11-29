@@ -2,15 +2,15 @@
 /**
  * Holds the available modules and boots the enabled ones.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Modules;
+namespace CompanionForPolylang\Modules;
 
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Modules\Dup\DupModule;
-use ToolkitForPolylang\Modules\Media\MediaModule;
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\Dup\DupModule;
+use CompanionForPolylang\Modules\Media\MediaModule;
+use CompanionForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
 final class Registry {
 
 	/**
-	 * Ids no module may take: `modules` holds the on/off switches in `tkpll_settings`.
+	 * Ids no module may take: `modules` holds the on/off switches in `cfpll_settings`.
 	 */
 	public const RESERVED_IDS = array( 'modules' );
 
@@ -66,15 +66,15 @@ final class Registry {
 	}
 
 	/**
-	 * Builds the registry from the built-in modules plus the `tkpll_modules` filter.
+	 * Builds the registry from the built-in modules plus the `cfpll_modules` filter.
 	 */
 	public static function from_filter(): self {
 		/**
-		 * Filters the list of toolkit modules.
+		 * Filters the list of Companion modules.
 		 *
 		 * @param ModuleInterface[] $modules Built-in modules.
 		 */
-		$modules = apply_filters( 'tkpll_modules', self::builtin() );
+		$modules = apply_filters( 'cfpll_modules', self::builtin() );
 
 		return new self( is_iterable( $modules ) ? $modules : array() );
 	}

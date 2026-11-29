@@ -2,13 +2,13 @@
 /**
  * Content duplication (docs/specs/dup.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Modules\Dup;
+namespace CompanionForPolylang\Modules\Dup;
 
-use ToolkitForPolylang\Modules\ModuleInterface;
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Modules\ModuleInterface;
+use CompanionForPolylang\Polylang\Adapter;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * WordPress applies `default_content`, `default_title` and `default_excerpt` in get_default_post_to_edit(),
  * to the auto-draft object the editor receives. Polylang's sync then copies terms and metas on
- * `use_block_editor_for_post` at priority 5000; this module fires `tkpll_after_duplicate` on that filter
+ * `use_block_editor_for_post` at priority 5000; this module fires `cfpll_after_duplicate` on that filter
  * at priority 10, before it. Outside a new-translation request every callback returns at once without a
  * database query (DUP-13).
  */
@@ -46,7 +46,7 @@ final class DupModule implements ModuleInterface {
 	private array $filled = array();
 
 	/**
-	 * Target post IDs for which `tkpll_after_duplicate` fired.
+	 * Target post IDs for which `cfpll_after_duplicate` fired.
 	 *
 	 * @var array<int, bool>
 	 */
@@ -63,14 +63,14 @@ final class DupModule implements ModuleInterface {
 	 * Title.
 	 */
 	public function title(): string {
-		return __( 'Content duplication', 'toolkit-for-polylang' );
+		return __( 'Content duplication', 'companion-for-polylang' );
 	}
 
 	/**
 	 * Description.
 	 */
 	public function description(): string {
-		return __( 'Fills a new translation with the title, content and excerpt of the original, with images and links pointing to their translations.', 'toolkit-for-polylang' );
+		return __( 'Fills a new translation with the title, content and excerpt of the original, with images and links pointing to their translations.', 'companion-for-polylang' );
 	}
 
 	/**
@@ -127,7 +127,7 @@ final class DupModule implements ModuleInterface {
 	}
 
 	/**
-	 * Fires `tkpll_after_duplicate` once per duplicated post. Hooked to `use_block_editor_for_post`,
+	 * Fires `cfpll_after_duplicate` once per duplicated post. Hooked to `use_block_editor_for_post`,
 	 * which post-new.php applies to the new post in the block and the classic editor.
 	 *
 	 * @param mixed $use_block_editor Filtered value, returned unchanged.
@@ -154,7 +154,7 @@ final class DupModule implements ModuleInterface {
 		 * @param int    $target_id New translation (auto-draft) ID.
 		 * @param string $lang      Target language slug.
 		 */
-		do_action( 'tkpll_after_duplicate', (int) $request['source']->ID, (int) $post->ID, $request['lang'] );
+		do_action( 'cfpll_after_duplicate', (int) $request['source']->ID, (int) $post->ID, $request['lang'] );
 
 		return $use_block_editor;
 	}

@@ -1,5 +1,5 @@
 Gate: 6
-Expect: tkpll-fixture: browser console errors.*tkpll selftest console
+Expect: cfpll-fixture: browser console errors.*cfpll selftest console
 Why: The settings page logs a browser console error; the e2e fixture must catch it in every test, not only CORE-09.
 
 diff --git a/src/Admin/Settings.php b/src/Admin/Settings.php
@@ -7,6 +7,6 @@ diff --git a/src/Admin/Settings.php b/src/Admin/Settings.php
 +++ b/src/Admin/Settings.php
 @@ -146,3 +146,4 @@ final class Settings {
 
-+		echo '<script>console.error( "tkpll selftest console" );</script>';
++		echo '<script>console.error( "cfpll selftest console" );</script>';
  		$tab = $this->current_tab();
  		?>

@@ -1,11 +1,11 @@
 <?php
 /**
- * The only place in the toolkit that touches Polylang internals.
+ * The only place in Companion that touches Polylang internals.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Polylang;
+namespace CompanionForPolylang\Polylang;
 
 defined( 'ABSPATH' ) || exit;
 

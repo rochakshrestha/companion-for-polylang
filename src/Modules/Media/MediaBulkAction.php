@@ -2,12 +2,12 @@
 /**
  * Media list bulk action to create missing translations.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Modules\Media;
+namespace CompanionForPolylang\Modules\Media;
 
-use ToolkitForPolylang\Polylang\Adapter;
+use CompanionForPolylang\Polylang\Adapter;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -20,12 +20,12 @@ final class MediaBulkAction {
 	/**
 	 * Bulk action key on `upload.php`.
 	 */
-	public const ACTION = 'tkpll_create_media_translations';
+	public const ACTION = 'cfpll_create_media_translations';
 
 	/**
 	 * Query arg carrying the created translations count on redirect.
 	 */
-	public const QUERY_ARG = 'tkpll_media_created';
+	public const QUERY_ARG = 'cfpll_media_created';
 
 	/**
 	 * Polylang adapter.
@@ -73,7 +73,7 @@ final class MediaBulkAction {
 			return $actions;
 		}
 
-		$actions[ self::ACTION ] = __( 'Create missing translations', 'toolkit-for-polylang' );
+		$actions[ self::ACTION ] = __( 'Create missing translations', 'companion-for-polylang' );
 		return $actions;
 	}
 
@@ -149,11 +149,11 @@ final class MediaBulkAction {
 
 		$count = absint( $raw );
 		if ( 0 === $count ) {
-			$message = __( 'No media translations were missing.', 'toolkit-for-polylang' );
+			$message = __( 'No media translations were missing.', 'companion-for-polylang' );
 		} else {
 			$message = sprintf(
 				/* translators: %d: number of media translations created. */
-				_n( '%d media translation created.', '%d media translations created.', $count, 'toolkit-for-polylang' ),
+				_n( '%d media translation created.', '%d media translations created.', $count, 'companion-for-polylang' ),
 				$count
 			);
 		}

@@ -29,7 +29,7 @@ Every Polylang entry is in `docs/polylang-api.md` (3.9.1).
 The module never applies or adds a callback to `pll_enable_duplicate_media`. Polylang Pro's behaviour behind that filter is unknown here, so MEDIA-06 states the result as a count of attachments.
 
 ## Settings
-These are stored under `tkpll_settings[media]` through `HasSettings` (CORE-11/12) and shown on the module's tab:
+These are stored under `cfpll_settings[media]` through `HasSettings` (CORE-11/12) and shown on the module's tab:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -39,7 +39,7 @@ These are stored under `tkpll_settings[media]` through `HasSettings` (CORE-11/12
 The bulk action (MEDIA-08) has no setting. It is present whenever the module is on.
 
 ## Data stored
-Only `tkpll_settings[media]`. Media translations are ordinary attachments and Polylang translation groups, created by Polylang. The bulk action's count travels in the redirect's query arg `tkpll_media_created` and is never stored.
+Only `cfpll_settings[media]`. Media translations are ordinary attachments and Polylang translation groups, created by Polylang. The bulk action's count travels in the redirect's query arg `cfpll_media_created` and is never stored.
 
 ## Acceptance criteria
 Fixtures used below:
@@ -101,7 +101,7 @@ Fixtures used below:
   - `A` gets an ne translation;
   - `B` gets an fr and an ne translation;
   - no other attachment is created;
-  - the page redirects back with `tkpll_media_created=3` and shows the notice "3 media translations created." (singular "1 media translation created.", and "No media translations were missing." for 0).
+  - the page redirects back with `cfpll_media_created=3` and shows the notice "3 media translations created." (singular "1 media translation created.", and "No media translations were missing." for 0).
 
   Applying it again to the same selection creates nothing and reports 0. The query arg is in `removable_query_args` and is printed with `absint()` and escaped.
 - **MEDIA-09** [security]
@@ -111,15 +111,15 @@ Fixtures used below:
   - The action's handler ignores any `action` value other than its own, and post IDs that are not attachments.
 
 **Settings, Polylang Pro, cost**
-- **MEDIA-10** [security] Given the module's tab is saved, then `tkpll_settings[media]` holds exactly `propagate` and `auto_create`:
+- **MEDIA-10** [security] Given the module's tab is saved, then `cfpll_settings[media]` holds exactly `propagate` and `auto_create`:
   - each value is `true` only for the checkbox value `1`, and `false` for anything else or when the key is missing;
   - unknown keys are dropped;
   - `sanitize_settings()` returns its own output unchanged.
 
-  A save without the `tkpll-options` nonce, or by a user without `manage_options`, changes nothing (CORE-12).
+  A save without the `cfpll-options` nonce, or by a user without `manage_options`, changes nothing (CORE-12).
 - **MEDIA-11** [coexistence]
   - The module is off by default, and `overlaps_pro()` is true, so it does not boot while `POLYLANG_PRO` is defined.
-  - With the module off, editing `A`'s alt leaves `A_fr` unchanged, an upload adds exactly 1 attachment, and the bulk actions dropdown has no "Create missing translations" entry, exactly as without the toolkit.
+  - With the module off, editing `A`'s alt leaves `A_fr` unchanged, an upload adds exactly 1 attachment, and the bulk actions dropdown has no "Create missing translations" entry, exactly as without Companion.
   - Control assertion: with the module on, the dropdown has the entry.
 - **MEDIA-12** [performance] Given the module is on with both settings on, then each of these runs no database query from the module:
   - a front-end request;

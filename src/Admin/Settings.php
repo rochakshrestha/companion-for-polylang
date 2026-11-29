@@ -2,27 +2,27 @@
 /**
  * Settings page under Polylang's "Languages" menu.
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Admin;
+namespace CompanionForPolylang\Admin;
 
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Modules\HasSettings;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Languages → Toolkit.
+ * Languages → Companion.
  */
 final class Settings {
 
-	public const PAGE_SLUG   = 'tkpll';
+	public const PAGE_SLUG   = 'cfpll';
 	public const PARENT_SLUG = 'mlang'; // Polylang's menu slug, see docs/polylang-api.md.
 	public const CAPABILITY  = 'manage_options';
-	public const GROUP       = 'tkpll';
+	public const GROUP       = 'cfpll';
 	public const MODULES_TAB = 'modules';
 
 	/**
@@ -47,7 +47,7 @@ final class Settings {
 	public function hook(): void {
 		add_action( 'admin_menu', array( $this, 'add_page' ), 20 ); // After Polylang adds its menu.
 		add_action( 'admin_init', array( $this, 'register_setting' ) );
-		add_filter( 'plugin_action_links_' . plugin_basename( TKPLL_FILE ), array( $this, 'action_links' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( CFPLL_FILE ), array( $this, 'action_links' ) );
 	}
 
 	/**
@@ -56,8 +56,8 @@ final class Settings {
 	public function add_page(): void {
 		add_submenu_page(
 			self::PARENT_SLUG,
-			__( 'Toolkit for Polylang', 'toolkit-for-polylang' ),
-			__( 'Toolkit', 'toolkit-for-polylang' ),
+			__( 'Companion for Polylang', 'companion-for-polylang' ),
+			__( 'Companion', 'companion-for-polylang' ),
 			self::CAPABILITY,
 			self::PAGE_SLUG,
 			array( $this, 'render' )
@@ -132,7 +132,7 @@ final class Settings {
 		$url = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
 		array_unshift(
 			$links,
-			sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Settings', 'toolkit-for-polylang' ) )
+			sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Settings', 'companion-for-polylang' ) )
 		);
 		return $links;
 	}
@@ -147,17 +147,17 @@ final class Settings {
 
 		$tab = $this->current_tab();
 		?>
-		<div class="wrap tkpll-settings">
-			<h1><?php esc_html_e( 'Toolkit for Polylang', 'toolkit-for-polylang' ); ?></h1>
+		<div class="wrap cfpll-settings">
+			<h1><?php esc_html_e( 'Companion for Polylang', 'companion-for-polylang' ); ?></h1>
 
-			<div class="notice notice-info inline tkpll-disclaimer">
+			<div class="notice notice-info inline cfpll-disclaimer">
 				<p>
-					<?php esc_html_e( 'Toolkit for Polylang is an independent, free companion plugin for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.', 'toolkit-for-polylang' ); ?>
+					<?php esc_html_e( 'Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.', 'companion-for-polylang' ); ?>
 				</p>
 				<p>
-					<a href="https://polylang.pro/documentation/"><?php esc_html_e( 'Official Polylang documentation', 'toolkit-for-polylang' ); ?></a>
+					<a href="https://polylang.pro/documentation/"><?php esc_html_e( 'Official Polylang documentation', 'companion-for-polylang' ); ?></a>
 					&middot;
-					<a href="https://polylang.pro/"><?php esc_html_e( 'For official premium support and advanced features, see Polylang Pro', 'toolkit-for-polylang' ); ?></a>
+					<a href="https://polylang.pro/"><?php esc_html_e( 'For official premium support and advanced features, see Polylang Pro', 'companion-for-polylang' ); ?></a>
 				</p>
 			</div>
 
@@ -181,12 +181,12 @@ final class Settings {
 	 */
 	private function render_tab_links( string $current ): void {
 		$base = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
-		$tabs = array( self::MODULES_TAB => array( __( 'Modules', 'toolkit-for-polylang' ), $base ) );
+		$tabs = array( self::MODULES_TAB => array( __( 'Modules', 'companion-for-polylang' ), $base ) );
 		foreach ( $this->plugin->registry()->with_settings() as $id => $module ) {
 			$tabs[ $id ] = array( $module->title(), add_query_arg( 'tab', $id, $base ) );
 		}
 		?>
-		<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Toolkit settings', 'toolkit-for-polylang' ); ?>">
+		<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Companion settings', 'companion-for-polylang' ); ?>">
 			<?php
 			foreach ( $tabs as $id => list( $label, $url ) ) {
 				if ( $id === $current ) {
@@ -213,16 +213,16 @@ final class Settings {
 			settings_fields( self::GROUP );
 			$this->render_tab_field( self::MODULES_TAB );
 			?>
-			<h2><?php esc_html_e( 'Modules', 'toolkit-for-polylang' ); ?></h2>
+			<h2><?php esc_html_e( 'Modules', 'companion-for-polylang' ); ?></h2>
 
 			<?php if ( empty( $modules ) ) : ?>
-				<p class="tkpll-no-modules"><?php esc_html_e( 'No modules are available yet.', 'toolkit-for-polylang' ); ?></p>
+				<p class="cfpll-no-modules"><?php esc_html_e( 'No modules are available yet.', 'companion-for-polylang' ); ?></p>
 			<?php else : ?>
 				<table class="form-table" role="presentation">
 					<tbody>
 					<?php foreach ( $modules as $id => $module ) : ?>
 						<?php
-						$field_id = 'tkpll-module-' . $id;
+						$field_id = 'cfpll-module-' . $id;
 						$blocked  = $pro && $module->overlaps_pro();
 						?>
 						<tr>
@@ -242,7 +242,7 @@ final class Settings {
 								<p class="description" id="<?php echo esc_attr( $field_id . '-desc' ); ?>">
 									<?php echo esc_html( $module->description() ); ?>
 									<?php if ( $blocked ) : ?>
-										<strong><?php esc_html_e( 'Off while Polylang Pro is active.', 'toolkit-for-polylang' ); ?></strong>
+										<strong><?php esc_html_e( 'Off while Polylang Pro is active.', 'companion-for-polylang' ); ?></strong>
 									<?php endif; ?>
 								</p>
 							</td>
@@ -264,9 +264,9 @@ final class Settings {
 	private function render_module_tab( HasSettings $module ): void {
 		$id = $module->id();
 		if ( in_array( $id, $this->plugin->registry()->blocked_by_pro(), true ) ) {
-			$note = __( 'This module is off while Polylang Pro is active, because Polylang Pro has a similar feature. Its settings are kept.', 'toolkit-for-polylang' );
+			$note = __( 'This module is off while Polylang Pro is active, because Polylang Pro has a similar feature. Its settings are kept.', 'companion-for-polylang' );
 		} elseif ( ! Options::is_module_enabled( $id ) ) {
-			$note = __( 'This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab.', 'toolkit-for-polylang' );
+			$note = __( 'This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab.', 'companion-for-polylang' );
 		} else {
 			$note = '';
 		}
@@ -278,7 +278,7 @@ final class Settings {
 			?>
 			<h2><?php echo esc_html( $module->title() ); ?></h2>
 			<?php if ( '' !== $note ) : ?>
-				<div class="notice notice-warning inline tkpll-module-off"><p><?php echo esc_html( $note ); ?></p></div>
+				<div class="notice notice-warning inline cfpll-module-off"><p><?php echo esc_html( $note ); ?></p></div>
 			<?php endif; ?>
 			<?php $module->render_settings( Options::module_settings( $module ), Options::OPTION_NAME . '[' . $id . ']' ); ?>
 			<?php submit_button(); ?>

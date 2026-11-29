@@ -31,13 +31,13 @@ jobs:
         env:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
-          SLUG: toolkit-for-polylang
+          SLUG: companion-for-polylang
       - uses: actions/upload-artifact@v4
         with:
-          name: toolkit-for-polylang
-          path: dist/toolkit-for-polylang.zip
+          name: companion-for-polylang
+          path: dist/companion-for-polylang.zip
       - name: GitHub release
         if: ${{ github.event_name == 'push' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/toolkit-for-polylang.zip --title "$GITHUB_REF_NAME" --generate-notes --prerelease
+        run: gh release create "$GITHUB_REF_NAME" dist/companion-for-polylang.zip --title "$GITHUB_REF_NAME" --generate-notes --prerelease
