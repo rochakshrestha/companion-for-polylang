@@ -464,16 +464,18 @@ class SyncSettingsTest extends WP_UnitTestCase {
 		$this->boot_sync( true, $rules );
 		$this->assert_sync_booted();
 
+		// Each state: its name, then the request.
 		$states = array(
-			'Front-end request'                                                => fn() => $this->front_end_request( $group['en'] ),
-			'Admin request that neither saves a post nor writes post metadata' => fn() => $this->plain_admin_request( $group['en'] ),
-			'Saving a post of an untranslated post type'                       => fn() => $save( $log ),
-			'Saving a post with no translations'                               => fn() => $save( $solo ),
+			array( 'Front-end request', fn() => $this->front_end_request( $group['en'] ) ),
+			array( 'Admin request that neither saves a post nor writes post metadata', fn() => $this->plain_admin_request( $group['en'] ) ),
+			array( 'Saving a post of an untranslated post type', fn() => $save( $log ) ),
+			array( 'Saving a post with no translations', fn() => $save( $solo ) ),
 		);
+
 		$options = array();
 		$this->record_option_writes( $options );
 		foreach ( array( 'first', 'second' ) as $run ) {
-			foreach ( $states as $state => $request ) {
+			foreach ( $states as list( $state, $request ) ) {
 				$queries = $this->attributed_queries( $request );
 				if ( 'Saving a post of an untranslated post type' === $state ) {
 					$this->assertNotSame( array(), $queries, 'Control: the query recorder sees the save.' );
