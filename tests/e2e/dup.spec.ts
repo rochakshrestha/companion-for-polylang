@@ -31,8 +31,8 @@ test.describe( 'Content duplication', () => {
 
 	test.afterAll( () => {
 		if ( sourceId ) {
-			wpCli( 'eval', `foreach ( pll_get_post_translations( ${ Number( sourceId ) } ) as $id ) { wp_delete_post( $id, true ); }` );
-			wpCli( 'post', 'delete', sourceId, '--force' );
+			// The translations include the source itself.
+			wpCli( 'eval', `foreach ( pll_get_post_translations( ${ Number( sourceId ) } ) as $id ) { wp_delete_post( $id, true ); } wp_delete_post( ${ Number( sourceId ) }, true );` );
 		}
 		if ( previousSettings ) {
 			wpCli( 'option', 'update', 'tkpll_settings', previousSettings, '--format=json' );
