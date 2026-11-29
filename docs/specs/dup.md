@@ -1,8 +1,9 @@
 # Content duplication (DUP)
 
-Status: draft
+Status: approved
 
-Owner approval: 2026-11-11. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+Owner approval: 2026-11-11. The owner also approved this change made while writing the tests (2026-11-29):
+- `core/cover`: the `wp-image-N` class of its image changes with its `id`, since the block builds that class from `id`.
 
 Delta over free Polylang: Polylang's "+" link opens a new translation and its sync copies taxonomies, the selected metas and the featured image (on `use_block_editor_for_post`, priority 5000), but title, content and excerpt stay empty. DUP fills those three fields from the source post and replaces media and post references inside the content by their translations. It runs before priority 5000 and copies nothing that Polylang's sync copies.
 
@@ -42,7 +43,7 @@ None.
 |---|---|
 | `core/image` | `id` attribute, and the `wp-image-N` class in its HTML |
 | `core/gallery` | inner `core/image` blocks as above; legacy `ids` attribute |
-| `core/cover` | `id` |
+| `core/cover` | `id`, and the `wp-image-N` class in its HTML |
 | `core/media-text` | `mediaId`, and the `wp-image-N` class |
 | `core/file`, `core/video`, `core/audio` | `id` |
 | `core/block` (synced pattern) | `ref` |
