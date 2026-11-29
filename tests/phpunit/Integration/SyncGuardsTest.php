@@ -2,12 +2,12 @@
 /**
  * Tests the SYNC module's guards: untouched post fields, re-entrancy and capabilities (docs/specs/sync.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Tests\Fixtures\SyncSite;
+use CompanionForPolylang\Tests\Fixtures\SyncSite;
 use WP_UnitTestCase;
 
 /**

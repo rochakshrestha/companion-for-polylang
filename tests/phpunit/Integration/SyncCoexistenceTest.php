@@ -3,12 +3,12 @@
  * Tests the SYNC module alongside Polylang's own custom-field, taxonomy and featured-image sync
  * (docs/specs/sync.md, SYNC-06).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Tests\Fixtures\SyncSite;
+use CompanionForPolylang\Tests\Fixtures\SyncSite;
 use WP_UnitTestCase;
 
 /**
@@ -61,7 +61,7 @@ class SyncCoexistenceTest extends WP_UnitTestCase {
 			$pair[ $lang ] = self::factory()->attachment->create(
 				array(
 					'post_mime_type' => 'image/jpeg',
-					'file'           => 'tkpll-' . wp_generate_password( 8, false, false ) . '.jpg',
+					'file'           => 'cfpll-' . wp_generate_password( 8, false, false ) . '.jpg',
 				)
 			);
 			pll_set_post_language( $pair[ $lang ], $lang );

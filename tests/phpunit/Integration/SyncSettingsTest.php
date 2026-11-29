@@ -2,17 +2,17 @@
 /**
  * Tests the SYNC module's settings tab, its Polylang Pro guard and its cost (docs/specs/sync.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Dependency;
-use ToolkitForPolylang\Modules\HasSettings;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
-use ToolkitForPolylang\Tests\Fixtures\SyncSite;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Tests\Fixtures\SyncSite;
 use WP_UnitTestCase;
 
 /**
@@ -190,7 +190,7 @@ class SyncSettingsTest extends WP_UnitTestCase {
 			'_wp_attachment_backup_sizes',
 			'_wp_attachment_is_custom_header',
 			'_wp_attachment_image_alt',
-			'_tkpll_anything',
+			'_cfpll_anything',
 			'_thumbnail_id',
 			'_wp_page_template',
 		);

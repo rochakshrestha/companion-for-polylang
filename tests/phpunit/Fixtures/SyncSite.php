@@ -2,20 +2,20 @@
 /**
  * Shared site set-up for the SYNC tests (docs/specs/sync.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Fixtures;
+namespace CompanionForPolylang\Tests\Fixtures;
 
-use ToolkitForPolylang\Admin\Settings;
-use ToolkitForPolylang\Options;
-use ToolkitForPolylang\Plugin;
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
 use WP_Post;
 
 /**
  * Builds a three-language site (en default, fr, ne) with the spec's post types and Polylang's sync.
  *
- * The module is found only by its id `sync` and configured only through `tkpll_settings`, so these
+ * The module is found only by its id `sync` and configured only through `cfpll_settings`, so these
  * tests depend on nothing but the surface the spec names.
  *
  * The test database has no languages when Polylang initialises, so Polylang builds neither
@@ -150,8 +150,8 @@ trait SyncSite {
 	/**
 	 * Switches the module on (or off) and stores its rules, then boots a fresh plugin.
 	 *
-	 * @param bool                                   $enabled Value of `tkpll_settings[modules][sync]`.
-	 * @param array<int, array<string, string>>|null $rules   Value of `tkpll_settings[sync][rules]`; none stored if null.
+	 * @param bool                                   $enabled Value of `cfpll_settings[modules][sync]`.
+	 * @param array<int, array<string, string>>|null $rules   Value of `cfpll_settings[sync][rules]`; none stored if null.
 	 */
 	protected function boot_sync( bool $enabled = true, ?array $rules = null ): Plugin {
 		$option = array( 'modules' => array( 'sync' => $enabled ) );

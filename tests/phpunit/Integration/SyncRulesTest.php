@@ -2,12 +2,12 @@
 /**
  * Tests the SYNC module's per-field rules, their scope, direction and initial copy (docs/specs/sync.md).
  *
- * @package ToolkitForPolylang
+ * @package CompanionForPolylang
  */
 
-namespace ToolkitForPolylang\Tests\Integration;
+namespace CompanionForPolylang\Tests\Integration;
 
-use ToolkitForPolylang\Tests\Fixtures\SyncSite;
+use CompanionForPolylang\Tests\Fixtures\SyncSite;
 use WP_UnitTestCase;
 
 /**
