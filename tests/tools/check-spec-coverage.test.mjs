@@ -19,7 +19,8 @@ function run( files ) {
 	return { code: result.status, ...JSON.parse( result.stdout ) };
 }
 
-const spec = ( status, lines ) => `# X\n\nStatus: ${ status }\n\n## Acceptance criteria\n${ lines.join( '\n' ) }\n`;
+const spec = ( status, lines, approval = 'Owner approval: 2026-01-01.\n\n' ) =>
+	`# X\n\nStatus: ${ status }\n\n${ approval }## Acceptance criteria\n${ lines.join( '\n' ) }\n`;
 const phpTest = ( doc ) => `<?php\nclass T {\n\t/**\n${ doc.map( ( l ) => `\t * ${ l }` ).join( '\n' ) }\n\t */\n\tpublic function test_x(): void {}\n}\n`;
 
 test( 'draft specs require nothing', () => {
@@ -93,4 +94,35 @@ test( 'unknown gate tag and unknown cited ID are errors', () => {
 	assert.equal( r.code, 1 );
 	assert.deepEqual( r.unknown, [ 'YY-09' ] );
 	assert.ok( r.errors.some( ( e ) => e.includes( 'unknown gate tag [speed]' ) ) );
+} );
+
+test( 'approved and implemented specs need a dated owner approval line', () => {
+	for ( const status of [ 'approved', 'implemented' ] ) {
+		const files = {
+			'docs/specs/x.md': spec( status, [ '- **XX-01** One.' ], '' ),
+			'tests/phpunit/T.php': phpTest( status === 'approved' ? [ '@spec XX-01', '@group pending' ] : [ '@spec XX-01' ] ),
+		};
+		const bad = run( files );
+		assert.equal( bad.code, 1 );
+		assert.ok( bad.errors.some( ( e ) => e.includes( `status is ${ status } but there is no "Owner approval` ) ) );
+
+		files[ 'docs/specs/x.md' ] = spec( status, [ '- **XX-01** One.' ], 'Owner approval: soon.\n\n' );
+		assert.equal( run( files ).code, 1, 'an approval line without a date does not count' );
+
+		files[ 'docs/specs/x.md' ] = spec( status, [ '- **XX-01** One.' ] );
+		assert.equal( run( files ).code, 0 );
+	}
+} );
+
+test( 'no test may cite a spec the owner has not approved, even a draft', () => {
+	const files = {
+		'docs/specs/x.md': spec( 'draft', [ '- **XX-01** One.' ], '' ),
+		'tests/e2e/a.spec.ts': "test.fixme( 'XX-01 one', async () => {} );\n",
+	};
+	const bad = run( files );
+	assert.equal( bad.code, 1 );
+	assert.ok( bad.errors.some( ( e ) => e.startsWith( 'XX-01 is cited in tests/e2e/a.spec.ts but docs/specs/x.md has no "Owner approval' ) ) );
+
+	files[ 'docs/specs/x.md' ] = spec( 'draft', [ '- **XX-01** One.' ] );
+	assert.equal( run( files ).code, 0 );
 } );

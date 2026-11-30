@@ -5,7 +5,7 @@ Status: draft
 <!--
 How to use: copy this file to docs/specs/<module>.md, replace XXX with the module prefix and fill
 every section. This file itself defines no criteria (the IDs below sit in a comment on purpose).
-The owner approves the text first (an `Owner approval: <date>` line under Status). `Status: approved`
+The owner approves the text first (an `Owner approval: YYYY-MM-DD` line under Status). `Status: approved`
 itself is set in the tests PR, because gate 5 requires every ID of an approved spec to be cited.
 -->
 
