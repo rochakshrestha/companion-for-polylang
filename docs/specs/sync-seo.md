@@ -28,7 +28,7 @@ The SEO keys are:
 ## Edge cases
 | Input | Expected |
 |---|---|
-| A rule for an SEO key saved before this change | Ignored at runtime (SYNC-12); dropped with the SYNC-11 notice on the next save of the SYNC tab. |
+| A rule for an SEO key saved before this change | Ignored at runtime and hidden on the tab (SYNC-12); dropped without a notice on the next save of the SYNC tab, as SYNC-08's blocked keys are. |
 | A Yoast or Rank Math key not in the list (robots, schema, primary term) | Allowed as a rule key, as today. |
 | SEO plugin not installed | Same behaviour: the keys are blocked by name, whether or not the plugin is active. |
 
