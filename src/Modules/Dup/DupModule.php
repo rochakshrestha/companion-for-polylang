@@ -176,12 +176,38 @@ final class DupModule implements ModuleInterface {
 			return $value;
 		}
 
+		// An earlier callback already supplied this field (COMPAT-01): give way to it.
+		if ( is_string( $value ) && '' !== $value ) {
+			return $value;
+		}
+
 		$source = (string) $request['source']->$field;
 		if ( '' === $source ) {
 			return $value;
 		}
 		if ( 'post_content' === $field ) {
 			$source = ( new ContentTranslator( $request['lang'] ) )->translate( $source );
+		}
+
+		/**
+		 * Filters the text DUP copies into a field of a new translation, after its reference replacements.
+		 *
+		 * Applied once for each field DUP fills, only on a new-translation request that passed DUP's
+		 * checks. A non-string return value is ignored, an empty string leaves the field empty.
+		 *
+		 * @param string $value     Text DUP would copy.
+		 * @param string $field     `post_title`, `post_content` or `post_excerpt`.
+		 * @param int    $source_id Source post ID.
+		 * @param int    $target_id New translation (auto-draft) ID.
+		 * @param string $lang      Target language slug.
+		 */
+		$filtered = apply_filters( 'cfpll_duplicate_field', $source, $field, (int) $request['source']->ID, (int) $post->ID, $request['lang'] );
+		if ( is_string( $filtered ) ) {
+			$source = $filtered;
+		}
+
+		if ( '' === $source ) {
+			return '';
 		}
 		$this->filled[ $post->ID ] = true;
 		return $source;

@@ -83,7 +83,6 @@ class DupCompatTest extends WP_UnitTestCase {
 	/**
 	 * @spec COMPAT-01
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_dup_gives_way_to_a_value_an_earlier_callback_set(): void {
 		$this->boot_dup();
@@ -103,7 +102,6 @@ class DupCompatTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec COMPAT-02
-	 * @group pending
 	 */
 	public function test_filter_changes_the_copied_text_and_receives_the_request(): void {
 		$this->boot_dup();
@@ -130,7 +128,6 @@ class DupCompatTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec COMPAT-02
-	 * @group pending
 	 */
 	public function test_filter_returning_an_empty_string_leaves_the_field_empty(): void {
 		$this->boot_dup();
@@ -153,7 +150,6 @@ class DupCompatTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec COMPAT-02
-	 * @group pending
 	 */
 	public function test_filter_returning_a_non_string_falls_back_to_the_copied_value(): void {
 		$this->boot_dup();
@@ -173,7 +169,6 @@ class DupCompatTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec COMPAT-02
-	 * @group pending
 	 */
 	public function test_after_duplicate_fires_only_if_a_field_is_non_empty_after_the_filter(): void {
 		$this->boot_dup();
@@ -197,7 +192,6 @@ class DupCompatTest extends WP_UnitTestCase {
 	/**
 	 * @spec COMPAT-03
 	 * @group security
-	 * @group pending
 	 */
 	public function test_source_text_of_an_unreadable_post_reaches_no_callback(): void {
 		$this->boot_dup();
@@ -262,7 +256,6 @@ class DupCompatTest extends WP_UnitTestCase {
 	/**
 	 * @spec COMPAT-04
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_filter_runs_three_times_and_adds_no_query(): void {
 		$this->boot_dup();
@@ -285,7 +278,6 @@ class DupCompatTest extends WP_UnitTestCase {
 	/**
 	 * @spec COMPAT-04
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_filter_is_never_applied_outside_new_translation_requests(): void {
 		$this->boot_dup();
@@ -327,7 +319,6 @@ class DupCompatTest extends WP_UnitTestCase {
 	/**
 	 * @spec COMPAT-05
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_dup_off_leaves_earlier_values_and_never_applies_the_filter(): void {
 		$plugin = $this->boot_dup( false );
@@ -363,7 +354,6 @@ class DupCompatTest extends WP_UnitTestCase {
 	/**
 	 * @spec COMPAT-05
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_pro_active_leaves_earlier_values_and_never_applies_the_filter(): void {
 		$plugin = new Plugin();

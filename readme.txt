@@ -39,6 +39,11 @@ No. It shows a notice and does nothing until free Polylang is active.
 = Does it work with Polylang Pro? =
 Modules that overlap with Polylang Pro stay off while Polylang Pro is active, and a notice tells you which ones.
 
+= Does it work with AI translation add-ons? =
+Companion does not overwrite what such an add-on writes: content duplication fills only the new empty translation, and it keeps any title, content or excerpt that another plugin already supplied through the `default_title`, `default_content` or `default_excerpt` filters at a priority below 10. Basic synchronization adds its keys to Polylang's `pll_copy_post_metas` filter at priority 10, so an add-on that filters it later has the last word.
+
+For add-on authors: the action `cfpll_after_duplicate( $source_id, $target_id, $lang )` fires once a new translation was filled, and the filter `cfpll_duplicate_field( $value, $field, $source_id, $target_id, $lang )` changes the text copied into the title, content or excerpt before the editor opens (return an empty string to leave a field empty). Both run only while content duplication is on.
+
 = Is it affiliated with Polylang? =
 No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 
