@@ -44,10 +44,26 @@ export function seoBases( command: 'bases_off' | 'bases_on' ): void {
 	}
 }
 
+/** What a failed sitemap request needs to be understood: the active plugins, Rank Math's modules and the sitemap rules. */
+function diagnostics(): string {
+	const run = ( ...args: string[] ): string => {
+		try {
+			return wpCli( ...args );
+		} catch ( error ) {
+			return `(failed: ${ String( error ).slice( 0, 120 ) })`;
+		}
+	};
+	return [
+		`plugins: ${ run( 'plugin', 'list', '--status=active', '--field=name' ) }`,
+		`rank_math_modules: ${ run( 'option', 'get', 'rank_math_modules', '--format=json' ) }`,
+		`rules: ${ run( 'rewrite', 'list', '--match=sitemap_index.xml', '--format=count' ) }`,
+	].join( '\n' );
+}
+
 /** Every `<loc>` of a sitemap URL, asserting it answers 200. */
 export async function locs( request: import( '@playwright/test' ).APIRequestContext, path: string ): Promise< string[] > {
 	const response = await request.get( path );
-	expect( response.status(), path ).toBe( 200 );
+	expect( response.status(), `${ path }\n${ diagnostics() }` ).toBe( 200 );
 	const xml = await response.text();
 	return [ ...xml.matchAll( /<loc>\s*([^<\s]+)\s*<\/loc>/g ) ].map( ( m ) => m[ 1 ].replace( /&amp;/g, '&' ) );
 }
