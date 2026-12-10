@@ -78,15 +78,15 @@ final class SharedSlugs {
 	 * Keeps a post slug that WordPress made unique only because posts in other languages use it
 	 * (SLUG-12). Every other reason WordPress has for a suffix still applies (`wp_unique_post_slug`).
 	 *
-	 * @param mixed $slug     Slug WordPress chose.
-	 * @param mixed $post_id  Post ID.
-	 * @param mixed $status   Post status.
-	 * @param mixed $type     Post type.
-	 * @param mixed $parent   Parent post ID.
-	 * @param mixed $original Requested slug.
+	 * @param mixed $slug      Slug WordPress chose.
+	 * @param mixed $post_id   Post ID.
+	 * @param mixed $status    Post status.
+	 * @param mixed $type      Post type.
+	 * @param mixed $parent_id Parent post ID.
+	 * @param mixed $original  Requested slug.
 	 * @return mixed
 	 */
-	public function post_slug( mixed $slug, mixed $post_id, mixed $status, mixed $type, mixed $parent, mixed $original ): mixed {
+	public function post_slug( mixed $slug, mixed $post_id, mixed $status, mixed $type, mixed $parent_id, mixed $original ): mixed {
 		unset( $status );
 		if ( ! is_string( $slug ) || ! is_string( $original ) || $slug === $original || '' === $original || ! is_string( $type ) || ! is_numeric( $post_id ) ) {
 			return $slug;
@@ -95,11 +95,11 @@ final class SharedSlugs {
 			return $slug;
 		}
 		$lang = $this->polylang->post_language( (int) $post_id );
-		if ( null === $lang || $this->post_slug_is_reserved( $original, $type, (int) $parent ) ) {
+		if ( null === $lang || $this->post_slug_is_reserved( $original, $type, (int) $parent_id ) ) {
 			return $slug;
 		}
 
-		$clashes = $this->posts_with_slug( $original, $type, (int) $post_id, (int) $parent );
+		$clashes = $this->posts_with_slug( $original, $type, (int) $post_id, (int) $parent_id );
 		if ( array() === $clashes ) {
 			return $slug; // WordPress had a reason of its own.
 		}
@@ -115,11 +115,11 @@ final class SharedSlugs {
 	 * Whether WordPress refuses a post slug for a reason other than another post using it: a feed
 	 * name, `embed`, a number (pagination and date archives) or a plugin's "bad slug" filter.
 	 *
-	 * @param string $slug   Requested slug.
-	 * @param string $type   Post type.
-	 * @param int    $parent Parent post ID.
+	 * @param string $slug      Requested slug.
+	 * @param string $type      Post type.
+	 * @param int    $parent_id Parent post ID.
 	 */
-	private function post_slug_is_reserved( string $slug, string $type, int $parent ): bool {
+	private function post_slug_is_reserved( string $slug, string $type, int $parent_id ): bool {
 		global $wp_rewrite;
 
 		$feeds      = $wp_rewrite instanceof \WP_Rewrite && is_array( $wp_rewrite->feeds ) ? $wp_rewrite->feeds : array();
@@ -130,7 +130,7 @@ final class SharedSlugs {
 
 		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own filters, asked again for the requested slug.
 		$bad = is_post_type_hierarchical( $type )
-			? apply_filters( 'wp_unique_post_slug_is_bad_hierarchical_slug', false, $slug, $type, $parent )
+			? apply_filters( 'wp_unique_post_slug_is_bad_hierarchical_slug', false, $slug, $type, $parent_id )
 			: apply_filters( 'wp_unique_post_slug_is_bad_flat_slug', false, $slug, $type );
 		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		return (bool) $bad;
@@ -140,13 +140,13 @@ final class SharedSlugs {
 	 * Posts WordPress compares a slug with (`wp_unique_post_slug()`): of the same post type, and for
 	 * a hierarchical type also attachments, with the same parent.
 	 *
-	 * @param string $slug    Slug.
-	 * @param string $type    Post type.
-	 * @param int    $post_id Post being saved.
-	 * @param int    $parent  Parent post ID.
+	 * @param string $slug      Slug.
+	 * @param string $type      Post type.
+	 * @param int    $post_id   Post being saved.
+	 * @param int    $parent_id Parent post ID.
 	 * @return array<int, string> Post type by post ID.
 	 */
-	private function posts_with_slug( string $slug, string $type, int $post_id, int $parent ): array {
+	private function posts_with_slug( string $slug, string $type, int $post_id, int $parent_id ): array {
 		global $wpdb;
 
 		if ( is_post_type_hierarchical( $type ) ) {
@@ -156,7 +156,7 @@ final class SharedSlugs {
 					$slug,
 					$type,
 					$post_id,
-					$parent
+					$parent_id
 				)
 			);
 		} else {
@@ -285,12 +285,12 @@ final class SharedSlugs {
 	 * Remembers the term being updated, so that WordPress's duplicate slug check that follows
 	 * (`get_term_by( 'slug' )` in `wp_update_term()`) only looks at terms in its language.
 	 *
-	 * @param mixed $parent   Parent term ID.
-	 * @param mixed $term_id  Term ID.
-	 * @param mixed $taxonomy Taxonomy.
+	 * @param mixed $parent_id Parent term ID.
+	 * @param mixed $term_id   Term ID.
+	 * @param mixed $taxonomy  Taxonomy.
 	 * @return mixed
 	 */
-	public function remember_updated_term( mixed $parent, mixed $term_id, mixed $taxonomy ): mixed {
+	public function remember_updated_term( mixed $parent_id, mixed $term_id, mixed $taxonomy ): mixed {
 		$this->updating_term = null;
 		if ( is_numeric( $term_id ) && is_string( $taxonomy ) && $this->polylang->is_translated_taxonomy( $taxonomy ) ) {
 			$lang = $this->polylang->term_language( (int) $term_id );
@@ -301,7 +301,7 @@ final class SharedSlugs {
 				);
 			}
 		}
-		return $parent;
+		return $parent_id;
 	}
 
 	/**
