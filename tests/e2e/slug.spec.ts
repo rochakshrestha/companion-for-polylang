@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { URLS, abs, hreflangs, sitemapUrls, slugSite, switcherLinks, type PageKind } from './slug-site';
+import { SHARED, URLS, abs, hreflangs, sitemapUrls, slugSite, switcherLinks, type PageKind, type SharedKind } from './slug-site';
 
 /**
  * SLUG (docs/specs/slug.md) on the development site: languages en (default), fr and ne,
@@ -162,6 +162,88 @@ test.describe( 'SLUG translated base slugs', () => {
 
 			await page.goto( URLS.product.fr );
 			expect( ( await hreflangs( page ) ).en ).toEqual( [ abs( baseURL(), '/products/chair/' ) ] );
+		} finally {
+			slugSite( 'hide_default', '0' );
+		}
+	} );
+} );
+
+test.describe( 'SLUG shared slugs', () => {
+	// docs/specs/slug-share.md: the fixture site plus pages `contact` and product categories `tables`
+	// in en and fr, the French ones saved with the English slug while `share_slugs` is on.
+	test.beforeAll( () => {
+		slugSite( 'setup' );
+		slugSite( 'share', '1' );
+		slugSite( 'shared' );
+	} );
+	test.afterAll( () => slugSite( 'teardown' ) );
+
+	const SHARED_KINDS: SharedKind[] = [ 'page', 'term' ];
+
+	test.fixme( 'SLUG-12 a page and its translation share the slug contact and each answers 200 in its own language', async ( { request } ) => {
+		for ( const [ path, lang, text ] of [
+			[ SHARED.page.en, 'en', 'Contact us' ],
+			[ SHARED.page.fr, 'fr', 'Nous contacter' ],
+		] ) {
+			const response = await request.get( path, { maxRedirects: 0 } );
+			expect( response.status(), path ).toBe( 200 );
+			const html = await response.text();
+			expect( html, `${ path } is in ${ lang }` ).toMatch( new RegExp( `<html[^>]*\\slang="${ lang }` ) );
+			expect( html, `${ path } shows its own page` ).toContain( text );
+		}
+	} );
+
+	test.fixme( 'SLUG-13 a term and its translation share the slug tables and both archives answer in their own language', async ( { request } ) => {
+		for ( const [ path, lang, product ] of [
+			[ SHARED.term.en, 'en', 'Chair' ],
+			[ SHARED.term.fr, 'fr', 'Chaise' ],
+		] ) {
+			const response = await request.get( path, { maxRedirects: 0 } );
+			expect( response.status(), path ).toBe( 200 );
+			const html = await response.text();
+			expect( html, `${ path } is in ${ lang }` ).toMatch( new RegExp( `<html[^>]*\\slang="${ lang }` ) );
+			expect( html, `${ path } lists the ${ lang } product` ).toContain( product );
+		}
+	} );
+
+	test.fixme( 'SLUG-14 @seo switcher, hreflang and canonical of shared slugs point to each language, also with hide_default', async ( { page, request } ) => {
+		for ( const kind of SHARED_KINDS ) {
+			const expected = Object.fromEntries( Object.entries( SHARED[ kind ] ).map( ( [ lang, path ] ) => [ lang, abs( baseURL(), path ) ] ) );
+			for ( const path of Object.values( SHARED[ kind ] ) ) {
+				const response = await page.goto( path );
+				expect( response?.status(), path ).toBe( 200 );
+				expect( page.url(), `${ path } is not redirected` ).toBe( abs( baseURL(), path ) );
+				const set = await hreflangs( page );
+				for ( const lang of [ 'en', 'fr' ] ) {
+					expect( set[ lang ], `${ path }: hreflang ${ lang }` ).toEqual( [ expected[ lang ] ] );
+				}
+				const switcher = await switcherLinks( page );
+				for ( const url of Object.values( expected ) ) {
+					expect( switcher, `${ path }: switcher` ).toContain( url );
+				}
+			}
+		}
+		for ( const path of Object.values( SHARED.page ) ) {
+			await page.goto( path );
+			await expect( page.locator( 'link[rel="canonical"]' ) ).toHaveAttribute( 'href', abs( baseURL(), path ) );
+		}
+
+		try {
+			slugSite( 'hide_default', '1' );
+			for ( const [ path, lang, text ] of [
+				[ '/contact/', 'en', 'Contact us' ],
+				[ SHARED.page.fr, 'fr', 'Nous contacter' ],
+			] ) {
+				const response = await request.get( path, { maxRedirects: 0 } );
+				expect( response.status(), path ).toBe( 200 );
+				const html = await response.text();
+				expect( html, `${ path } is in ${ lang }` ).toMatch( new RegExp( `<html[^>]*\\slang="${ lang }` ) );
+				expect( html, `${ path } shows its own page` ).toContain( text );
+			}
+			await page.goto( SHARED.page.fr );
+			expect( ( await hreflangs( page ) ).en ).toEqual( [ abs( baseURL(), '/contact/' ) ] );
+			await page.goto( '/contact/' );
+			await expect( page.locator( 'link[rel="canonical"]' ) ).toHaveAttribute( 'href', abs( baseURL(), '/contact/' ) );
 		} finally {
 			slugSite( 'hide_default', '0' );
 		}
