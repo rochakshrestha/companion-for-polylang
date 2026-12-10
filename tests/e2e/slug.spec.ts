@@ -38,7 +38,7 @@ test.describe( 'SLUG translated base slugs', () => {
 	test.beforeAll( () => slugSite( 'setup' ) );
 	test.afterAll( () => slugSite( 'teardown' ) );
 
-	test.fixme( 'SLUG-02 @seo translated URLs answer 200, registered-base URLs 301, a base of another language 404', async ( { request } ) => {
+	test( 'SLUG-02 @seo translated URLs answer 200, registered-base URLs 301, a base of another language 404', async ( { request } ) => {
 		for ( const [ path, text ] of [
 			[ URLS.product.fr, 'Chaise' ],
 			[ URLS.archive.fr, 'Chaise' ],
@@ -66,7 +66,7 @@ test.describe( 'SLUG translated base slugs', () => {
 		}
 	} );
 
-	test.fixme( 'SLUG-03 @seo switcher and hreflang link every language to its translated URL, reciprocal, one set', async ( { page } ) => {
+	test( 'SLUG-03 @seo switcher and hreflang link every language to its translated URL, reciprocal, one set', async ( { page } ) => {
 		for ( const kind of KINDS ) {
 			const expected = Object.fromEntries( Object.entries( URLS[ kind ] ).map( ( [ lang, path ] ) => [ lang, abs( baseURL(), path ) ] ) );
 
@@ -89,7 +89,7 @@ test.describe( 'SLUG translated base slugs', () => {
 		}
 	} );
 
-	test.fixme( 'SLUG-04 @seo canonical is the translated URL and translated URLs are never redirected', async ( { page, request } ) => {
+	test( 'SLUG-04 @seo canonical is the translated URL and translated URLs are never redirected', async ( { page, request } ) => {
 		for ( const path of Object.values( URLS.product ) ) {
 			await page.goto( path );
 			await expect( page.locator( 'link[rel="canonical"]' ) ).toHaveAttribute( 'href', abs( baseURL(), path ) );
@@ -104,7 +104,7 @@ test.describe( 'SLUG translated base slugs', () => {
 		}
 	} );
 
-	test.fixme( 'SLUG-05 @seo core sitemaps list translated URLs only and are valid XML', async ( { page, request } ) => {
+	test( 'SLUG-05 @seo core sitemaps list translated URLs only and are valid XML', async ( { page, request } ) => {
 		const urls = await sitemapUrls( request, page );
 
 		expect( urls ).toContain( abs( baseURL(), URLS.product.fr ) );
@@ -114,7 +114,7 @@ test.describe( 'SLUG translated base slugs', () => {
 		expect( untranslated, 'no French URL with the registered base' ).toEqual( [] );
 	} );
 
-	test.fixme( 'SLUG-06 @seo x-default follows the setting and the module prints no hreflang of its own', async ( { page } ) => {
+	test( 'SLUG-06 @seo x-default follows the setting and the module prints no hreflang of its own', async ( { page } ) => {
 		const front = '/en/';
 		const xDefault = async ( path: string ): Promise< string[] > => {
 			await page.goto( path );
@@ -144,7 +144,7 @@ test.describe( 'SLUG translated base slugs', () => {
 		}
 	} );
 
-	test.fixme( 'SLUG-10 with hide_default the default language has no prefix and the 200/301/404 rules hold', async ( { page, request } ) => {
+	test( 'SLUG-10 with hide_default the default language has no prefix and the 200/301/404 rules hold', async ( { page, request } ) => {
 		try {
 			slugSite( 'hide_default', '1' );
 

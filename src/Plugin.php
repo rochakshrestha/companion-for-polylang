@@ -10,6 +10,7 @@ namespace CompanionForPolylang;
 use CompanionForPolylang\Admin\Notices;
 use CompanionForPolylang\Admin\Settings;
 use CompanionForPolylang\Modules\Registry;
+use CompanionForPolylang\Modules\Slug\RewriteFlush;
 use CompanionForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
@@ -66,6 +67,9 @@ final class Plugin {
 
 	/**
 	 * Adds the top-level hooks, and in admin moves settings stored under the former name. Safe to call when Polylang is absent.
+	 *
+	 * The SLUG rewrite-rule rebuild is hooked here, not in the module, because switching the module
+	 * off must also drop its rules (SLUG-11).
 	 */
 	public function hook(): void {
 		if ( is_admin() ) {
@@ -73,6 +77,7 @@ final class Plugin {
 		}
 		add_action( 'pll_init', array( $this, 'boot' ), 10, 0 );
 		add_action( 'plugins_loaded', array( $this, 'admin' ), 20, 0 );
+		RewriteFlush::hook( CFPLL_FILE );
 	}
 
 	/**

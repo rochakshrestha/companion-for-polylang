@@ -29,7 +29,6 @@ class SlugLinksTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-01
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_permalinks_use_the_base_of_the_post_language(): void {
 		$this->slug_set_up();
@@ -43,7 +42,6 @@ class SlugLinksTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-01
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_term_links_use_the_base_of_the_term_language(): void {
 		$this->slug_set_up();
@@ -57,7 +55,6 @@ class SlugLinksTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-01
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_post_type_archive_link_uses_the_base_of_the_current_language(): void {
 		$this->slug_set_up();
@@ -75,7 +72,6 @@ class SlugLinksTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SLUG-10
-	 * @group pending
 	 */
 	public function test_with_hide_default_the_default_language_keeps_no_prefix_and_its_own_base(): void {
 		$this->slug_set_up( true );
@@ -109,7 +105,6 @@ class SlugLinksTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SLUG-10
-	 * @group pending
 	 */
 	public function test_with_hide_default_and_no_default_base_the_registered_base_has_no_prefix(): void {
 		$this->slug_set_up( true );
