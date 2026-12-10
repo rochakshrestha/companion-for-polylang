@@ -1,6 +1,6 @@
 # Sync: SEO plugin fields (SYNC-SEO)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Owner decisions (2026-12-10)".
 
