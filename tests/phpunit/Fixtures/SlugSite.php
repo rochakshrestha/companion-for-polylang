@@ -176,6 +176,7 @@ trait SlugSite {
 		}
 		$this->slug_saved_polylang = null;
 		$this->slug_filters        = null; // WP_UnitTestCase removes its hooks.
+		delete_option( 'pll_language_from_content_available' );
 		$this->set_permalink_structure( '' );
 		$this->slug_clean_polylang_cache();
 	}
@@ -340,8 +341,14 @@ trait SlugSite {
 			);
 			remove_filter( 'pre_http_request', $no_http );
 		}
+		if ( 0 === $force_lang ) {
+			// Polylang 3.7+ accepts "language from content" only where it was in use before 3.7
+			// (Options\Business\Force_Lang); elsewhere it keeps the previous mode without a word.
+			update_option( 'pll_language_from_content_available', 'yes' );
+		}
 		PLL()->options['force_lang']   = $force_lang;
 		PLL()->options['hide_default'] = $hide_default;
+		$this->assertSame( $force_lang, (int) PLL()->options['force_lang'], "fixture: Polylang URL mode {$force_lang}" );
 
 		PLL()->links_model = PLL()->model->get_links_model();
 		if ( method_exists( PLL()->links_model, 'init' ) ) {
