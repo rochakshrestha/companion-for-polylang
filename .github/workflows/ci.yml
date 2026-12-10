@@ -144,6 +144,8 @@ jobs:
           PHP_VERSION_LEG: ${{ matrix.php }}
       - name: Start wp-env
         run: npx wp-env start ${{ matrix.coverage && '--xdebug=coverage' || '' }}
+      - name: PHP version in the test container
+        run: npx wp-env run tests-cli php -v
       - name: PHPUnit
         run: |
           if [ "${{ matrix.coverage }}" = "true" ]; then
