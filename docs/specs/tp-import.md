@@ -158,8 +158,14 @@ Under `tests/fixtures/tp-import/`, each `<case>.input.html` (source `post_conten
 - Multisite network-wide runs (run per site).
 
 ## Open questions (answer before approval)
+Whoever works on this spec records each answer here, under its question, as `Answer (owner, YYYY-MM-DD): …`, changes the criteria the answer affects in the same PR, and ticks the matching box in the PR description. The owner approves only once every question has an answer.
+
 1. **Creating languages.** `PLL()->model->add_language()` is listed in `docs/polylang-api.md` as test and dev only. Should `run --create-languages` create the missing Polylang languages from `trp_settings` (an inventory change), or should the user create them (current TPI-02)?
 2. **TranslatePress context.** Is the child process with `--require` swapping `option_active_plugins` acceptable? The alternative is reimplementing TranslatePress's text-node matching, which this migration showed is easy to get subtly wrong (texturize order, entity handling, ACF line breaks).
 3. **Shared slugs.** Should TPI-16 require SLUG-12 and SLUG-13 to be implemented first? On the reference site, 4 of 7 languages kept the English slug for some posts, so without shared slugs those URLs change and depend on 301s.
 4. **Literal SEO output (TPI-10).** It changes how Rank Math and Yoast print values. Does it belong in this module or in COMPAT?
 5. **Roadmap.** Is this Phase 2 next to XLIFF import, or before 1.0 as a way for TranslatePress users to switch?
+
+## Before the tests PR (spec-change PR, protected paths)
+- [ ] `docs/translatepress-api.md`: pin TranslatePress 3.4.2 (free) and move the table under "How TranslatePress stores translations" into it, with file paths and line numbers.
+- [ ] `docs/polylang-api.md`: list the Rank Math and Yoast filters TPI-10 uses (or put them in the COMPAT inventory, depending on the answer to question 4), and `add_language()` for plugin use if question 1 is answered yes.
