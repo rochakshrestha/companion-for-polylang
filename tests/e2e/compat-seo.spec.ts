@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { abs, slugSite, URLS } from './slug-site';
+import { wpCli } from './wp-cli';
 import { locs, seoActivate, seoBases, seoDeactivate } from './seo-site';
 
 /**
@@ -86,5 +87,31 @@ test.describe( 'COMPAT-07 Rank Math', () => {
 		for ( const url of [ ...products, ...terms ] ) {
 			expect( url, 'no registered-base URL for French' ).not.toMatch( /\/fr\/(products|product-category)\// );
 		}
+	} );
+} );
+
+test.describe( 'Isolation: Rank Math with Polylang only', () => {
+	test.beforeAll( () => {
+		slugSite( 'setup' );
+		seoBases( 'bases_off' );
+		seoActivate( 'rankmath' );
+	} );
+	test.afterAll( () => {
+		wpCli( 'plugin', 'activate', 'companion-for-polylang' );
+		seoDeactivate( 'rankmath' );
+		slugSite( 'teardown' );
+	} );
+
+	test( 'Rank Math serves its sitemap index with Companion deactivated', async ( { request } ) => {
+		wpCli( 'plugin', 'deactivate', 'companion-for-polylang' );
+		wpCli( 'option', 'delete', 'rewrite_rules' );
+		const results: string[] = [];
+		for ( const path of [ '/sitemap_index.xml', '/?sitemap=1', '/wp-sitemap.xml' ] ) {
+			const response = await request.get( path, { maxRedirects: 0 } );
+			results.push( `${ path }=${ response.status() }` );
+		}
+		const home = await ( await request.get( '/en/' ) ).text();
+		results.push( `rankmath-in-home-html=${ /Rank Math/i.test( home ) }` );
+		expect( results.join( ' ' ), 'status of each sitemap URL with Companion off' ).toContain( '/sitemap_index.xml=200' );
 	} );
 } );
