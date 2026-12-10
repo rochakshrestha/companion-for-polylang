@@ -221,8 +221,8 @@ final class Scanner {
 				'cookies'             => array(),
 				'headers'             => array( 'Accept' => 'text/html' ),
 				'limit_response_size' => 2 * MB_IN_BYTES,
-				/** This filter is documented in wp-includes/class-wp-http-streams.php */
-				'sslverify'           => (bool) apply_filters( 'https_local_ssl_verify', false ),
+				// Core's own filter for requests to the site itself, as core's loopback test uses it.
+				'sslverify'           => (bool) apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core filter, not ours.
 			)
 		);
 		$this->pages[ $url ] = self::read( $response );
