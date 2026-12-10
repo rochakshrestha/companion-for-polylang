@@ -20,7 +20,7 @@ This early version has three modules, all off until you switch them on under Lan
 
 * **Content duplication.** When you click Polylang's "+" to add a translation, the new post opens with the original's title, content and excerpt. Images, galleries, synced patterns and links to your own posts point to their translations where those exist. Works in the block and the classic editor.
 * **Improved media.** Edits to an image's title, alt text, caption or description carry over to its translations that still have the old value. Optionally, new uploads get a translation in every language, and a bulk action creates the missing ones for existing media. Needs Polylang's media translation turned on.
-* **Basic synchronization.** Choose single custom fields to keep the same across translations, such as a price, a phone number or opening hours, for every translated post type or just one, and from every language or just one. Polylang's own "Custom fields" sync copies all of them or none; this lets you pick. Hidden fields like `_price` work too. The Sync tab shows what syncs and from where.
+* **Basic synchronization.** Choose single custom fields to keep the same across translations, such as a price, a phone number or opening hours, for every translated post type or just one, and from every language or just one. Polylang's own "Custom fields" sync copies all of them or none; this lets you pick. Hidden fields like `_price` work too. The Sync tab shows what syncs and from where. SEO titles, descriptions, focus keywords and canonical URLs from Yoast SEO and Rank Math can't be synced, so each translation keeps its own.
 
 Planned: translated URL slugs.
 
