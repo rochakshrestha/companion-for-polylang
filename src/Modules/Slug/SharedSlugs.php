@@ -71,12 +71,13 @@ final class SharedSlugs {
 		add_filter( 'wp_update_term_parent', array( $this, 'remember_updated_term' ), 10, 3 );
 		add_filter( 'terms_pre_query', array( $this, 'duplicate_slug_lookup' ), 10, 2 );
 		add_action( 'edit_terms', array( $this, 'forget_updated_term' ), 10, 0 );
-		add_action( 'parse_query', array( $this, 'page_in_language' ), 1 ); // Before Polylang's (2, 6).
+		add_action( 'parse_query', array( $this, 'page_in_language' ), 1 ); // Before Polylang's query filter (6).
 	}
 
 	/**
 	 * Keeps a post slug that WordPress made unique only because posts in other languages use it
 	 * (SLUG-12). Every other reason WordPress has for a suffix still applies (`wp_unique_post_slug`).
+	 * Hierarchical post types other than pages keep WordPress's slug.
 	 *
 	 * @param mixed $slug      Slug WordPress chose.
 	 * @param mixed $post_id   Post ID.
@@ -93,6 +94,9 @@ final class SharedSlugs {
 		}
 		if ( 'attachment' === $type || ! $this->polylang->is_translated_post_type( $type ) ) {
 			return $slug;
+		}
+		if ( 'page' !== $type && is_post_type_hierarchical( $type ) ) {
+			return $slug; // Only page paths are opened in the language of the URL (page_in_language()).
 		}
 		$lang = $this->polylang->post_language( (int) $post_id );
 		if ( null === $lang || $this->post_slug_is_reserved( $original, $type, (int) $parent_id ) ) {
