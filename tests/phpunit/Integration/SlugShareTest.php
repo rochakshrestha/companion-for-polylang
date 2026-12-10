@@ -282,7 +282,9 @@ class SlugShareTest extends WP_UnitTestCase {
 	 */
 	public function test_switching_sharing_off_changes_no_slug_and_makes_later_slugs_unique(): void {
 		$this->reboot( true );
-		list( $fr_slug, , $fr_page ) = $this->translated_pair( 'page', 'contact' );
+		$pair    = $this->translated_pair( 'page', 'contact' );
+		$fr_slug = $pair[0];
+		$fr_page = $pair[2];
 		$this->term_in( 'Tables', 'tables', 'en' );
 		$fr_term = $this->term_in( 'Tables FR', 'tables', 'fr' );
 		$this->assertSame( 'contact', $fr_slug, 'control: shared post slug while on' );
