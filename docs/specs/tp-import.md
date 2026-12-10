@@ -1,6 +1,7 @@
 # TranslatePress import (TPI)
 
 Status: draft
+Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Open questions".
 
 <!-- Drafted from a completed migration on a live site: 7 languages, 49 posts and pages, 343
 translations, categories and tags. 358 of 376 translated and English URLs rendered identically
