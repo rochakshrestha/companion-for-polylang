@@ -5,7 +5,7 @@ Free Polylang leaves painful gaps (translated slugs, content duplication, sync, 
 
 This plan follows the product brief; where it differs from earlier answers, the brief wins (see "Changes from the earlier draft"). It records decisions; `AGENTS.md` is the how.
 
-**Status:** M0 (foundation) is done and CI is green. M0.5 (hardening the benchmark and the specs, below) is in progress. No module is built yet.
+**Status (2026-12-10):** M0 (foundation) is done and CI is green. DUP, SLUG (base and shared slugs), HEALTH, MEDIA, SYNC and the AI-add-on half of COMPAT are merged; releases 0.1.0 to 0.3.0 are tagged on GitHub. What is left for Phase 1 is the Yoast SEO / Rank Math half of COMPAT (`docs/specs/compat-seo.md`, still a draft), the open M0.5 items below, the WordPress.org submission and M6.
 
 ### Decisions
 - **Name:** display "Companion for Polylang", slug `companion-for-polylang`. WordPress.org does not accept plugin names/slugs that *start* with another product's trademark, so "Polylang Toolkit" would be renamed in review; the "… for Polylang" form is accepted and still credits Polylang. Renamed from "Toolkit for Polylang" on 2026-11-29 because another WordPress.org plugin (`duplicate-content-addon-for-polylang`, 10,000+ installs) already uses that display name.
@@ -59,7 +59,7 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 
 ### Milestones (each task = one PR)
 - **M0 Foundation (done):** free-Polylang capability inventory (`docs/polylang-api.md`), scaffold, tooling, wp-env, CI, AGENTS.md, spec drafts, settings page, module registry, dependency/Pro detection, uninstall.
-- **M0.5 Hardening (in progress):** see the checklist below.
+- **M0.5 Hardening (mostly done):** see the checklist below.
 - **M1 DUP → M2a SLUG base slugs → M2b SLUG shared slugs → M3 MEDIA → M4 SYNC → M5 COMPAT pass.** MEDIA comes before SYNC: it is simpler, and DUP's media replacement is only useful once media translations exist. HEALTH (added 2026-12-10) ships next to M2a, so users can confirm that translated slugs reach hreflang and canonicals. Translatable archive/author/search/feed bases move to Phase 2.
 - **Releases:** tag `0.1.0` on GitHub after M1 so test users have something to install. Submit to WordPress.org after M2a, not at 1.0: review takes weeks and the name is the known risk.
 - **M6 Release 1.0:** readme with FAQ + non-affiliation disclaimer, screenshots, `.pot`.
@@ -74,7 +74,7 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 - [x] Playwright fixture failing on console errors and new `debug.log` lines (`tests/e2e/fixtures.ts`; the dev site logs to `build/wp-debug/debug.log`); `classic` project (Classic Editor + Twenty Twenty-One) after the `block` one. Seeds `gate-06-php-notice` and `gate-06-console-error` prove the fixture catches both.
 - [x] Module settings contract (`HasSettings`, one settings tab per module), as CORE-11/12 in `docs/specs/module-settings.md`.
 - [ ] Task queue (`docs/TASKS.md`), decision log (`docs/decisions/`), role separation in AGENTS.md.
-- [ ] SLUG, SYNC, MEDIA and COMPAT specs rewritten to the template.
+- [x] SLUG, SYNC, MEDIA and COMPAT (AI add-ons) specs rewritten to the template. `compat-seo.md` is still to do.
 - [ ] Coverage baseline vs `main`; multisite PHPUnit leg; weekly run against Polylang latest.
 
 ## How agents work
