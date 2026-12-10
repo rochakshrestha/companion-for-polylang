@@ -68,7 +68,7 @@ Fixtures used below: a translated post type `product` registered with rewrite sl
 - Archive, author, search and feed bases (`/fr/auteur/`, `/fr/recherche/`): Phase 2.
 - Subdomain, domain and "language from content" URL modes in this version (SLUG-09).
 - Translating a post's own slug: Polylang already lets each translation have its own.
-- Yoast SEO and Rank Math sitemaps and canonicals: covered by COMPAT, which checks them with SLUG on.
+- Yoast SEO and Rank Math sitemaps and canonicals: covered by COMPAT (`compat-seo.md`), which checks them with SLUG on.
 - WooCommerce's own permalink settings (product base, shop page).
 - Redirecting translated URLs after the module is switched off.
 - Shared slugs: `docs/specs/slug-share.md`.
