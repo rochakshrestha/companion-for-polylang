@@ -203,7 +203,6 @@ class SlugShareTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SLUG-12
-	 * @group pending
 	 * @dataProvider post_types
 	 *
 	 * @param string $type Post type.
@@ -220,7 +219,6 @@ class SlugShareTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SLUG-12
-	 * @group pending
 	 * @dataProvider post_types
 	 *
 	 * @param string $type Post type.
@@ -238,7 +236,6 @@ class SlugShareTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SLUG-13
-	 * @group pending
 	 */
 	public function test_a_term_translation_keeps_the_slug_of_its_source(): void {
 		$this->reboot( true );
@@ -260,7 +257,6 @@ class SlugShareTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec SLUG-13
-	 * @group pending
 	 */
 	public function test_two_terms_in_the_same_language_still_get_unique_slugs(): void {
 		$this->reboot( true );
@@ -278,7 +274,6 @@ class SlugShareTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-15
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_switching_sharing_off_changes_no_slug_and_makes_later_slugs_unique(): void {
 		$this->reboot( true );
@@ -305,7 +300,6 @@ class SlugShareTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-15
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_with_sharing_off_slugs_are_the_same_as_without_the_module(): void {
 		$scenario = function ( string $slug ): array {

@@ -190,6 +190,30 @@ class Adapter {
 	}
 
 	/**
+	 * Language slug of a term, or null when it has none. Uses `pll_get_term_language()`.
+	 *
+	 * @param int $term_id Term ID.
+	 */
+	public function term_language( int $term_id ): ?string {
+		if ( ! function_exists( 'pll_get_term_language' ) ) {
+			return null;
+		}
+		$slug = pll_get_term_language( $term_id, 'slug' );
+		return is_string( $slug ) && '' !== $slug ? $slug : null;
+	}
+
+	/**
+	 * Language slug of a term being saved, as Polylang's `pll_inserted_term_language` filter gives it
+	 * (the language chosen on Polylang's term form), or null when it is not known.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @param string $slug     Requested slug.
+	 */
+	public function inserted_term_language( string $taxonomy, string $slug ): ?string {
+		return $this->language_slug( apply_filters( 'pll_inserted_term_language', null, $taxonomy, $slug ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Polylang's filter, read as Polylang reads it.
+	}
+
+	/**
 	 * Translation group of a post keyed by language slug. Uses `pll_get_post_translations()`.
 	 *
 	 * @param int $post_id Post ID.

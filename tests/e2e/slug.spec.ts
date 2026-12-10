@@ -180,7 +180,7 @@ test.describe( 'SLUG shared slugs', () => {
 
 	const SHARED_KINDS: SharedKind[] = [ 'page', 'term' ];
 
-	test.fixme( 'SLUG-12 a page and its translation share the slug contact and each answers 200 in its own language', async ( { request } ) => {
+	test( 'SLUG-12 a page and its translation share the slug contact and each answers 200 in its own language', async ( { request } ) => {
 		for ( const [ path, lang, text ] of [
 			[ SHARED.page.en, 'en', 'Contact us' ],
 			[ SHARED.page.fr, 'fr', 'Nous contacter' ],
@@ -193,7 +193,7 @@ test.describe( 'SLUG shared slugs', () => {
 		}
 	} );
 
-	test.fixme( 'SLUG-13 a term and its translation share the slug tables and both archives answer in their own language', async ( { request } ) => {
+	test( 'SLUG-13 a term and its translation share the slug tables and both archives answer in their own language', async ( { request } ) => {
 		for ( const [ path, lang, product ] of [
 			[ SHARED.term.en, 'en', 'Chair' ],
 			[ SHARED.term.fr, 'fr', 'Chaise' ],
@@ -206,7 +206,7 @@ test.describe( 'SLUG shared slugs', () => {
 		}
 	} );
 
-	test.fixme( 'SLUG-14 @seo switcher, hreflang and canonical of shared slugs point to each language, also with hide_default', async ( { page, request } ) => {
+	test( 'SLUG-14 @seo switcher, hreflang and canonical of shared slugs point to each language, also with hide_default', async ( { page, request } ) => {
 		for ( const kind of SHARED_KINDS ) {
 			const expected = Object.fromEntries( Object.entries( SHARED[ kind ] ).map( ( [ lang, path ] ) => [ lang, abs( baseURL(), path ) ] ) );
 			for ( const path of Object.values( SHARED[ kind ] ) ) {
