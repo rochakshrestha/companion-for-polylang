@@ -56,7 +56,8 @@ function diagnostics(): string {
 	return [
 		`plugins: ${ run( 'plugin', 'list', '--status=active', '--field=name' ) }`,
 		`rank_math_modules: ${ run( 'option', 'get', 'rank_math_modules', '--format=json' ) }`,
-		`rules: ${ run( 'rewrite', 'list', '--match=sitemap_index.xml', '--format=count' ) }`,
+		`rules: ${ run( 'rewrite', 'list', '--match=sitemap_index.xml', '--format=json' ) }`,
+		`probe: ${ run( 'eval', 'foreach ( array( "/sitemap_index.xml", "/en/sitemap_index.xml", "/?sitemap=1", "/sitemap.xml", "/wp-sitemap.xml" ) as $p ) { $r = wp_remote_get( home_url( $p ), array( "redirection" => 0, "timeout" => 20 ) ); echo $p . "=" . ( is_wp_error( $r ) ? $r->get_error_message() : wp_remote_retrieve_response_code( $r ) ) . " "; } echo "| body " . substr( wp_strip_all_tags( wp_remote_retrieve_body( wp_remote_get( home_url( "/sitemap_index.xml" ) ) ) ), 0, 160 );' ) }`,
 	].join( '\n' );
 }
 
