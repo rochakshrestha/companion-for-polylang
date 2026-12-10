@@ -106,13 +106,13 @@ jobs:
   phpunit:
     name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, Polylang ${{ matrix.polylang }})
     runs-on: ubuntu-latest
-    # WordPress trunk on PHP 8.4 can break on upstream deprecations; it reports but does not block.
+    # WordPress trunk on PHP 8.4 and WordPress latest on PHP 8.5 can break on upstream deprecations; they report but do not block.
     continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       fail-fast: false
       # Pull requests run the two required legs only. Pushes to main, the weekly run and manual runs add
-      # "Polylang latest" and WordPress trunk on PHP 8.4, so upstream breakage still shows up, just not on every PR.
-      matrix: ${{ fromJSON( github.event_name == 'pull_request' && '{"include":[{"php":"8.3","wp":"6.8","polylang":"3.9","coverage":false},{"php":"8.3","wp":"latest","polylang":"3.9.1","coverage":true}]}' || '{"include":[{"php":"8.3","wp":"6.8","polylang":"3.9","coverage":false},{"php":"8.3","wp":"latest","polylang":"3.9.1","coverage":true},{"php":"8.3","wp":"latest","polylang":"latest","coverage":false},{"php":"8.4","wp":"trunk","polylang":"latest","coverage":false,"experimental":true}]}' ) }}
+      # "Polylang latest", WordPress trunk on PHP 8.4 and WordPress latest on PHP 8.5, so upstream breakage still shows up, just not on every PR.
+      matrix: ${{ fromJSON( github.event_name == 'pull_request' && '{"include":[{"php":"8.3","wp":"6.8","polylang":"3.9","coverage":false},{"php":"8.3","wp":"latest","polylang":"3.9.1","coverage":true}]}' || '{"include":[{"php":"8.3","wp":"6.8","polylang":"3.9","coverage":false},{"php":"8.3","wp":"latest","polylang":"3.9.1","coverage":true},{"php":"8.3","wp":"latest","polylang":"latest","coverage":false},{"php":"8.4","wp":"trunk","polylang":"latest","coverage":false,"experimental":true},{"php":"8.5","wp":"latest","polylang":"latest","coverage":false,"experimental":true}]}' ) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
