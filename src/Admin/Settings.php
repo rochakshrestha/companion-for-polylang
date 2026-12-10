@@ -205,7 +205,8 @@ final class Settings {
 	 */
 	private function render_modules_tab(): void {
 		$settings = Options::get();
-		$modules  = $this->plugin->registry()->all();
+		$registry = $this->plugin->registry();
+		$modules  = $registry->all();
 		$pro      = Dependency::PRO_ACTIVE === $this->plugin->status();
 		?>
 		<form method="post" action="options.php">
@@ -236,7 +237,7 @@ final class Settings {
 									name="<?php echo esc_attr( Options::OPTION_NAME . '[modules][' . $id . ']' ); ?>"
 									value="1"
 									aria-describedby="<?php echo esc_attr( $field_id . '-desc' ); ?>"
-									<?php checked( ! empty( $settings['modules'][ $id ] ) ); ?>
+									<?php checked( $registry->switched_on( $settings['modules'], $id ) ); ?>
 									<?php disabled( $blocked ); ?>
 								/>
 								<p class="description" id="<?php echo esc_attr( $field_id . '-desc' ); ?>">
@@ -254,6 +255,12 @@ final class Settings {
 			<?php endif; ?>
 		</form>
 		<?php
+		/**
+		 * Fires below the module switches on the Modules tab, outside their form, so a module can add its own section.
+		 *
+		 * @param Plugin $plugin The plugin instance.
+		 */
+		do_action( 'cfpll_settings_modules_tab', $this->plugin );
 	}
 
 	/**

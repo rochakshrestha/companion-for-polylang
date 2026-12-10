@@ -42,7 +42,7 @@ test.describe( 'HEALTH fixture site', () => {
 		expect( ( await response.text() ).trim() ).toBe( '200' );
 	} );
 
-	test.fixme( 'HEALTH-03 @seo the output of Polylang passes both checks', async ( { page } ) => {
+	test( 'HEALTH-03 @seo the output of Polylang passes both checks', async ( { page } ) => {
 		const request = page.request;
 		const nonce = await restNonce( request );
 		const expected: Record< string, string > = {

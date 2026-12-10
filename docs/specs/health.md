@@ -1,6 +1,6 @@
 # Multilingual health check (HEALTH)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Owner decisions (2026-12-10)". The owner also approved this change made while writing the tests (2026-12-10):
 - An `x-default` link whose target redirects is not an issue, and `x-default` is not checked for a return link (HEALTH-05, HEALTH-07). Polylang points `x-default` at the site root and, with `hide_default` off, redirects the root to a language home, so the spec as first written reported Polylang's correct output.

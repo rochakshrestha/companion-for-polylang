@@ -43,7 +43,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-01
-	 * @group pending
 	 */
 	public function test_both_tests_are_async_site_health_tests_with_a_rest_route_and_a_direct_runner(): void {
 		$this->boot_health( true );
@@ -60,7 +59,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-02
-	 * @group pending
 	 */
 	public function test_a_run_fetches_every_home_and_translation_once_as_a_logged_out_visitor(): void {
 		$this->login();
@@ -88,7 +86,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-02
-	 * @group pending
 	 */
 	public function test_the_sample_takes_the_three_most_recently_modified_translated_posts_per_language(): void {
 		$this->set_modified( $this->p, '2025-01-01 00:00:00' );
@@ -119,7 +116,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	 * Edge case "More than 30 URLs to fetch".
 	 *
 	 * @spec HEALTH-02
-	 * @group pending
 	 */
 	public function test_a_run_stops_at_thirty_fetches_and_says_so(): void {
 		$posts = $this->urls( $this->p );
@@ -141,7 +137,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-04
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_a_second_hreflang_set_is_reported(): void {
 		$posts = $this->urls( $this->p );
@@ -162,7 +157,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-05
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_a_missing_self_reference_and_a_missing_return_link_are_reported(): void {
 		$posts = $this->urls( $this->p );
@@ -198,7 +192,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-06
 	 * @group seo
-	 * @group pending
 	 * @dataProvider broken_links
 	 *
 	 * @param string $broken  Which link is broken.
@@ -252,7 +245,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-07
 	 * @group seo
-	 * @group pending
 	 * @dataProvider unhealthy_targets
 	 *
 	 * @param string $target_kind What is wrong with the target.
@@ -295,7 +287,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	 * @spec HEALTH-07
 	 * @spec HEALTH-05
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_a_redirecting_x_default_is_not_reported_but_another_redirecting_link_is(): void {
 		$homes = $this->home_urls();
@@ -323,7 +314,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-07
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_an_x_default_target_that_returns_404_is_still_reported(): void {
 		$homes = $this->home_urls();
@@ -348,7 +338,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	 *
 	 * @spec HEALTH-08
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_self_canonicals_and_matching_languages_are_good_and_a_page_without_canonical_is_fine(): void {
 		$posts = $this->urls( $this->p );
@@ -381,7 +370,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-08
 	 * @group seo
-	 * @group pending
 	 * @dataProvider canonical_problems
 	 *
 	 * @param string $problem What is wrong on P_fr.
@@ -425,7 +413,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-09
-	 * @group pending
 	 * @dataProvider failed_fetches
 	 *
 	 * @param string $failure How the fetch fails.
@@ -453,7 +440,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-09
-	 * @group pending
 	 */
 	public function test_when_every_fetch_fails_the_result_points_to_the_loopback_test(): void {
 		foreach ( array_merge( array_values( $this->home_urls() ), array_values( $this->urls( $this->p ) ) ) as $url ) {
@@ -471,7 +457,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-10
 	 * @group security
-	 * @group pending
 	 */
 	public function test_markup_from_a_fetched_page_is_escaped_and_the_result_links_to_google(): void {
 		$posts   = $this->urls( $this->p );
@@ -492,7 +477,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-10
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_result_lists_at_most_ten_issues_then_says_how_many_more(): void {
 		$posts = $this->urls( $this->p );
@@ -516,7 +500,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 	 * Each fetch takes 6 seconds on the fake clock: fetches start at 0, 6, 12 and 18 seconds, and none at 24.
 	 *
 	 * @spec HEALTH-17
-	 * @group pending
 	 */
 	public function test_a_run_starts_no_fetch_after_twenty_seconds_and_says_it_stopped_early(): void {
 		$this->tick = 6.0;
@@ -532,7 +515,6 @@ class HealthChecksTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-17
-	 * @group pending
 	 */
 	public function test_a_run_stops_after_the_homes_when_none_answers(): void {
 		$homes = $this->home_urls();

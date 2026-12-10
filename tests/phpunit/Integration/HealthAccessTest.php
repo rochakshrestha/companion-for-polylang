@@ -50,7 +50,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-11
 	 * @group security
-	 * @group pending
 	 */
 	public function test_the_rest_route_answers_users_who_can_view_site_health_only(): void {
 		$this->boot_health();
@@ -79,7 +78,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-12
-	 * @group pending
 	 */
 	public function test_the_info_tab_shows_the_last_run_of_each_test(): void {
 		$this->boot_health();
@@ -102,7 +100,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-12
-	 * @group pending
 	 */
 	public function test_the_info_tab_says_not_run_yet_without_a_stored_result(): void {
 		$this->boot_health();
@@ -117,7 +114,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-13
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_without_a_stored_switch_the_module_is_on_and_its_switch_is_ticked(): void {
 		$this->boot_health( null );
@@ -134,7 +130,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-13
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_saving_the_modules_tab_with_the_switch_unticked_keeps_the_module_off(): void {
 		$this->login();
@@ -176,7 +171,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-13
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_with_polylang_pro_the_module_still_boots(): void {
 		$plugin = new Plugin();
@@ -190,7 +184,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-13
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_polylang_site_health_tests_and_info_are_unchanged(): void {
 		$before      = $this->status_tests();
@@ -216,7 +209,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	 *
 	 * @spec HEALTH-14
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_requests_outside_its_screens_fetch_nothing_and_the_front_end_runs_no_query_from_it(): void {
 		$this->boot_health();
@@ -257,7 +249,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-15
 	 * @group security
-	 * @group pending
 	 */
 	public function test_the_companion_page_shows_the_check_a_button_and_a_link_to_site_health(): void {
 		$this->boot_health();
@@ -278,7 +269,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-15
 	 * @group security
-	 * @group pending
 	 */
 	public function test_the_companion_page_shows_the_last_result_with_markup_from_pages_escaped(): void {
 		$posts = $this->urls( $this->p );
@@ -301,7 +291,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-15
 	 * @group security
-	 * @group pending
 	 */
 	public function test_the_section_is_not_shown_when_the_module_is_off(): void {
 		$this->login();
@@ -318,7 +307,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-15
 	 * @group security
-	 * @group pending
 	 */
 	public function test_the_section_is_not_shown_to_a_user_who_cannot_view_site_health(): void {
 		$this->boot_health();
@@ -336,7 +324,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-16
 	 * @group security
-	 * @group pending
 	 */
 	public function test_check_now_runs_the_tests_stores_them_and_returns_to_the_companion_page(): void {
 		$this->boot_health();
@@ -367,7 +354,6 @@ class HealthAccessTest extends WP_UnitTestCase {
 	/**
 	 * @spec HEALTH-16
 	 * @group security
-	 * @group pending
 	 * @dataProvider refused_checks
 	 *
 	 * @param string $refusal Why the request is refused.
