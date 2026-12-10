@@ -1,0 +1,50 @@
+import { expect } from './fixtures';
+import { wpCli } from './wp-cli';
+
+/**
+ * Helpers for tests/e2e/compat-seo.spec.ts (docs/specs/compat-seo.md): installs one SEO plugin at
+ * the version the spec was written against, activates it for the test and removes it afterwards, and
+ * switches SLUG's bases through tests/e2e/sites/seo-setup.php.
+ */
+
+const SETUP = '/var/www/html/wp-content/plugins/companion-for-polylang/tests/e2e/sites/seo-setup.php';
+
+export const SEO_PLUGINS = {
+	yoast: { slug: 'wordpress-seo', version: '29.0' },
+	rankmath: { slug: 'seo-by-rank-math', version: '1.0.284' },
+} as const;
+
+export type SeoPlugin = keyof typeof SEO_PLUGINS;
+
+/** Installs (pinned, once) and activates the plugin. Never run with the other one active. */
+export function seoActivate( plugin: SeoPlugin ): void {
+	const { slug, version } = SEO_PLUGINS[ plugin ];
+	wpCli( 'plugin', 'install', slug, `--version=${ version }`, '--force' );
+	wpCli( 'plugin', 'activate', slug );
+	// Polylang redirects the first admin load after activation; a transient left over would make
+	// later WP-CLI plugin commands a no-op.
+	wpCli( 'transient', 'delete', 'pll_activation_redirect' );
+}
+
+/** Deactivates and deletes the plugin, with the data it created. */
+export function seoDeactivate( plugin: SeoPlugin ): void {
+	const { slug } = SEO_PLUGINS[ plugin ];
+	wpCli( 'plugin', 'deactivate', slug );
+	wpCli( 'plugin', 'uninstall', slug );
+}
+
+/** Runs a seo-setup.php command (bases_off, bases_on). */
+export function seoBases( command: 'bases_off' | 'bases_on' ): void {
+	const out = wpCli( 'eval-file', SETUP, command );
+	if ( out !== 'ok' ) {
+		throw new Error( `seo-setup.php ${ command }: ${ out }` );
+	}
+}
+
+/** Every `<loc>` of a sitemap URL, asserting it answers 200. */
+export async function locs( request: import( '@playwright/test' ).APIRequestContext, path: string ): Promise< string[] > {
+	const response = await request.get( path );
+	expect( response.status(), path ).toBe( 200 );
+	const xml = await response.text();
+	return [ ...xml.matchAll( /<loc>\s*([^<\s]+)\s*<\/loc>/g ) ].map( ( m ) => m[ 1 ].replace( /&amp;/g, '&' ) );
+}
