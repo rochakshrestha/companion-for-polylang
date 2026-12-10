@@ -10,7 +10,7 @@ Companion for Polylang is a free add-on for the free [Polylang](https://wordpres
 
 **Renamed:** this plugin was called Toolkit for Polylang up to 0.1.0. If you installed that release, activate Companion for Polylang first (your settings move over), then delete Toolkit for Polylang.
 
-**Requirements:** WordPress 6.8+, PHP 8.1+ and free Polylang 3.9+.
+**Requirements:** WordPress 6.8+, PHP 8.3+ and free Polylang 3.9+.
 
 ## Why a multilingual site matters
 

@@ -14,7 +14,7 @@ mkdir -p "$ENV_DIR"
 cat >"$ENV_DIR/.wp-env.json" <<JSON
 {
 	"core": ${WP_CORE_JSON:-null},
-	"phpVersion": "${WP_ENV_PHP_VERSION:-8.1}",
+	"phpVersion": "${WP_ENV_PHP_VERSION:-8.3}",
 	"port": 8890,
 	"testsPort": 8891,
 	"plugins": [ "$POLYLANG_ZIP", "$ROOT/build/zip/companion-for-polylang" ]
