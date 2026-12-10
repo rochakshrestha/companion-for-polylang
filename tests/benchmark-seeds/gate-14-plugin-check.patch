@@ -4,14 +4,14 @@ Also-Pass: 15
 Why: readme.txt sets Stable tag: trunk, which Plugin Check rejects.
 
 diff --git a/readme.txt b/readme.txt
-index 12a71e7..60d10c8 100644
+index 9762988..6541d77 100644
 --- a/readme.txt
 +++ b/readme.txt
 @@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
  Requires at least: 6.8
  Tested up to: 7.2
  Requires PHP: 8.3
--Stable tag: 0.3.0
+-Stable tag: 0.3.1-dev
 +Stable tag: trunk
  License: GPLv2 or later
  License URI: https://www.gnu.org/licenses/gpl-2.0.html
