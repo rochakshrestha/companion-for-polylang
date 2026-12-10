@@ -46,27 +46,19 @@ export function seoBases( command: 'bases_off' | 'bases_on' ): void {
 	}
 }
 
-/** What a failed sitemap request needs to be understood: the active plugins, Rank Math's modules and the sitemap rules. */
-function diagnostics(): string {
-	const run = ( ...args: string[] ): string => {
-		try {
-			return wpCli( ...args );
-		} catch ( error ) {
-			return `(failed: ${ String( error ).slice( 0, 120 ) })`;
-		}
-	};
-	return [
-		`plugins: ${ run( 'plugin', 'list', '--status=active', '--field=name' ) }`,
-		`rank_math_modules: ${ run( 'option', 'get', 'rank_math_modules', '--format=json' ) }`,
-		`rules: ${ run( 'rewrite', 'list', '--match=sitemap_index.xml', '--format=json' ) }`,
-		`probe: ${ run( 'eval', 'foreach ( array( "/sitemap_index.xml", "/en/sitemap_index.xml", "/?sitemap=1", "/sitemap.xml", "/wp-sitemap.xml" ) as $p ) { $r = wp_remote_get( home_url( $p ), array( "redirection" => 0, "timeout" => 20 ) ); echo $p . "=" . ( is_wp_error( $r ) ? $r->get_error_message() : wp_remote_retrieve_response_code( $r ) ) . " "; } echo "| body " . substr( wp_strip_all_tags( wp_remote_retrieve_body( wp_remote_get( home_url( "/sitemap_index.xml" ) ) ) ), 0, 160 );' ) }`,
-	].join( '\n' );
-}
-
 /** Every `<loc>` of a sitemap URL, asserting it answers 200. */
 export async function locs( request: import( '@playwright/test' ).APIRequestContext, path: string ): Promise< string[] > {
-	const response = await request.get( path );
-	expect( response.status(), `${ path }\n${ diagnostics() }` ).toBe( 200 );
+	const response = await request.get( path, { maxRedirects: 0 } );
+	if ( response.status() !== 200 ) {
+		const probes: string[] = [];
+		for ( const probe of [ '/sitemap_index.xml', '/?sitemap=1', '/sitemap.xml', '/wp-sitemap.xml', '/en/sitemap_index.xml' ] ) {
+			const r = await request.get( probe, { maxRedirects: 0 } );
+			probes.push( `${ probe }=${ r.status() } ${ r.headers().location ?? '' }` );
+		}
+		const body = ( await response.text() ).replace( /\s+/g, ' ' ).slice( 0, 200 );
+		throw new Error( `${ path } answered ${ response.status() }; probes: ${ probes.join( ' | ' ) }; body: ${ body }; modules: ${ wpCli( 'option', 'get', 'rank_math_modules', '--format=json' ) }; cache: ${ wpCli( 'option', 'get', 'rank_math_sitemap_cache_files', '--format=json' ) }` );
+	}
+	expect( response.status(), path ).toBe( 200 );
 	const xml = await response.text();
 	return [ ...xml.matchAll( /<loc>\s*([^<\s]+)\s*<\/loc>/g ) ].map( ( m ) => m[ 1 ].replace( /&amp;/g, '&' ) );
 }
