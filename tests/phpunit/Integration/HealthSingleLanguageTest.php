@@ -35,7 +35,6 @@ class HealthSingleLanguageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-01
-	 * @group pending
 	 */
 	public function test_with_one_language_no_test_is_added(): void {
 		$this->boot_health( true );
