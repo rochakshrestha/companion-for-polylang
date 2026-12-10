@@ -2,7 +2,9 @@
 
 Status: draft
 
-Delta over free Polylang: free Polylang prints hreflang links and core canonical handling on the front end, and its Site Health module (`modules/site-health/`) adds Info sections (options, each language, posts and terms without a language) and one status test, `pll_homepage` (the static front page is translated in every language). Nothing in free Polylang checks the pages the site actually serves: whether there is exactly one hreflang set, whether every alternate links back, whether the targets resolve, and whether the canonical or `<html lang>` contradicts the language. A theme or another plugin can break any of these without the site owner noticing. HEALTH adds two Site Health status tests that fetch a small sample of the site's own pages, as a logged-out visitor, and report what is wrong, in plain words, with the URL. It only reads. It never changes output, and it does not repeat `pll_homepage` or Polylang's Info sections.
+The owner answered the open questions on 2026-12-10 (see "Owner decisions"). The spec text itself is not approved yet.
+
+Delta over free Polylang: free Polylang prints hreflang links and core canonical handling on the front end, and its Site Health module (`modules/site-health/`) adds Info sections (options, each language, posts and terms without a language) and one status test, `pll_homepage` (the static front page is translated in every language). Nothing in free Polylang checks the pages the site actually serves: whether there is exactly one hreflang set, whether every alternate links back, whether the targets resolve, and whether the canonical or `<html lang>` contradicts the language. A theme or another plugin can break any of these without the site owner noticing. HEALTH adds two Site Health status tests that fetch a small sample of the site's own pages, as a logged-out visitor, and report what is wrong, in plain words, with the URL. The same result is shown on Companion's own settings page, with a button to run the check again. It only reads the site's pages. It never changes output, and it does not repeat `pll_homepage` or Polylang's Info sections.
 
 ## Polylang hooks and functions used
 | Hook or function | Why |
@@ -14,12 +16,13 @@ Delta over free Polylang: free Polylang prints hreflang links and core canonical
 | WordPress `site_status_tests` (the `async` list, with `has_rest` and `async_direct_test`) | Registers the tests. Core's weekly `wp_site_health_scheduled_check` cron runs them through `async_direct_test`. |
 | WordPress `register_rest_route()` | `GET cfpll/v1/site-health/<test>`, the endpoint the Site Health screen calls for an async test. |
 | WordPress `debug_information` | Last result in the Info tab, so "Copy site info to clipboard" carries it into support requests. |
+| WordPress `admin_post_cfpll_health_check`, `check_admin_referer()` | The "Check now" button on the Companion page. |
 | WordPress `wp_remote_get()`, `WP_HTML_Tag_Processor` | Fetching and reading pages. HTML is read with the HTML API, never with regular expressions. |
 
 The Polylang behaviour this spec relies on (when hreflang is printed, its keys, `x-default`, the Site Health module) is listed under "URLs, rewrite, SEO" and "Site Health" in `docs/polylang-api.md`.
 
 ## Settings
-None beyond the on/off switch.
+None beyond the on/off switch, which is **on by default** (HEALTH-13). This is the only module that is on by default, so CORE-04 in `docs/specs/foundation.md` changes with this spec.
 
 ## Data stored
 - Transient `cfpll_health_last` (expires after `DAY_IN_SECONDS`): the last run of each test (time, pages checked, status, at most 10 issues). Removed by uninstall.
@@ -31,7 +34,7 @@ The two tests:
 - `cfpll_hreflang`, label when good: "Language alternate links (hreflang) are set correctly".
 - `cfpll_canonical`, label when good: "Canonical links and page languages match".
 
-Each issue is one line: the page URL and one sentence saying what is wrong, as listed in the criteria below.
+Every result has the badge label "Companion for Polylang" (color `blue`). Every issue gives the status `recommended`, never `critical`. Each issue is one line: the page URL and one sentence saying what is wrong, as listed in the criteria below.
 
 **How fetches are tested.** Every fetch goes through `wp_remote_get()`. The PHPUnit tests answer it with a `pre_http_request` filter that returns, for each sampled URL, a response built in the test (status code, headers and HTML, written inline in the test). "The served page" below means that response. A filter added in the test process never reaches a page served by the web server, and test posts do not exist outside the test's transaction, so no PHPUnit test relies on a real loopback request. HEALTH-03 is the one criterion that checks Polylang's real output: it is a Playwright test against the dev site (en/fr/ne from `bin/wp-env-after-start.sh`), which calls the REST route as an administrator.
 
@@ -47,8 +50,10 @@ Each issue is one line: the page URL and one sentence saying what is wrong, as l
 - **HEALTH-10** [security] Given a fetched page whose hreflang `href` holds `"><script>alert(1)</script>`, when the result is built, then the description has no unescaped markup from the page (URLs through `esc_url()`, text through `esc_html()`). A result lists at most 10 issues, followed by "and N more", and its actions link to Google Search Central's guide to localized versions. Every string is translatable.
 - **HEALTH-11** [security] Given an administrator, a `GET` to `cfpll/v1/site-health/cfpll_hreflang` returns the test result (control). Given a logged-in user without `view_site_health_checks`, or a logged-out request, the response is 401 or 403 and no page is fetched. An unknown test name gives 404.
 - **HEALTH-12** Given a test has run, when the Site Health Info tab is built, then `debug_information` has a "Companion for Polylang: multilingual check" section with, for each test, the time of the last run, the pages checked, the status and its issue lines, read from `cfpll_health_last`. Given no run in the last day, it says "Not run yet". Nothing in the section is marked private.
-- **HEALTH-13** [coexistence] The module is off by default. `overlaps_pro()` is false: with `POLYLANG_PRO` defined and the module on, both tests are still added (control), because they only read. With the module off, `site_status_tests` and `debug_information` return exactly what they return without Companion. With the module on, Polylang's `pll_homepage` test and Info sections are unchanged, and HEALTH adds no test about front-page translations.
-- **HEALTH-14** [performance] With the module on, a front-end request and an admin request other than the Site Health screen, its REST route and the scheduled check make no database query and no HTTP request from the module. A run makes at most 30 HTTP requests (HEALTH-02).
+- **HEALTH-13** [coexistence] The module is on by default. Given `cfpll_settings[modules]` has no `health` key (a new install, or a site that has not saved the Modules tab since updating), the module boots, both tests are added, and the Modules tab shows its switch ticked. Given an administrator saves the Modules tab with the switch unticked, `cfpll_settings[modules][health]` is stored as `false`, the module stays off on later requests, and `site_status_tests` and `debug_information` return exactly what they return without Companion. `overlaps_pro()` is false: with `POLYLANG_PRO` defined and the module on, both tests are still added, because they only read. With the module on, Polylang's `pll_homepage` test and Info sections are unchanged, and HEALTH adds no test about front-page translations.
+- **HEALTH-14** [performance] With the module on, a front-end request and any admin request other than the Site Health screen, its REST route, the scheduled check and the "Check now" action (HEALTH-16) makes no HTTP request from the module, and a front-end request makes no database query from it. The Companion page only reads `cfpll_health_last` and makes no HTTP request. A run makes at most 30 HTTP requests (HEALTH-02).
+- **HEALTH-15** Given the module is on and a user with `manage_options` and `view_site_health_checks` opens the Modules tab of Languages → Companion (`admin.php?page=cfpll`), then below the module switches a section headed "Multilingual check" shows, for each test, its label and status as text (not color alone), the time of the last run, the pages checked and its issue lines (escaped as in HEALTH-10), all read from `cfpll_health_last`, then a "Check now" button and a link to Tools → Site Health (`site-health.php`). Given no run in the last day, it says "Not run yet" next to the button. Given the module is off, or the user lacks `view_site_health_checks`, the section is not shown.
+- **HEALTH-16** [security] Given an administrator with `view_site_health_checks` clicks "Check now", which posts to `admin-post.php` with `action=cfpll_health_check` and a nonce for the action `cfpll_health_check`, then both tests run, `cfpll_health_last` holds their new results, and the user is redirected to `admin.php?page=cfpll` with a notice that the check finished (control). Given a missing or invalid nonce, or a user without `view_site_health_checks`, no page is fetched, `cfpll_health_last` is unchanged and the request ends with a 403.
 
 ## Edge cases
 | Input | Expected |
@@ -61,20 +66,22 @@ Each issue is one line: the page URL and one sentence saying what is wrong, as l
 | More than 30 URLs to fetch | The first 30 are checked; the description says the check was limited to 30 pages. |
 | A page with hreflang links inside `<body>` | Counted with the others; listed as an issue only when it makes a second set (HEALTH-04). |
 | Weekly scheduled check | Runs both tests through `async_direct_test` and updates `cfpll_health_last`. |
+| "Check now" clicked twice quickly | Two runs; the last one to finish is stored. No lock. |
+| Site updated from a release without HEALTH | No `health` key is stored, so the module is on (HEALTH-13). |
 
 ## Non-goals
 - Fixing anything. HEALTH reports; it never filters hreflang, canonical or `lang`.
 - Crawling the site, or checking XML sitemaps and hreflang in sitemaps or HTTP `Link` headers.
 - Checking term archives, paged views, search, author or date archives (Polylang prints no hreflang on paged views).
 - Checking content links, menus or the language switcher.
-- A "check this URL" form on the Companion settings page.
+- A "check this URL" form, or a separate HEALTH tab, on the Companion settings page (CORE-11 gives tabs only to modules with settings; the result sits on the Modules tab).
 - Checks Polylang's Site Health already has (front-page translation, posts or terms without a language).
 
-## Open questions
-To answer here before approval:
-1. **Roadmap.** HEALTH is not in `docs/PLAN.md`. Phase 1 next to M2a SLUG (it lets users confirm that translated slugs reach hreflang and canonicals), or Phase 2 next to the missing-translation report?
-2. **Default.** Off by default, like every module (HEALTH-13), or on by default because it only reads and only runs on the Site Health screen?
-3. **Severity.** Every issue is `recommended`. Should a second hreflang set (HEALTH-04) or a canonical pointing to another language (HEALTH-08) be `critical`?
-4. **Sample size.** 3 posts per language and at most 30 fetches per run (HEALTH-02): right numbers?
-5. **Badge.** The Site Health badge label: "Companion for Polylang" or "Multilingual"?
-6. **Gate 7.** HEALTH-03 to HEALTH-08 are tagged `[seo]`, which would make them the first gate-7 tests and, per AGENTS.md, require a gate-7 benchmark seed (its own PR touching only `tests/benchmark-seeds/`). Gate 7 is about the plugin's own URL output, and HEALTH only reports on it. Keep the `[seo]` tags, or drop them so that gate 7 starts with SLUG?
+## Owner decisions (2026-12-10)
+The owner answered the open questions:
+1. **Roadmap:** Phase 1, next to M2a SLUG (added to `docs/PLAN.md`).
+2. **Default:** on by default, because it only reads (HEALTH-13). CORE-04 in `docs/specs/foundation.md` is amended to allow it. The tests PR updates CORE-04's existing test to the amended text. The updated test still passes on the base branch, where no module is on by default yet.
+3. **Severity:** every issue is `recommended`, never `critical`.
+4. **Sample size:** 3 posts per language, at most 30 fetches per run (HEALTH-02).
+5. **Badge:** "Companion for Polylang". The result is also shown on Companion's own settings page (HEALTH-15, HEALTH-16).
+6. **Gate 7:** HEALTH-03 to HEALTH-08 keep their `[seo]` tags. Once their tests exist, gate 7 needs a benchmark seed, in its own PR touching only `tests/benchmark-seeds/`.

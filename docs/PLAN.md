@@ -50,6 +50,7 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 | DUP | Content duplication | One-click "Duplicate content to translation" when creating a language version: title, content, excerpt (+ featured image and selected meta only where Polylang's sync is off) | Media/linked-post IDs inside blocks swapped for their translations; block + classic editor; no double copy with Polylang sync |
 | SYNC | Basic synchronization | Per-field rules after the initial copy: choose individual custom fields (and optionally per post type) to keep synced, beyond Polylang's all-or-nothing options | Clear UI showing what syncs and from where; recursion guard; never touches status/slug/language |
 | MEDIA | Improved media | Copy/translate title, alt, caption, description to media translations; option to auto-create media translations on upload; bulk "create missing media translations" | Only when Polylang media support is on; no duplicate files on disk |
+| HEALTH | Multilingual health check | Two Site Health tests (and a panel on the Companion page) that fetch a sample of the site's own pages and report hreflang, canonical and `<html lang>` problems; Polylang's own Site Health only checks front-page translation | Read-only, on by default; never repeats `pll_homepage`; plain-language issues with the URL; no front-end cost |
 | COMPAT | Compatibility | Works alongside AutoPoly, EPICWP AI, PolyTranslate AI, Yoast SEO, Rank Math | Duplication/sync don't overwrite AI-translated content; documented hooks so AI add-ons can trigger after our duplicate |
 
 **Phase 2:** string translation management, basic XLIFF export/import, bulk create translations for CPTs/taxonomies, translation status / missing-translation report, page builder + ACF compatibility, optional machine translation (Google/Gemini, own API key).
@@ -59,7 +60,7 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 ### Milestones (each task = one PR)
 - **M0 Foundation (done):** free-Polylang capability inventory (`docs/polylang-api.md`), scaffold, tooling, wp-env, CI, AGENTS.md, spec drafts, settings page, module registry, dependency/Pro detection, uninstall.
 - **M0.5 Hardening (in progress):** see the checklist below.
-- **M1 DUP → M2a SLUG base slugs → M2b SLUG shared slugs → M3 MEDIA → M4 SYNC → M5 COMPAT pass.** MEDIA comes before SYNC: it is simpler, and DUP's media replacement is only useful once media translations exist. Translatable archive/author/search/feed bases move to Phase 2.
+- **M1 DUP → M2a SLUG base slugs → M2b SLUG shared slugs → M3 MEDIA → M4 SYNC → M5 COMPAT pass.** MEDIA comes before SYNC: it is simpler, and DUP's media replacement is only useful once media translations exist. HEALTH (added 2026-12-10) ships next to M2a, so users can confirm that translated slugs reach hreflang and canonicals. Translatable archive/author/search/feed bases move to Phase 2.
 - **Releases:** tag `0.1.0` on GitHub after M1 so test users have something to install. Submit to WordPress.org after M2a, not at 1.0: review takes weeks and the name is the known risk.
 - **M6 Release 1.0:** readme with FAQ + non-affiliation disclaimer, screenshots, `.pot`.
 - In parallel (you, not agents): validate Phase 1 with 5–10 free-Polylang users before M6.
