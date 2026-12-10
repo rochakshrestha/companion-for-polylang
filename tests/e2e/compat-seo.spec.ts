@@ -66,9 +66,9 @@ test.describe( 'COMPAT-07 Rank Math', () => {
 
 	test( 'COMPAT-07 @seo Rank Math canonicals and cached sitemaps carry the translated URLs after the bases are saved', async ( { page, request } ) => {
 		// Generate and cache Rank Math's sitemaps with the registered-base URLs first.
-		await locs( request, '/sitemap_index.xml' );
-		await locs( request, '/product-sitemap.xml' );
-		await locs( request, '/product_cat-sitemap.xml' );
+		await locs( request, '/en/sitemap_index.xml' );
+		await locs( request, '/en/product-sitemap.xml' );
+		await locs( request, '/en/product_cat-sitemap.xml' );
 
 		seoBases( 'bases_on' );
 
@@ -79,9 +79,9 @@ test.describe( 'COMPAT-07 Rank Math', () => {
 		}
 
 		// No cache is cleared by the test: whatever Rank Math serves now is what a visitor gets.
-		const products = await locs( request, '/product-sitemap.xml' );
+		const products = await locs( request, '/en/product-sitemap.xml' );
 		expect( products ).toContain( abs( baseURL(), URLS.product.fr ) );
-		const terms = await locs( request, '/product_cat-sitemap.xml' );
+		const terms = await locs( request, '/en/product_cat-sitemap.xml' );
 		expect( terms ).toContain( abs( baseURL(), URLS.term.fr ) );
 		for ( const url of [ ...products, ...terms ] ) {
 			expect( url, 'no registered-base URL for French' ).not.toMatch( /\/fr\/(products|product-category)\// );
