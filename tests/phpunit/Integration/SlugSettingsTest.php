@@ -503,7 +503,7 @@ class SlugSettingsTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'slug', $plugin->registry()->booted(), 'off by default' );
 
 		$pro = new Plugin();
-		$this->assertSame( array(), $pro->registry()->boot( array( 'slug' => true ), Dependency::PRO_ACTIVE, $pro->adapter() ) );
+		$this->assertNotContains( 'slug', $pro->registry()->boot( array( 'slug' => true ), Dependency::PRO_ACTIVE, $pro->adapter() ), 'held back by Pro (a module on by default may still boot)' );
 		$this->assertContains( 'slug', $pro->registry()->blocked_by_pro() );
 
 		$ok = new Plugin();
