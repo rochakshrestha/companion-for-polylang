@@ -1,6 +1,7 @@
 # Compatibility with AI translation add-ons (COMPAT)
 
 Status: draft
+Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Owner decisions (2026-12-10)".
 
 <!-- Yoast SEO and Rank Math (sitemaps, canonicals) are in docs/specs/compat-seo.md, written after
 SLUG ships: those criteria need SLUG's translated URLs, and gate 5 tracks status per file. -->
@@ -72,8 +73,8 @@ None. COMPAT-02 uses DUP's existing `tests/fixtures/dup/` cases only through the
 - Translating anything ourselves (machine translation is Phase 2).
 - Hooks for SYNC or MEDIA writes. Both write only through Polylang's own copy or guard on the previous value, which add-ons can already steer through `pll_copy_post_metas`.
 - Yoast SEO and Rank Math output: `compat-seo.md`.
-- Detecting a specific add-on by name and changing behaviour for it (see open question 2 for the one exception under discussion).
+- Detecting a specific add-on by name and changing behaviour for it.
 
-## Open questions for the owner
-1. **Narrowing DUP-01 and DUP-07.** COMPAT-01 is an exception to DUP-01 ("the new post's title, content and excerpt equal the source's"). COMPAT-02 changes when `cfpll_after_duplicate` fires (only if a field is non-empty after the filter). Proposed: add one sentence to DUP-01 and one to DUP-07 in `dup.md`, each pointing at the COMPAT criterion, in the COMPAT tests PR.
-2. **Whether to add the filter at all, and its shape.** `cfpll_duplicate_field( $value, $field, $source_id, $target_id, $lang )` is new public API. Once released it cannot change without a deprecation. The alternative is to add nothing and document that add-ons hook `default_*` at priority 11. That is simpler, but each add-on then repeats the request parsing and the `read_post` check.
+## Owner decisions (2026-12-10)
+1. **Narrowing DUP-01 and DUP-07: approved as proposed.** The tests PR adds one sentence to each in `dup.md`, pointing at COMPAT-01 and COMPAT-02.
+2. **`cfpll_duplicate_field`: approved as written.** The filter ships with the signature `( $value, $field, $source_id, $target_id, $lang )`.
