@@ -80,6 +80,56 @@ class Adapter {
 	}
 
 	/**
+	 * Whether Polylang translates a taxonomy. Uses `pll_is_translated_taxonomy()`.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public function is_translated_taxonomy( string $taxonomy ): bool {
+		return function_exists( 'pll_is_translated_taxonomy' ) && (bool) pll_is_translated_taxonomy( $taxonomy );
+	}
+
+	/**
+	 * Slug of the current language, or null. Uses `pll_current_language()`.
+	 */
+	public function current_language(): ?string {
+		if ( ! function_exists( 'pll_current_language' ) ) {
+			return null;
+		}
+		$slug = pll_current_language( 'slug' );
+		return is_string( $slug ) && '' !== $slug ? $slug : null;
+	}
+
+	/**
+	 * Slug of a language passed to a Polylang hook (a `PLL_Language`) or given as a slug, or null.
+	 *
+	 * @param mixed $language `PLL_Language` or language slug.
+	 */
+	public function language_slug( mixed $language ): ?string {
+		if ( $language instanceof \PLL_Language ) {
+			$language = $language->slug;
+		}
+		return is_string( $language ) && '' !== $language ? $language : null;
+	}
+
+	/**
+	 * W3C locales (`en-US`) keyed by language slug, the locales Polylang builds hreflang keys from.
+	 * Uses `pll_languages_list()` with the `w3c` field.
+	 *
+	 * @return array<string, string>
+	 */
+	public function language_locales(): array {
+		if ( ! $this->api_loaded() ) {
+			return array();
+		}
+		$slugs   = pll_languages_list( array( 'fields' => 'slug' ) );
+		$locales = pll_languages_list( array( 'fields' => 'w3c' ) );
+		if ( ! is_array( $slugs ) || ! is_array( $locales ) || count( $slugs ) !== count( $locales ) ) {
+			return array();
+		}
+		return array_combine( array_map( 'strval', $slugs ), array_map( 'strval', $locales ) );
+	}
+
+	/**
 	 * Default language slug, or null. Uses `pll_default_language()`.
 	 */
 	public function default_language(): ?string {

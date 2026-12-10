@@ -1,0 +1,25 @@
+Gate: 7
+Expect: test_a_missing_self_reference_and_a_missing_return_link_are_reported
+Why: HEALTH no longer reports a page whose hreflang set leaves out the page itself, so a broken hreflang set would look healthy.
+
+diff --git a/src/Modules/Health/Report.php b/src/Modules/Health/Report.php
+index b15e843..bc89ebe 100644
+--- a/src/Modules/Health/Report.php
++++ b/src/Modules/Health/Report.php
+@@ -446,16 +446,6 @@ final class Report {
+ 				$out[] = self::issue( $url, __( 'This page has more than one set of hreflang links, so search engines may ignore them. Another plugin or the theme probably adds its own.', 'companion-for-polylang' ) );
+ 			}
+
+-			$lists_itself = false;
+-			foreach ( $page['alternates'] as $alt ) {
+-				if ( Scanner::is_absolute( $alt['href'] ) && Scanner::normalize( $alt['href'] ) === $self ) {
+-					$lists_itself = true;
+-				}
+-			}
+-			if ( ! $lists_itself ) {
+-				$out[] = self::issue( $url, __( 'This page does not list itself in its hreflang links.', 'companion-for-polylang' ) );
+-			}
+-
+ 			foreach ( $page['alternates'] as $alt ) {
+ 				$out = array_merge( $out, self::alternate_issues( $scan, $url, $alt ) );
+ 			}

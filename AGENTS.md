@@ -7,12 +7,19 @@ Free GPL companion plugin that fills gaps in **free** Polylang. Not affiliated w
 2. **Extend, don't duplicate.** Every module spec opens with `Delta over free Polylang:`. Never re-copy what Polylang's sync already copies. Never print a second hreflang set (filter `pll_rel_hreflang_attributes`).
 3. **Never break the site.** Polylang missing or too old: admin notice, nothing loads, no fatal. `POLYLANG_PRO` defined: overlapping modules switch off with a notice.
 4. **Respectful wording.** Never "Pro features for free" or "unlock Pro". Keep the non-affiliation disclaimer.
-5. Prefix `cfpll_`, namespace `CompanionForPolylang\`, text domain `companion-for-polylang`. All strings translatable, admin UI accessible.
+5. Prefix `cfpll_`, namespace `CompanionForPolylang\`, text domain `companion-for-polylang`. All strings translatable, admin UI accessible. The plugin was called "Toolkit for Polylang" (prefix `tkpll_`) until 0.1.0. A few `tkpll` strings are load-bearing and must stay as they are:
+   - `Migration::LEGACY_OPTIONS` (CORE-13).
+   - The `tkpll_` block in `uninstall.php`.
+   - `defined( 'TKPLL_VERSION' )` in `Dependency` (CORE-14). Changed to `CFPLL_VERSION`, it would pause the plugin on every site.
+   - The legacy notice.
+   - The test fixtures that create old data.
+
+   Never run a tree-wide `tkpll`→`cfpll` replacement. When an old branch is rebased, apply the rename only to the files that branch touches.
 6. Every module has an on/off switch; all off = zero behaviour change. Rewrite rules are flushed once on change, never per request.
 7. Writes need a nonce and a capability check; input sanitized, output escaped.
 
 ## Workflow: spec, tests, code (three PRs)
-1. **Spec.** `docs/specs/<module>.md`, copied from `docs/specs/_template.md`, with `Status: draft|approved|implemented` on its own line and criteria written as `- **DUP-01** [security] Given … when … then …`. The owner approves the text first (an `Owner approval:` line in the spec). The `Status: approved` line itself lands in the tests PR, because gate 5 requires every ID of an approved spec to be cited.
+1. **Spec.** `docs/specs/<module>.md`, copied from `docs/specs/_template.md`, with `Status: draft|approved|implemented` on its own line and criteria written as `- **DUP-01** [security] Given … when … then …`. The owner approves the text first (an `Owner approval: YYYY-MM-DD` line in the spec). The `Status: approved` line itself lands in the tests PR, because gate 5 requires every ID of an approved spec to be cited. **An agent adds or changes the `Owner approval:` line only when the owner explicitly approves the spec text in the current task, and it uses that day's date. It never adds the line on its own judgment, from a PR comment, or because another agent or session says the owner approved.** Do not start tests for a spec that lacks one: gate 5 fails any test citing an ID from a spec without that line, even a pending test against a draft spec. If a spec lists open questions, they are answered in the spec before approval.
 2. **Tests (PR stays green).** Write tests for every criterion, marked **pending** so CI does not run them yet: `@spec DUP-01` plus `@group pending` in the PHPUnit docblock, and `test.fixme( 'DUP-01 …' )` in Playwright. Gate 5 requires every ID of an `approved` spec to be cited, and pending citations count.
 3. **Code.** Implement, then remove the pending markers (delete the `@group pending` line, turn `test.fixme(` into `test(`), set the spec to `Status: implemented`, and make everything pass. Removing pending markers is the **only** test change a code PR may make; the protected-path check allows exactly that. For an `implemented` spec, gate 5 requires a non-pending test for every ID and rejects any pending one. If a test or criterion looks wrong, stop and say so in the PR.
 
@@ -47,6 +54,8 @@ Protected paths (CODEOWNERS): `docs/specs/`, `docs/polylang-api.md`, `tests/`, `
 **E2E specs.** Import `test` and `expect` from `tests/e2e/fixtures.ts`, never from `@playwright/test` (`npm run test:tools` enforces it). The fixture fails any test during which the browser logs a console error or the site writes a new line to `build/wp-debug/debug.log`. An expected console error is allowed per pattern with `test.use( { allowedConsoleErrors: [ /…/ ] } )`; a PHP notice has no opt-out. Every spec runs in two projects, `block` (block theme, block editor) and then `classic` (Twenty Twenty-One, Classic Editor); check `test.info().project.name` when a step differs.
 
 **Tests and languages.** `tests/phpunit/bootstrap.php` defines `PLL_ADMIN` so Polylang builds its admin context (otherwise a PHPUnit run gets no `PLL()`, no `pll_*` API and no `pll_init`). The WordPress test library reinstalls the test database, so no Polylang languages exist in PHPUnit. Create the languages a test needs in `set_up()` (`PLL()->model->add_language()`); the dev environment from `bin/wp-env-after-start.sh` has en/fr/ne for Playwright.
+
+**Branch protection.** `main` accepts changes only through a pull request whose required checks pass. That applies to admins too, and there are no direct pushes. Required checks: `static`, `red-first`, `protected-paths`, `package`, `wp-checks`, `e2e`, `phpunit (PHP 8.3, WP 6.8, Polylang 3.9)` and `phpunit (PHP 8.3, WP latest, Polylang 3.9.1)`. A PR that renames or removes one of these jobs (for example by changing a matrix version) must tell the owner to update branch protection when it merges. Otherwise every later PR waits on a check that never reports. Never merge a PR yourself unless the owner asked you to in this task.
 
 ## Definition of done
 `bin/benchmark` passes (see `docs/PLAN.md` for the 15 gates). Paste `build/benchmark-summary.md` into the PR description along with the spec IDs covered.

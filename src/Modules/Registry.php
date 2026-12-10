@@ -9,7 +9,9 @@ namespace CompanionForPolylang\Modules;
 
 use CompanionForPolylang\Dependency;
 use CompanionForPolylang\Modules\Dup\DupModule;
+use CompanionForPolylang\Modules\Health\HealthModule;
 use CompanionForPolylang\Modules\Media\MediaModule;
+use CompanionForPolylang\Modules\Slug\SlugModule;
 use CompanionForPolylang\Modules\Sync\SyncModule;
 use CompanionForPolylang\Polylang\Adapter;
 
@@ -90,6 +92,8 @@ final class Registry {
 			new DupModule(),
 			new MediaModule(),
 			new SyncModule(),
+			new SlugModule(),
+			new HealthModule(),
 		);
 	}
 
@@ -127,9 +131,23 @@ final class Registry {
 	}
 
 	/**
+	 * Whether a module's switch is on: the stored switch when there is one, otherwise on only for a module
+	 * that implements EnabledByDefault.
+	 *
+	 * @param array<string, bool> $stored Stored switches, module id => flag.
+	 * @param string              $id     Module id.
+	 */
+	public function switched_on( array $stored, string $id ): bool {
+		if ( array_key_exists( $id, $stored ) ) {
+			return ! empty( $stored[ $id ] );
+		}
+		return isset( $this->modules[ $id ] ) && $this->modules[ $id ] instanceof EnabledByDefault;
+	}
+
+	/**
 	 * Boots every enabled module that is allowed to run.
 	 *
-	 * @param array<string, bool> $enabled Module id => enabled flag.
+	 * @param array<string, bool> $enabled Stored switches, module id => enabled flag (see switched_on()).
 	 * @param string              $status  A Dependency status.
 	 * @param Adapter             $polylang Polylang adapter passed to modules.
 	 * @return string[] Ids of the modules booted by this call.
@@ -141,7 +159,7 @@ final class Registry {
 
 		$booted_now = array();
 		foreach ( $this->modules as $id => $module ) {
-			if ( empty( $enabled[ $id ] ) || in_array( $id, $this->booted, true ) ) {
+			if ( ! $this->switched_on( $enabled, $id ) || in_array( $id, $this->booted, true ) ) {
 				continue;
 			}
 			if ( Dependency::PRO_ACTIVE === $status && $module->overlaps_pro() ) {

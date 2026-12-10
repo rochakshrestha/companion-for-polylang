@@ -1,7 +1,7 @@
 # Protected file: changes need the spec-change label.
 parameters:
 	level: 8
-	phpVersion: 80100
+	phpVersion: 80300
 	paths:
 		- companion-for-polylang.php
 		- uninstall.php

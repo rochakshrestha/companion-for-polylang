@@ -6,6 +6,9 @@
  * - `implemented` spec: every acceptance ID is cited by at least one non-pending test, and no
  *   pending test may cite it.
  * - `draft` spec: nothing required.
+ * - Owner approval: an `approved` or `implemented` spec needs an `Owner approval: YYYY-MM-DD` line,
+ *   and no test may cite an ID of a spec without one (not even a pending test of a draft spec), so
+ *   tests cannot start before the owner approved the text.
  * - Every ID cited by a test must exist in some spec.
  * - An ID may be defined only once.
  * - Gate tags: a criterion may name benchmark gates in square brackets right after its ID
@@ -39,6 +42,7 @@ const ID = '[A-Z]{2,8}-\\d{2,3}';
 const DEFINE_RE = new RegExp( `^\\s*[-*]\\s+\\*\\*(${ ID })\\*\\*((?:[ \\t]*\\[[^\\]\\n]*\\])*)`, 'gm' );
 const GATE_TAGS = new Set( [ 'seo', 'coexistence', 'performance', 'security' ] );
 const STATUS_RE = /^Status:\s*(draft|approved|implemented)\s*$/im;
+const APPROVAL_RE = /^Owner approval:\s*\d{4}-\d{2}-\d{2}\b/m;
 const DOCBLOCK_RE = /\/\*\*([\s\S]*?)\*\//g;
 const CITE_RE = new RegExp( `@spec\\s+((?:${ ID })(?:[\\s,]+${ ID })*)`, 'g' );
 const PENDING_RE = /@group\s+pending\b/;
@@ -81,6 +85,10 @@ for ( const file of walk( join( root, 'docs/specs' ), [ '.md' ] ) ) {
 		continue;
 	}
 	const status = statusMatch[ 1 ].toLowerCase();
+	const ownerApproved = APPROVAL_RE.test( text );
+	if ( REQUIRED.has( status ) && ! ownerApproved ) {
+		errors.push( `${ rel }: status is ${ status } but there is no "Owner approval: YYYY-MM-DD" line` );
+	}
 	for ( const m of text.matchAll( DEFINE_RE ) ) {
 		const id = m[ 1 ];
 		if ( defined.has( id ) ) {
@@ -93,7 +101,7 @@ for ( const file of walk( join( root, 'docs/specs' ), [ '.md' ] ) ) {
 				errors.push( `${ id } (${ rel }) has unknown gate tag [${ tag }]; allowed: ${ [ ...GATE_TAGS ].join( ', ' ) }` );
 			}
 		}
-		defined.set( id, { file: rel, status, tags: tags.filter( ( t ) => GATE_TAGS.has( t ) ) } );
+		defined.set( id, { file: rel, status, ownerApproved, tags: tags.filter( ( t ) => GATE_TAGS.has( t ) ) } );
 	}
 }
 
@@ -135,6 +143,11 @@ const missing = [];
 const untagged = [];
 for ( const [ id, info ] of defined ) {
 	const c = cited.get( id );
+	if ( c && ! info.ownerApproved ) {
+		errors.push(
+			`${ id } is cited in ${ [ ...c.real, ...c.pending ].join( ', ' ) } but ${ info.file } has no "Owner approval: YYYY-MM-DD" line; tests start only after the owner approved the spec`
+		);
+	}
 	if ( info.status === 'approved' && ! c ) {
 		missing.push( id );
 		errors.push( `${ id } (${ info.file }, approved) has no test citing it (a pending test is enough)` );

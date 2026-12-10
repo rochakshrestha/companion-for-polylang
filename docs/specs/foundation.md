@@ -2,13 +2,16 @@
 
 Status: implemented
 
+Owner approval: 2026-11-08, with M0 (this line was added on 2026-11-30, when the spec checker started requiring it). The owner also approved this change (2026-12-10):
+- CORE-04 allows a module that implements `EnabledByDefault` to be on by default (HEALTH, `docs/specs/health.md`).
+
 Delta over free Polylang: none. This is the plugin shell every module relies on. Boots on Polylang's `pll_init`.
 
 ## Acceptance criteria
 - **CORE-01** [coexistence] When Polylang is not loaded or did not activate, the dependency status is `missing`, no module is registered, and an error notice explains why. No PHP error.
 - **CORE-02** When the Polylang version is lower than `CFPLL_MIN_POLYLANG`, the status is `too_old`, no module boots, and an error notice names the required version.
 - **CORE-03** [coexistence] When `POLYLANG_PRO` is defined, the status is `pro_active`: modules whose `overlaps_pro()` is true do not boot, other enabled modules do, and an info notice lists the held-back modules.
-- **CORE-04** [coexistence] [performance] With default settings every module is off and no module's `register()` is called.
+- **CORE-04** [coexistence] [performance] With default settings every module is off and no module's `register()` is called, except a module that implements `EnabledByDefault` (defined in `docs/specs/health.md`, "Contract").
 - **CORE-05** The registry ignores objects that are not modules, and modules with an invalid or duplicate id.
 - **CORE-06** [security] Settings sanitizing keeps only registered module ids and coerces values to booleans.
 - **CORE-07** The `cfpll_modules` filter can add modules, and the `cfpll_booted` action fires after enabled modules boot.

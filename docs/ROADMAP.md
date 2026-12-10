@@ -7,6 +7,7 @@ Companion for Polylang is a free companion for free Polylang. Not affiliated wit
 - **SLUG** Translated post-type and taxonomy base slugs, and translations that share a slug, with correct hreflang, canonical and sitemap URLs.
 - **SYNC** Per-field sync rules after the initial copy.
 - **MEDIA** Copy title, alt, caption and description to media translations; bulk-create missing ones.
+- **HEALTH** A multilingual check in Site Health and on the Companion page: are hreflang links, canonicals and page languages set correctly on the pages your site serves?
 - **COMPAT** Works alongside AutoPoly, EPICWP AI, PolyTranslate AI, Yoast SEO and Rank Math.
 
 ## Phase 2

@@ -1,6 +1,6 @@
 # Translated URL slugs (SLUG)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-11-29. The owner also approved this change made while writing the tests (2026-11-29):
 - SLUG-04 checks the `rel="canonical"` link on the product page only: WordPress core prints it on singular views only and free Polylang adds none, so archives have no canonical link. The no-redirect rule still covers all three pages.

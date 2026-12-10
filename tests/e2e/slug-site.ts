@@ -9,7 +9,7 @@ import { wpCli } from './wp-cli';
 
 const SETUP = '/var/www/html/wp-content/plugins/companion-for-polylang/tests/e2e/sites/slug-setup.php';
 
-/** Runs a slug-setup.php command (setup, teardown, x_default, hide_default, module). */
+/** Runs a slug-setup.php command (setup, teardown, x_default, hide_default, module, share, shared). */
 export function slugSite( command: string, value?: string ): void {
 	const out = wpCli( 'eval-file', SETUP, command, ...( value === undefined ? [] : [ value ] ) );
 	if ( out !== 'ok' ) {
@@ -25,6 +25,14 @@ export const URLS = {
 } as const;
 
 export type PageKind = keyof typeof URLS;
+
+/** URLs of the shared-slug objects of docs/specs/slug-share.md, created by `shared`. */
+export const SHARED = {
+	page: { en: '/en/contact/', fr: '/fr/contact/' },
+	term: { en: '/en/product-category/tables/', fr: '/fr/categorie-produit/tables/' },
+} as const;
+
+export type SharedKind = keyof typeof SHARED;
 
 /** Absolute URL of a site path. */
 export function abs( baseURL: string, path: string ): string {

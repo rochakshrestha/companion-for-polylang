@@ -54,6 +54,12 @@ jobs:
           php-version: '8.3'
           coverage: none
       - if: steps.list.outputs.count != '0'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ runner.os }}-
+      - if: steps.list.outputs.count != '0'
         run: composer install --no-interaction --no-progress && npm ci
       - name: Use the base branch's product code (tests stay as in this PR)
         if: steps.list.outputs.count != '0'
@@ -85,6 +91,11 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ runner.os }}-
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpcs
       - run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
@@ -95,25 +106,28 @@ jobs:
   phpunit:
     name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, Polylang ${{ matrix.polylang }})
     runs-on: ubuntu-latest
-    # WordPress trunk on PHP 8.4 can break on upstream deprecations; it reports but does not block.
+    # WordPress trunk on PHP 8.4 and WordPress latest on PHP 8.5 can break on upstream deprecations; they report but do not block.
     continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { php: '8.1', wp: '6.8', polylang: '3.9', coverage: false }
-          - { php: '8.3', wp: 'latest', polylang: '3.9.1', coverage: true }
-          - { php: '8.3', wp: 'latest', polylang: 'latest', coverage: false }
-          - { php: '8.4', wp: 'trunk', polylang: 'latest', coverage: false, experimental: true }
+      # Pull requests run the two required legs only. Pushes to main, the weekly run and manual runs add
+      # "Polylang latest", WordPress trunk on PHP 8.4 and WordPress latest on PHP 8.5, so upstream breakage still shows up, just not on every PR.
+      matrix: ${{ fromJSON( github.event_name == 'pull_request' && '{"include":[{"php":"8.3","wp":"6.8","polylang":"3.9","coverage":false},{"php":"8.3","wp":"latest","polylang":"3.9.1","coverage":true}]}' || '{"include":[{"php":"8.3","wp":"6.8","polylang":"3.9","coverage":false},{"php":"8.3","wp":"latest","polylang":"3.9.1","coverage":true},{"php":"8.3","wp":"latest","polylang":"latest","coverage":false},{"php":"8.4","wp":"trunk","polylang":"latest","coverage":false,"experimental":true},{"php":"8.5","wp":"latest","polylang":"latest","coverage":false,"experimental":true}]}' ) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ runner.os }}-
       - run: composer install --no-interaction --no-progress
       - run: npm ci
       - name: wp-env override for this matrix leg
@@ -130,6 +144,8 @@ jobs:
           PHP_VERSION_LEG: ${{ matrix.php }}
       - name: Start wp-env
         run: npx wp-env start ${{ matrix.coverage && '--xdebug=coverage' || '' }}
+      - name: PHP version in the test container
+        run: npx wp-env run tests-cli php -v
       - name: PHPUnit
         run: |
           if [ "${{ matrix.coverage }}" = "true" ]; then
@@ -146,8 +162,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Playwright browser (system packages always; the download is skipped on a cache hit)
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
       - run: npx wp-env start
       - run: npx playwright test
       - uses: actions/upload-artifact@v4
@@ -160,32 +188,53 @@ jobs:
 
   # Benchmark gate 9. Smoke-installs each AI add-on next to Companion; deeper flows arrive with COMPAT (M5).
   ai-addons:
-    name: ai-addons (${{ matrix.addon }})
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        addon: [ automatic-translations-for-polylang, epicwp-ai-translation-for-polylang, polytranslate-ai ]  # AutoPoly, EPICWP AI, PolyTranslate AI (wp.org slugs verified)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
       - run: npm ci
       - run: npx wp-env start
-      - name: Install and activate the add-on beside Companion
+      - name: Install each add-on beside Companion, one at a time, and check for PHP notices from Companion
+        # One environment for all three add-ons (AutoPoly, EPICWP AI, PolyTranslate AI; wp.org slugs verified).
+        # Page requests log to build/wp-debug/debug.log (.wp-env.json), a host file. WP-CLI may still log to
+        # wp-content/debug.log in the container, so both are checked. Only lines written while an add-on is
+        # active count, so a notice is attributed to the add-on that was active. Other plugins' notices are
+        # shown, not failed. A failure on one add-on does not stop the others.
         run: |
-          npx wp-env run cli wp plugin install "${{ matrix.addon }}" --activate
-          npx wp-env run cli wp plugin is-active companion-for-polylang
-          npx wp-env run cli wp eval 'echo "ok";'
-      - name: No PHP notices from Companion in the debug log (other plugins' notices are shown, not failed)
-        # Page requests log to build/wp-debug/debug.log (.wp-env.json), a host file. WP-CLI may still
-        # log to wp-content/debug.log in the container, so both are checked.
-        run: |
-          npx wp-env run cli bash -c 'touch /var/www/html/wp-content/debug.log; cat /var/www/html/wp-content/debug.log; ! grep -q companion-for-polylang /var/www/html/wp-content/debug.log'
-          test -f build/wp-debug/debug.log
-          cat build/wp-debug/debug.log
-          ! grep -q companion-for-polylang build/wp-debug/debug.log
+          container_log=/var/www/html/wp-content/debug.log
+          host_log=build/wp-debug/debug.log
+          wp() { npx wp-env run cli wp "$@"; }
+          container_lines() { npx wp-env run cli bash -c "touch $container_log; echo LINES=\$(wc -l < $container_log)" | grep -o 'LINES=[0-9]*' | tail -n 1 | cut -d= -f2; }
+          check_addon() {
+            local addon="$1" host_before container_before
+            host_before=$(wc -l < "$host_log" 2>/dev/null | tr -dc '0-9'); host_before=${host_before:-0}
+            container_before=$(container_lines) &&
+            [ -n "$container_before" ] &&
+            echo "Log lines before $addon: container=$container_before host=$host_before" &&
+            wp plugin install "$addon" --activate &&
+            wp plugin is-active companion-for-polylang &&
+            wp eval 'echo "ok";' &&
+            npx wp-env run cli bash -c "tail -n +$((container_before + 1)) $container_log" &&
+            npx wp-env run cli bash -c "! tail -n +$((container_before + 1)) $container_log | grep -q companion-for-polylang" &&
+            test -f "$host_log" &&
+            tail -n +$((host_before + 1)) "$host_log" &&
+            ! tail -n +$((host_before + 1)) "$host_log" | grep -q companion-for-polylang
+          }
+          failed=""
+          for addon in automatic-translations-for-polylang epicwp-ai-translation-for-polylang polytranslate-ai; do
+            echo "::group::$addon"
+            if ! check_addon "$addon"; then
+              failed="$failed $addon"
+              echo "::error::$addon failed the smoke check"
+            fi
+            wp plugin deactivate "$addon" || true
+            wp plugin uninstall "$addon" || true
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "Failed add-ons:$failed"; exit 1; fi
 
   # Benchmark gate 13 (i18n). Gate 14 (Plugin Check) runs on the built zip in the package job.
   wp-checks:
@@ -195,6 +244,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
       - run: npm ci
       - run: npx wp-env start
       - name: i18n (make-pot exits cleanly, without warnings)
@@ -208,6 +258,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
       - run: npm ci
       - run: bash bin/build-zip.sh
       - run: bash bin/package-smoke.sh

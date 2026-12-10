@@ -13,6 +13,13 @@
  *   x_default <value>   Sets the SLUG `x_default` setting.
  *   hide_default <0|1>  Sets Polylang's hide_default.
  *   module <0|1>        Switches the SLUG module.
+ *   share <0|1>         Sets the SLUG `share_slugs` setting (off removes the key).
+ *   shared              Creates the shared-slug content of docs/specs/slug-share.md: pages
+ *                       `contact` in en and fr, and product categories `tables` in en and fr
+ *                       (holding `chair` and `chaise`), each pair linked as translations. Each
+ *                       French object is saved with the shared slug once it has its language, so
+ *                       its slug is `contact` / `tables` only when sharing works. Run it after
+ *                       `share 1`, in its own process, so the module boots with sharing on.
  * Every command clears the stored rewrite rules, so the next page request rebuilds them from the
  * new state (this process booted with the old one).
  *
@@ -94,11 +101,21 @@ function cfpll_e2e_slug_objects(): array {
 }
 
 /**
- * Deletes every product and product category.
+ * Deletes every product and product category, and the pages created by `shared`.
  */
 function cfpll_e2e_slug_delete_objects(): void {
 	$objects = cfpll_e2e_slug_objects();
-	foreach ( $objects['posts'] as $id ) {
+	$pages   = get_posts(
+		array(
+			'post_type'   => 'page',
+			'post_status' => 'any',
+			'numberposts' => -1,
+			'fields'      => 'ids',
+			'lang'        => '',
+			'meta_key'    => '_cfpll_e2e_slug', // phpcs:ignore WordPress.DB.SlowDBQuery -- Test-only.
+		)
+	);
+	foreach ( array_merge( $objects['posts'], array_map( 'intval', (array) $pages ) ) as $id ) {
 		wp_delete_post( $id, true );
 	}
 	foreach ( $objects['terms'] as $id ) {
@@ -217,6 +234,83 @@ switch ( $cfpll_e2e_cmd ) {
 
 	case 'module':
 		cfpll_e2e_slug_setting( null, '1' === $cfpll_e2e_value );
+		break;
+
+	case 'share':
+		$cfpll_e2e_settings = get_option( 'cfpll_settings', array() );
+		$cfpll_e2e_settings = is_array( $cfpll_e2e_settings ) ? $cfpll_e2e_settings : array();
+		if ( '1' === $cfpll_e2e_value ) {
+			$cfpll_e2e_settings['slug']['share_slugs'] = true;
+		} else {
+			unset( $cfpll_e2e_settings['slug']['share_slugs'] );
+		}
+		update_option( 'cfpll_settings', $cfpll_e2e_settings );
+		break;
+
+	case 'shared':
+		$cfpll_e2e_pages = array();
+		foreach ( array(
+			'en' => 'Contact us',
+			'fr' => 'Nous contacter',
+		) as $cfpll_e2e_lang => $cfpll_e2e_title ) {
+			$cfpll_e2e_page = wp_insert_post(
+				array(
+					'post_type'    => 'page',
+					'post_name'    => 'cfpll-e2e-placeholder-' . $cfpll_e2e_lang,
+					'post_title'   => $cfpll_e2e_title,
+					'post_content' => $cfpll_e2e_title,
+					'post_status'  => 'publish',
+					'meta_input'   => array( '_cfpll_e2e_slug' => '1' ),
+				),
+				true
+			);
+			if ( is_wp_error( $cfpll_e2e_page ) ) {
+				WP_CLI::error( $cfpll_e2e_page->get_error_message() );
+			}
+			pll_set_post_language( $cfpll_e2e_page, $cfpll_e2e_lang );
+			$cfpll_e2e_pages[ $cfpll_e2e_lang ] = $cfpll_e2e_page;
+			pll_save_post_translations( $cfpll_e2e_pages );
+			wp_update_post(
+				array(
+					'ID'        => $cfpll_e2e_page,
+					'post_name' => 'contact',
+				)
+			);
+		}
+
+		$cfpll_e2e_terms = array();
+		foreach ( array(
+			'en' => array( 'Tables', 'chair' ),
+			'fr' => array( 'Tables FR', 'chaise' ),
+		) as $cfpll_e2e_lang => $cfpll_e2e_names ) {
+			// What Polylang's term form tells it: the language of the term being inserted.
+			$cfpll_e2e_known = static function ( $found ) use ( $cfpll_e2e_lang ) {
+				return $found instanceof PLL_Language ? $found : PLL()->model->get_language( $cfpll_e2e_lang );
+			};
+			add_filter( 'pll_inserted_term_language', $cfpll_e2e_known, 5 );
+			$cfpll_e2e_term = wp_insert_term( $cfpll_e2e_names[0], 'product_cat', array( 'slug' => 'tables' ) );
+			remove_filter( 'pll_inserted_term_language', $cfpll_e2e_known, 5 );
+			if ( is_wp_error( $cfpll_e2e_term ) ) {
+				WP_CLI::error( $cfpll_e2e_term->get_error_message() );
+			}
+			pll_set_term_language( (int) $cfpll_e2e_term['term_id'], $cfpll_e2e_lang );
+			$cfpll_e2e_terms[ $cfpll_e2e_lang ] = (int) $cfpll_e2e_term['term_id'];
+
+			$cfpll_e2e_product = get_posts(
+				array(
+					'post_type'   => 'product',
+					'name'        => $cfpll_e2e_names[1],
+					'numberposts' => 1,
+					'fields'      => 'ids',
+					'lang'        => '',
+				)
+			);
+			if ( array() === $cfpll_e2e_product ) {
+				WP_CLI::error( "Run setup first: no product {$cfpll_e2e_names[1]}." );
+			}
+			wp_set_object_terms( (int) $cfpll_e2e_product[0], array( $cfpll_e2e_terms[ $cfpll_e2e_lang ] ), 'product_cat', true );
+		}
+		pll_save_term_translations( $cfpll_e2e_terms );
 		break;
 
 	default:

@@ -105,6 +105,14 @@ Prefer these over anything else. Everything else goes through `src/Polylang/Adap
 ### Settings / admin
 `pll_settings_modules`, `pll_settings_tabs`, `pll_settings_active_tab_{tab}`, `pll_admin_current_language`, `pll_can_display_notice`. `PLL_Settings_Sync::list_metas_to_sync()` (`modules/sync/settings-sync.php:101-115`) defines the 11 keys stored in `PLL()->options['sync']` (`Options/Business/Sync.php`).
 
+### Site Health
+`PLL_Admin_Site_Health` (`src/modules/site-health/admin-site-health.php`) is built only in the admin context when languages exist (`modules/site-health/load.php:12`). It hooks:
+- `debug_information` (priority 15): Info sections for Polylang's options, one per language, and warnings (posts and terms without a language, `wpml-config.xml` files, SimpleXML, network activation).
+- `site_status_tests`: one `direct` test, `pll_homepage` ("Homepage translated"), added only when `show_on_front` is `page` and `page_on_front` is an existing post. It is `critical` when the static front page is missing a translation.
+- `site_status_test_php_modules`: requires `simplexml`.
+
+It does not fetch pages and has no test on hreflang, canonical or `<html lang>`.
+
 ## What free Polylang already does (do not rebuild)
 - **Sync options** (`options['sync']`): `taxonomies`, `post_meta`, `comment_status`, `ping_status`, `sticky_posts`, `post_date`, `post_format`, `post_parent`, `_wp_page_template`, `menu_order`, `_thumbnail_id` (featured image). Applied when a translation is created and on every save (`modules/sync/`).
 - **Media translations** with alt text copied on creation (when `media_support` is on).

@@ -10,7 +10,7 @@ This plan follows the product brief; where it differs from earlier answers, the 
 ### Decisions
 - **Name:** display "Companion for Polylang", slug `companion-for-polylang`. WordPress.org does not accept plugin names/slugs that *start* with another product's trademark, so "Polylang Toolkit" would be renamed in review; the "… for Polylang" form is accepted and still credits Polylang. Renamed from "Toolkit for Polylang" on 2026-11-29 because another WordPress.org plugin (`duplicate-content-addon-for-polylang`, 10,000+ installs) already uses that display name.
 - **Release:** WordPress.org (per brief) → code follows the plugin guidelines and Plugin Check from day one; updates come from wordpress.org (no custom updater). GitHub hosts code, issues and the public roadmap.
-- **Floor:** PHP 8.1+, WordPress 6.8+, free Polylang (minimum = current stable minor at M0, one constant). Runtime dependency check, not the `Requires Plugins` header (that header is tied to the free slug and would block sites that move to Pro).
+- **Floor:** PHP 8.3+, WordPress 6.8+, free Polylang (minimum = current stable minor at M0, one constant). Runtime dependency check, not the `Requires Plugins` header (that header is tied to the free slug and would block sites that move to Pro).
 - **Free forever** core; monetization decided later.
 
 ### Changes from the earlier draft
@@ -50,6 +50,7 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 | DUP | Content duplication | One-click "Duplicate content to translation" when creating a language version: title, content, excerpt (+ featured image and selected meta only where Polylang's sync is off) | Media/linked-post IDs inside blocks swapped for their translations; block + classic editor; no double copy with Polylang sync |
 | SYNC | Basic synchronization | Per-field rules after the initial copy: choose individual custom fields (and optionally per post type) to keep synced, beyond Polylang's all-or-nothing options | Clear UI showing what syncs and from where; recursion guard; never touches status/slug/language |
 | MEDIA | Improved media | Copy/translate title, alt, caption, description to media translations; option to auto-create media translations on upload; bulk "create missing media translations" | Only when Polylang media support is on; no duplicate files on disk |
+| HEALTH | Multilingual health check | Two Site Health tests (and a panel on the Companion page) that fetch a sample of the site's own pages and report hreflang, canonical and `<html lang>` problems; Polylang's own Site Health only checks front-page translation | Read-only, on by default; never repeats `pll_homepage`; plain-language issues with the URL; no front-end cost |
 | COMPAT | Compatibility | Works alongside AutoPoly, EPICWP AI, PolyTranslate AI, Yoast SEO, Rank Math | Duplication/sync don't overwrite AI-translated content; documented hooks so AI add-ons can trigger after our duplicate |
 
 **Phase 2:** string translation management, basic XLIFF export/import, bulk create translations for CPTs/taxonomies, translation status / missing-translation report, page builder + ACF compatibility, optional machine translation (Google/Gemini, own API key).
@@ -59,7 +60,7 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 ### Milestones (each task = one PR)
 - **M0 Foundation (done):** free-Polylang capability inventory (`docs/polylang-api.md`), scaffold, tooling, wp-env, CI, AGENTS.md, spec drafts, settings page, module registry, dependency/Pro detection, uninstall.
 - **M0.5 Hardening (in progress):** see the checklist below.
-- **M1 DUP → M2a SLUG base slugs → M2b SLUG shared slugs → M3 MEDIA → M4 SYNC → M5 COMPAT pass.** MEDIA comes before SYNC: it is simpler, and DUP's media replacement is only useful once media translations exist. Translatable archive/author/search/feed bases move to Phase 2.
+- **M1 DUP → M2a SLUG base slugs → M2b SLUG shared slugs → M3 MEDIA → M4 SYNC → M5 COMPAT pass.** MEDIA comes before SYNC: it is simpler, and DUP's media replacement is only useful once media translations exist. HEALTH (added 2026-12-10) ships next to M2a, so users can confirm that translated slugs reach hreflang and canonicals. Translatable archive/author/search/feed bases move to Phase 2.
 - **Releases:** tag `0.1.0` on GitHub after M1 so test users have something to install. Submit to WordPress.org after M2a, not at 1.0: review takes weeks and the name is the known risk.
 - **M6 Release 1.0:** readme with FAQ + non-affiliation disclaimer, screenshots, `.pot`.
 - In parallel (you, not agents): validate Phase 1 with 5–10 free-Polylang users before M6.
@@ -90,7 +91,7 @@ Gates 7, 8, 11 and 12 are PHPUnit groups. A group with no test reports **N/A**, 
 
 | # | Gate | Tool | Pass bar |
 |---|---|---|---|
-| 1 | Coding standards | PHPCS + WPCS 3 + PHPCompatibilityWP (8.1-) | 0 errors/warnings |
+| 1 | Coding standards | PHPCS + WPCS 3 + PHPCompatibilityWP (8.3-) | 0 errors/warnings |
 | 2 | Static analysis | PHPStan + phpstan-wordpress + Polylang/Yoast stubs (hand-written minimal stubs in `tests/stubs/` allowed, e.g. Rank Math) | level 8, no baseline growth |
 | 3 | Integration tests | PHPUnit in wp-env with real free Polylang (+ Yoast / Rank Math where needed) | 100% pass |
 | 4 | Coverage | PHPUnit on `src/` | ≥ 80% lines (enforced from M0); "never drops vs `main`" enforced from M1 via `check-coverage.mjs --baseline` |
@@ -99,7 +100,7 @@ Gates 7, 8, 11 and 12 are PHPUnit groups. A group with no test reports **N/A**, 
 | 7 | URL/SEO output | PHPUnit/Playwright | every translated URL resolves (200), old URL 301s; hreflang reciprocal, absolute, unique, one set per page; canonical self-references; sitemaps valid XML with translated URLs |
 | 8 | Coexistence | PHPUnit | with Polylang sync options on: no duplicate meta; `POLYLANG_PRO` defined → overlapping modules off; Polylang inactive → no fatal (M0); no duplicate meta and "all modules off → output identical to no plugin" enforced from M1, when the first module ships |
 | 9 | AI add-on compat | CI job per listed AI add-on (free versions) + PHPUnit hook contract | activates next to Companion with no PHP notice from us; `cfpll_after_duplicate` fires with the documented arguments. Their own translate flows need paid API keys and are not run. |
-| 10 | Compatibility matrix | GitHub Actions | PHP 8.1/8.3/8.4 × WP 6.8/latest/trunk × Polylang min/latest |
+| 10 | Compatibility matrix | GitHub Actions | PHP 8.3/8.4 × WP 6.8/latest/trunk × Polylang min/latest |
 | 11 | Performance | PHPUnit | front page adds ≤ 2 DB queries; no autoloaded option > 10 KB |
 | 12 | Security | PHPCS security sniffs + tests | nonce + capability on every write; output escaped; input sanitized |
 | 13 | i18n + a11y | `wp i18n make-pot` diff + axe in Playwright on settings pages | no untranslatable strings; 0 serious axe issues |
@@ -110,4 +111,4 @@ Gates 7, 8, 11 and 12 are PHPUnit groups. A group with no test reports **N/A**, 
 - `npx wp-env start && bin/benchmark` passes on the M0 skeleton (all modules off) before feature work.
 - Seed check: `bin/benchmark-selftest` (M0.5) applies known-bad patches and confirms each fails its declared gate.
 - Per milestone manual smoke on wp-env: Polylang + Companion, EN/FR/NE, run the module's flow in block and classic editors; check URLs, hreflang and sitemaps with Yoast, then Rank Math.
-- Before 1.0: release zip on clean WP 6.8/PHP 8.1 and latest WP/PHP 8.4; Plugin Check clean; feedback from 5–10 real users addressed.
+- Before 1.0: release zip on clean WP 6.8/PHP 8.3 and latest WP/PHP 8.4; Plugin Check clean; feedback from 5–10 real users addressed.

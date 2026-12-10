@@ -210,6 +210,8 @@ final class DupModule implements ModuleInterface {
 			|| $source->post_type !== $post->post_type
 			|| ! pll_is_translated_post_type( $source->post_type )
 			|| ! current_user_can( 'read_post', $source->ID )
+			// read_post ignores the post password, so a protected source needs edit_post (DUP-14).
+			|| ( '' !== $source->post_password && ! current_user_can( 'edit_post', $source->ID ) )
 			|| '' === $data['new_lang']
 		) {
 			return false;

@@ -1,6 +1,7 @@
 <?php
 /**
- * Per-field sync rules: sanitizing saved input and reading stored rules (docs/specs/sync.md).
+ * Per-field sync rules: sanitizing saved input and reading stored rules (docs/specs/sync.md,
+ * docs/specs/sync-seo.md).
  *
  * @package CompanionForPolylang
  */
@@ -49,6 +50,30 @@ final class Rules {
 	);
 
 	/**
+	 * Yoast SEO and Rank Math fields that hold one language's SEO text or canonical URL (SYNC-11).
+	 */
+	public const SEO_KEYS = array(
+		'_yoast_wpseo_title',
+		'_yoast_wpseo_metadesc',
+		'_yoast_wpseo_focuskw',
+		'_yoast_wpseo_canonical',
+		'_yoast_wpseo_bctitle',
+		'_yoast_wpseo_opengraph-title',
+		'_yoast_wpseo_opengraph-description',
+		'_yoast_wpseo_twitter-title',
+		'_yoast_wpseo_twitter-description',
+		'rank_math_title',
+		'rank_math_description',
+		'rank_math_focus_keyword',
+		'rank_math_canonical_url',
+		'rank_math_breadcrumb_title',
+		'rank_math_facebook_title',
+		'rank_math_facebook_description',
+		'rank_math_twitter_title',
+		'rank_math_twitter_description',
+	);
+
+	/**
 	 * Whether a meta key may never be the key of a rule.
 	 *
 	 * @param string $key Meta key.
@@ -58,7 +83,17 @@ final class Rules {
 	}
 
 	/**
-	 * Clean rules from raw tab input (SYNC-08). Rejected blocked keys are reported with add_settings_error().
+	 * Whether a meta key is a per-language SEO field, which may never be the key of a rule (SYNC-11).
+	 *
+	 * @param string $key Meta key.
+	 */
+	public static function is_seo_key( string $key ): bool {
+		return in_array( $key, self::SEO_KEYS, true );
+	}
+
+	/**
+	 * Clean rules from raw tab input (SYNC-08, SYNC-11). Rejected blocked and SEO keys are reported with
+	 * add_settings_error().
 	 *
 	 * @param mixed   $input    Raw `rules` value.
 	 * @param Adapter $polylang Polylang adapter.
@@ -82,6 +117,10 @@ final class Rules {
 			}
 			if ( self::is_blocked( $key ) ) {
 				self::report_blocked( $key );
+				continue;
+			}
+			if ( self::is_seo_key( $key ) ) {
+				self::report_seo_key( $key );
 				continue;
 			}
 
@@ -110,8 +149,8 @@ final class Rules {
 	}
 
 	/**
-	 * Stored rules in their clean shape, for use at runtime. Rows that are not well-formed, and blocked
-	 * keys, are skipped; nothing is reported.
+	 * Stored rules in their clean shape, for use at runtime. Rows that are not well-formed, blocked
+	 * keys and SEO keys (SYNC-12) are skipped; nothing is reported.
 	 *
 	 * @param mixed $stored Stored `rules` value.
 	 * @return array<int, array{key: string, post_type: string, source: string}>
@@ -122,7 +161,7 @@ final class Rules {
 		}
 		$rules = array();
 		foreach ( $stored as $row ) {
-			if ( ! is_array( $row ) || ! isset( $row['key'] ) || ! is_string( $row['key'] ) || '' === $row['key'] || self::is_blocked( $row['key'] ) ) {
+			if ( ! is_array( $row ) || ! isset( $row['key'] ) || ! is_string( $row['key'] ) || '' === $row['key'] || self::is_blocked( $row['key'] ) || self::is_seo_key( $row['key'] ) ) {
 				continue;
 			}
 			$rules[] = array(
@@ -149,6 +188,26 @@ final class Rules {
 			sprintf(
 				/* translators: %s: a custom field (meta) key. */
 				__( 'The custom field "%s" cannot be synced: WordPress, Polylang or Companion manages it. The rule was not saved.', 'companion-for-polylang' ),
+				$key
+			)
+		);
+	}
+
+	/**
+	 * Reports a rejected SEO key on the settings screen (SYNC-11).
+	 *
+	 * @param string $key SEO meta key.
+	 */
+	private static function report_seo_key( string $key ): void {
+		if ( ! function_exists( 'add_settings_error' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/template.php';
+		}
+		add_settings_error(
+			Options::OPTION_NAME,
+			'cfpll-sync-seo-' . md5( $key ),
+			sprintf(
+				/* translators: %s: a custom field (meta) key. */
+				__( 'The custom field "%s" holds the SEO title, description, keyword or canonical URL of one language, so each translation keeps its own. The rule was not saved.', 'companion-for-polylang' ),
 				$key
 			)
 		);
