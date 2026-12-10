@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  * Two Site Health tests that fetch a sample of the site's own pages and report hreflang, canonical and
  * language problems, the last result in the Info tab, and a panel with a "Check now" button on the Modules tab.
  *
- * register() only adds hooks: no query and no HTTP request happen until a hook below runs.
+ * Registering only adds hooks: no query and no HTTP request happen until a hook below runs.
  */
 final class HealthModule implements EnabledByDefault {
 

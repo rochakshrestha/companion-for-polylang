@@ -134,7 +134,9 @@ final class Scanner {
 	/**
 	 * Whether a fetched page could not be checked: a request error or a server error.
 	 *
-	 * @param Page $page Page.
+	 * @param array $page Page.
+	 *
+	 * @phpstan-param Page $page
 	 */
 	public static function failed( array $page ): bool {
 		return '' !== $page['error'] || $page['code'] >= 500;

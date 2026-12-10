@@ -52,8 +52,10 @@ final class Report {
 	 * The Site Health result of a test.
 	 *
 	 * @param string $test Test name.
-	 * @param Scan   $scan Scan.
+	 * @param array  $scan Scan.
 	 * @return array<string, mixed> The Site Health keys, plus `issues`, `more` and `pages` for store() (see for_site_health()).
+	 *
+	 * @phpstan-param Scan $scan
 	 */
 	public static function result( string $test, array $scan ): array {
 		$failed = self::failures( $scan );
@@ -308,8 +310,10 @@ final class Report {
 	/**
 	 * An issue list, escaped.
 	 *
-	 * @param list<Issue> $issues Issues to list.
-	 * @param int         $more   How many more were found.
+	 * @param array $issues Issues to list.
+	 * @param int   $more   How many more were found.
+	 *
+	 * @phpstan-param list<Issue> $issues
 	 */
 	private static function issue_list( array $issues, int $more ): string {
 		if ( empty( $issues ) ) {
@@ -360,8 +364,10 @@ final class Report {
 	/**
 	 * One "could not be checked" issue per page whose fetch failed.
 	 *
-	 * @param Scan $scan Scan.
+	 * @param array $scan Scan.
 	 * @return list<Issue>
+	 *
+	 * @phpstan-param Scan $scan
 	 */
 	private static function failures( array $scan ): array {
 		$out = array();
@@ -390,8 +396,10 @@ final class Report {
 	/**
 	 * Sampled pages that answered with a page, by URL.
 	 *
-	 * @param Scan $scan Scan.
+	 * @param array $scan Scan.
 	 * @return array<string, Page>
+	 *
+	 * @phpstan-param Scan $scan
 	 */
 	private static function checked_pages( array $scan ): array {
 		$out = array();
@@ -417,8 +425,10 @@ final class Report {
 	/**
 	 * Issues of `cfpll_hreflang`, in sample order.
 	 *
-	 * @param Scan $scan Scan.
+	 * @param array $scan Scan.
 	 * @return list<Issue>
+	 *
+	 * @phpstan-param Scan $scan
 	 */
 	private static function hreflang_issues( array $scan ): array {
 		$out = array();
@@ -456,10 +466,13 @@ final class Report {
 	/**
 	 * Issues of one hreflang link on a page.
 	 *
-	 * @param Scan                             $scan Scan.
-	 * @param string                           $url  Page URL.
-	 * @param array{code: string, href: string} $alt  The link.
+	 * @param array  $scan Scan.
+	 * @param string $url  Page URL.
+	 * @param array  $alt  The link.
 	 * @return list<Issue>
+	 *
+	 * @phpstan-param Scan $scan
+	 * @phpstan-param array{code: string, href: string} $alt
 	 */
 	private static function alternate_issues( array $scan, string $url, array $alt ): array {
 		$code      = $alt['code'];
@@ -584,8 +597,10 @@ final class Report {
 	/**
 	 * Issues of `cfpll_canonical`, in sample order.
 	 *
-	 * @param Scan $scan Scan.
+	 * @param array $scan Scan.
 	 * @return list<Issue>
+	 *
+	 * @phpstan-param Scan $scan
 	 */
 	private static function canonical_issues( array $scan ): array {
 		$out       = array();
@@ -680,8 +695,10 @@ final class Report {
 	/**
 	 * Whether a URL is on the scheme and host of a language home.
 	 *
-	 * @param Scan   $scan Scan.
+	 * @param array  $scan Scan.
 	 * @param string $url  URL.
+	 *
+	 * @phpstan-param Scan $scan
 	 */
 	private static function on_site( array $scan, string $url ): bool {
 		$origin = Scanner::origin( $url );
