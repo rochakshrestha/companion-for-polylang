@@ -55,8 +55,16 @@ export async function locs( request: import( '@playwright/test' ).APIRequestCont
 			const r = await request.get( probe, { maxRedirects: 0 } );
 			probes.push( `${ probe }=${ r.status() } ${ r.headers().location ?? '' }` );
 		}
+		const home = await ( await request.get( '/en/' ) ).text();
+		const marker = /Rank Math/i.test( home ) ? 'yes' : 'no';
+		let active = '?';
+		try {
+			active = wpCli( 'eval', 'echo class_exists( "RankMath\\\\Helper" ) ? ( RankMath\\Helper::is_module_active( "sitemap" ) ? "sitemap-active" : "sitemap-inactive" ) : "no-helper";' );
+		} catch {
+			active = 'eval failed';
+		}
 		const body = ( await response.text() ).replace( /\s+/g, ' ' ).slice( 0, 200 );
-		throw new Error( `${ path } answered ${ response.status() }; probes: ${ probes.join( ' | ' ) }; body: ${ body }; permalinks: ${ wpCli( 'option', 'get', 'permalink_structure' ) }; headers: ${ JSON.stringify( response.headers() ).slice( 0, 300 ) }` );
+		throw new Error( `${ path } answered ${ response.status() }; probes: ${ probes.join( ' | ' ) }; body: ${ body }; rankmath-in-home-html: ${ marker }; cli: ${ active }; permalinks: ${ wpCli( 'option', 'get', 'permalink_structure' ) }; headers: ${ JSON.stringify( response.headers() ).slice( 0, 300 ) }` );
 	}
 	expect( response.status(), path ).toBe( 200 );
 	const xml = await response.text();
