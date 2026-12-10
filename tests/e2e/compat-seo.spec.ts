@@ -52,3 +52,39 @@ test.describe( 'COMPAT-06 Yoast SEO', () => {
 		}
 	} );
 } );
+
+test.describe( 'COMPAT-07 Rank Math', () => {
+	test.beforeAll( () => {
+		slugSite( 'setup' );
+		seoBases( 'bases_off' );
+		seoActivate( 'rankmath' );
+	} );
+	test.afterAll( () => {
+		seoDeactivate( 'rankmath' );
+		slugSite( 'teardown' );
+	} );
+
+	test( 'COMPAT-07 @seo Rank Math canonicals and cached sitemaps carry the translated URLs after the bases are saved', async ( { page, request } ) => {
+		// Generate and cache Rank Math's sitemaps with the registered-base URLs first.
+		await locs( request, '/sitemap_index.xml' );
+		await locs( request, '/product-sitemap.xml' );
+		await locs( request, '/product_cat-sitemap.xml' );
+
+		seoBases( 'bases_on' );
+
+		for ( const path of [ URLS.product.fr, URLS.term.fr ] ) {
+			await page.goto( path );
+			await expect( page.locator( 'link[rel="canonical"]' ), `${ path } canonical` ).toHaveAttribute( 'href', abs( baseURL(), path ) );
+			await expect( page.locator( 'link[rel="canonical"]' ) ).toHaveCount( 1 );
+		}
+
+		// No cache is cleared by the test: whatever Rank Math serves now is what a visitor gets.
+		const products = await locs( request, '/product-sitemap.xml' );
+		expect( products ).toContain( abs( baseURL(), URLS.product.fr ) );
+		const terms = await locs( request, '/product_cat-sitemap.xml' );
+		expect( terms ).toContain( abs( baseURL(), URLS.term.fr ) );
+		for ( const url of [ ...products, ...terms ] ) {
+			expect( url, 'no registered-base URL for French' ).not.toMatch( /\/fr\/(products|product-category)\// );
+		}
+	} );
+} );
