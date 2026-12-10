@@ -16,14 +16,13 @@ Companion for Polylang is a free add-on for the free Polylang plugin. Each featu
 
 **This plugin is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.** For official premium support and advanced features, see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-This early version has four modules, all off until you switch them on under Languages > Companion:
+There are five modules, each with its own switch under Languages > Companion. The multilingual health check is on from the start, because it only reads your pages. The other four stay off until you switch them on:
 
 * **Content duplication.** When you click Polylang's "+" to add a translation, the new post opens with the original's title, content and excerpt. Images, galleries, synced patterns and links to your own posts point to their translations where those exist. Works in the block and the classic editor.
 * **Improved media.** Edits to an image's title, alt text, caption or description carry over to its translations that still have the old value. Optionally, new uploads get a translation in every language, and a bulk action creates the missing ones for existing media. Needs Polylang's media translation turned on.
 * **Basic synchronization.** Choose single custom fields to keep the same across translations, such as a price, a phone number or opening hours, for every translated post type or just one, and from every language or just one. Polylang's own "Custom fields" sync copies all of them or none; this lets you pick. Hidden fields like `_price` work too. The Sync tab shows what syncs and from where. SEO titles, descriptions, focus keywords and canonical URLs from Yoast SEO and Rank Math can't be synced, so each translation keeps its own.
-* **Translated URL slugs.** Give each translated post type and taxonomy its own base in every language, so French products live under `/fr/produits/` next to `/en/products/`. Links, the language switcher, hreflang, canonical links and WordPress sitemaps use the translated URLs, and old URLs redirect to the new ones. Works with Polylang's directory URL mode (`/fr/`). You can also choose what the hreflang `x-default` points to.
-
-Planned: translations that share the same slug.
+* **Translated URL slugs.** Give each translated post type and taxonomy its own base in every language, so French products live under `/fr/produits/` next to `/en/products/`. Links, the language switcher, hreflang, canonical links and WordPress sitemaps use the translated URLs, and old URLs redirect to the new ones. Works with Polylang's directory URL mode (`/fr/`). You can also choose what the hreflang `x-default` points to. Optionally, translations can keep the same slug, such as `/en/contact/` and `/fr/contact/` (see the FAQ).
+* **Multilingual health check.** Adds two tests to Tools > Site Health. They fetch a small sample of your pages as a visitor would, and report in plain words, with the URL, when a page has more than one set of hreflang links, when a translation does not link back, when a link leads nowhere, or when the canonical link or page language contradicts the page's language. The Companion page shows the same result, with a "Check now" button. It only reads your pages and never changes them.
 
 == Installation ==
 
@@ -48,10 +47,38 @@ Companion does not translate anything itself, and it is built to leave an add-on
 
 For add-on authors: the action `cfpll_after_duplicate( $source_id, $target_id, $lang )` fires once a new translation was filled, and the filter `cfpll_duplicate_field( $value, $field, $source_id, $target_id, $lang )` changes the text copied into the title, content or excerpt before the editor opens (return an empty string to leave a field empty). Both run only while content duplication is on.
 
+= Can translations share the same slug? =
+Yes, with "Shared slugs" in the Translated URL slugs tab. A page and its translation can then both be called `contact`, at `/en/contact/` and `/fr/contact/`. Good to know:
+
+* It needs Polylang's directory URL mode (`/fr/`), like the rest of the module.
+* It applies to posts, pages and terms saved from then on. Slugs that were already made unique, such as `contact-2`, are not renamed.
+* Posts, pages and other non-hierarchical post types can share slugs, but not media. Other hierarchical post types keep WordPress's usual `-2`.
+* Two posts in the same language still get different slugs.
+* Switching it off renames nothing, so a page that shares its slug with a translation may then open in only one of the languages until you give it a slug of its own.
+
+= What happens when I switch a module off? =
+It stops working from that moment. What it already did stays: a translation it filled keeps its content, and a synced field keeps its value. With Translated URL slugs off, links and URLs go back to Polylang's, and translated URLs stop working. Deleting the plugin removes Companion's own settings and data and leaves your content alone.
+
+= Does the health check slow down my site? =
+No. It does not run when visitors load your pages. It runs when you open Tools > Site Health or click "Check now", and in WordPress's weekly Site Health check. Each run fetches a small sample of your pages.
+
 = Is it affiliated with Polylang? =
 No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 
+== Screenshots ==
+
+1. The Companion page: one switch per module, and the result of the multilingual check.
+2. A new French translation opened with Polylang's "+", already filled with the English title and content.
+3. Translated URL slugs: a base for categories and tags in each language, the hreflang x-default choice and shared slugs.
+4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
+
 == Changelog ==
+
+= Unreleased =
+* New: Translated URL slugs module. Each translated post type and taxonomy can have its own base in every language, used in links, the language switcher, hreflang, canonical links and sitemaps. Old URLs redirect to the translated ones. You can choose what the hreflang x-default points to.
+* New: Shared slugs, an option of Translated URL slugs. Translations can keep the same slug, such as /en/contact/ and /fr/contact/.
+* New: Multilingual health check module, on by default. Two Site Health tests report hreflang, canonical and page-language problems on a sample of your pages.
+* New: Content duplication keeps a title, content or excerpt that another plugin supplied first, and the filter cfpll_duplicate_field lets add-ons change the copied text.
 
 = 0.3.0 =
 * Security: Content duplication no longer copies a password-protected post into a new translation for a user who cannot edit that post. Before, any user who could start a translation (a contributor, for example) could see the protected content in their new draft.

@@ -4,6 +4,7 @@
 /build
 /dist
 /docs
+/.wordpress-org
 /node_modules
 /tests
 /vendor

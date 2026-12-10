@@ -1,0 +1,619 @@
+# Copyright (C) 2026 Rochak Shrestha
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-10T19:41:55+00:00\n"
+"Project-Id-Version: Companion for Polylang 0.3.1-dev\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
+"X-Domain: companion-for-polylang\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+#: companion-for-polylang.php:9
+#: src/Admin/Settings.php:59
+#: src/Admin/Settings.php:151
+#: src/Modules/Health/Report.php:128
+msgid "Companion for Polylang"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: companion-for-polylang.php:10
+msgid "https://github.com/rochakshrestha/companion-for-polylang"
+msgstr ""
+
+#. Description of the plugin
+#: companion-for-polylang.php:11
+msgid "Essential extras for free Polylang: translated slugs, content duplication, field sync and better media handling. Not affiliated with WP SYNTEX / Polylang."
+msgstr ""
+
+#. Author of the plugin
+#: companion-for-polylang.php:15
+msgid "Rochak Shrestha"
+msgstr ""
+
+#. translators: 1: required PHP version, 2: current PHP version.
+#: companion-for-polylang.php:40
+#, php-format
+msgid "Companion for Polylang needs PHP %1$s or newer. This site runs PHP %2$s, so the plugin is not active."
+msgstr ""
+
+#: src/Admin/Notices.php:55
+msgid "Companion for Polylang is the new name of Toolkit for Polylang, which is still active. Your settings have moved to Companion for Polylang. Deactivate and delete Toolkit for Polylang; until then Companion for Polylang stays paused so the two do not run twice."
+msgstr ""
+
+#: src/Admin/Notices.php:60
+msgid "Companion for Polylang needs the free Polylang plugin. Install and activate Polylang to use it."
+msgstr ""
+
+#. translators: %s: minimum Polylang version.
+#: src/Admin/Notices.php:67
+#, php-format
+msgid "Companion for Polylang needs Polylang %s or newer. Please update Polylang; it is paused until then."
+msgstr ""
+
+#. translators: %s: comma-separated list of module names.
+#: src/Admin/Notices.php:79
+#, php-format
+msgid "Polylang Pro is active, so these Companion for Polylang modules are switched off to avoid conflicts. Use the matching Polylang Pro features instead: %s"
+msgstr ""
+
+#: src/Admin/Settings.php:60
+msgid "Companion"
+msgstr ""
+
+#: src/Admin/Settings.php:135
+msgid "Settings"
+msgstr ""
+
+#: src/Admin/Settings.php:155
+msgid "Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang."
+msgstr ""
+
+#: src/Admin/Settings.php:158
+msgid "Official Polylang documentation"
+msgstr ""
+
+#: src/Admin/Settings.php:160
+msgid "For official premium support and advanced features, see Polylang Pro"
+msgstr ""
+
+#: src/Admin/Settings.php:184
+#: src/Admin/Settings.php:217
+msgid "Modules"
+msgstr ""
+
+#: src/Admin/Settings.php:189
+msgid "Companion settings"
+msgstr ""
+
+#: src/Admin/Settings.php:220
+msgid "No modules are available yet."
+msgstr ""
+
+#: src/Admin/Settings.php:246
+msgid "Off while Polylang Pro is active."
+msgstr ""
+
+#: src/Admin/Settings.php:274
+msgid "This module is off while Polylang Pro is active, because Polylang Pro has a similar feature. Its settings are kept."
+msgstr ""
+
+#: src/Admin/Settings.php:276
+msgid "This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab."
+msgstr ""
+
+#: src/Modules/Dup/DupModule.php:66
+msgid "Content duplication"
+msgstr ""
+
+#: src/Modules/Dup/DupModule.php:73
+msgid "Fills a new translation with the title, content and excerpt of the original, with images and links pointing to their translations."
+msgstr ""
+
+#: src/Modules/Health/HealthModule.php:41
+msgid "Multilingual health check"
+msgstr ""
+
+#: src/Modules/Health/HealthModule.php:48
+msgid "Adds two tests to Tools → Site Health that fetch a sample of your pages and report hreflang, canonical and page-language problems. It only reads your pages."
+msgstr ""
+
+#: src/Modules/Health/HealthModule.php:169
+msgid "Sorry, you are not allowed to run the multilingual check."
+msgstr ""
+
+#: src/Modules/Health/Report.php:47
+msgid "Language alternate links (hreflang)"
+msgstr ""
+
+#: src/Modules/Health/Report.php:48
+msgid "Canonical links and page languages"
+msgstr ""
+
+#: src/Modules/Health/Report.php:67
+msgid "Some pages could not be checked"
+msgstr ""
+
+#: src/Modules/Health/Report.php:71
+msgid "Some language alternate links (hreflang) need attention"
+msgstr ""
+
+#: src/Modules/Health/Report.php:72
+msgid "Some canonical links or page languages need attention"
+msgstr ""
+
+#: src/Modules/Health/Report.php:75
+msgid "The multilingual check stopped early"
+msgstr ""
+
+#: src/Modules/Health/Report.php:79
+msgid "Language alternate links (hreflang) are set correctly"
+msgstr ""
+
+#: src/Modules/Health/Report.php:80
+msgid "Canonical links and page languages match"
+msgstr ""
+
+#: src/Modules/Health/Report.php:85
+msgid "Companion for Polylang fetched a sample of your pages as a logged-out visitor and checked their language alternate links (hreflang): one set per page, each page listing itself, every alternate linking back, and every target answering without a redirect or a request not to be indexed."
+msgstr ""
+
+#: src/Modules/Health/Report.php:86
+msgid "Companion for Polylang fetched a sample of your pages as a logged-out visitor and checked that each page's canonical link points to itself and that its language attribute matches its language."
+msgstr ""
+
+#: src/Modules/Health/Report.php:89
+msgid "None of the language home pages could be fetched, so nothing else was checked. Your site may block requests to itself (loopback requests), for example with HTTP authentication or a firewall. See the \"Loopback request\" test in Tools → Site Health."
+msgstr ""
+
+#. translators: %d: seconds.
+#: src/Modules/Health/Report.php:95
+#, php-format
+msgid "The check stopped early because the site answered too slowly: no page is fetched more than %d seconds after the check began."
+msgstr ""
+
+#. translators: %d: maximum number of pages.
+#: src/Modules/Health/Report.php:104
+#, php-format
+msgid "The check was limited to %d pages."
+msgstr ""
+
+#. translators: %d: number of pages.
+#: src/Modules/Health/Report.php:112
+#, php-format
+msgid "%d page checked."
+msgid_plural "%d pages checked."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/Health/Report.php:121
+msgid "Google Search Central: tell Google about localized versions of your page"
+msgstr ""
+
+#: src/Modules/Health/Report.php:218
+#: src/Modules/Health/Report.php:301
+msgid "Not run yet"
+msgstr ""
+
+#. translators: %s: date and time.
+#: src/Modules/Health/Report.php:225
+#, php-format
+msgid "Last run: %s"
+msgstr ""
+
+#. translators: %d: number of pages.
+#: src/Modules/Health/Report.php:230
+#, php-format
+msgid "Pages checked: %d"
+msgstr ""
+
+#: src/Modules/Health/Report.php:249
+msgid "Companion for Polylang: multilingual check"
+msgstr ""
+
+#: src/Modules/Health/Report.php:250
+msgid "The last result of each multilingual check, as shown in the Status tab."
+msgstr ""
+
+#: src/Modules/Health/Report.php:264
+msgid "Multilingual check"
+msgstr ""
+
+#: src/Modules/Health/Report.php:266
+msgid "The multilingual check finished."
+msgstr ""
+
+#: src/Modules/Health/Report.php:268
+msgid "Fetches a sample of your pages as a logged-out visitor and checks their hreflang links, canonical links and page languages. It only reads your pages."
+msgstr ""
+
+#: src/Modules/Health/Report.php:278
+msgid "Good:"
+msgstr ""
+
+#: src/Modules/Health/Report.php:278
+msgid "Recommended:"
+msgstr ""
+
+#. translators: 1: date and time, 2: number of pages.
+#: src/Modules/Health/Report.php:286
+#, php-format
+msgid "Last run: %1$s. Pages checked: %2$d."
+msgstr ""
+
+#: src/Modules/Health/Report.php:299
+msgid "Check now"
+msgstr ""
+
+#: src/Modules/Health/Report.php:303
+msgid "Open Tools → Site Health"
+msgstr ""
+
+#. translators: %d: number of issues not listed.
+#: src/Modules/Health/Report.php:341
+#, php-format
+msgid "and %d more issue"
+msgid_plural "and %d more issues"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: error message.
+#: src/Modules/Health/Report.php:383
+#, php-format
+msgid "This page could not be checked: %s"
+msgstr ""
+
+#. translators: %d: HTTP status code.
+#: src/Modules/Health/Report.php:388
+#, php-format
+msgid "This page could not be checked: the server answered with an error (HTTP %d)."
+msgstr ""
+
+#: src/Modules/Health/Report.php:442
+msgid "This page has more than one x-default hreflang link."
+msgstr ""
+
+#: src/Modules/Health/Report.php:446
+msgid "This page has more than one set of hreflang links, so search engines may ignore them. Another plugin or the theme probably adds its own."
+msgstr ""
+
+#: src/Modules/Health/Report.php:456
+msgid "This page does not list itself in its hreflang links."
+msgstr ""
+
+#. translators: %s: hreflang code.
+#: src/Modules/Health/Report.php:488
+#, php-format
+msgid "The hreflang language code \"%s\" is not valid. Use a language code such as \"fr\" or \"fr-CA\", or \"x-default\"."
+msgstr ""
+
+#. translators: %s: the href of the link.
+#: src/Modules/Health/Report.php:498
+#, php-format
+msgid "The hreflang link \"%s\" is not absolute. Search engines need the full URL, with the scheme and the domain."
+msgstr ""
+
+#. translators: %s: URL.
+#: src/Modules/Health/Report.php:509
+#, php-format
+msgid "The hreflang link to %s points to another site."
+msgstr ""
+
+#. translators: 1: URL, 2: URL it redirects to.
+#: src/Modules/Health/Report.php:527
+#, php-format
+msgid "The hreflang link to %1$s redirects to %2$s. Link to the final address."
+msgstr ""
+
+#. translators: %s: URL.
+#: src/Modules/Health/Report.php:533
+#, php-format
+msgid "The hreflang link to %s redirects. Link to the final address."
+msgstr ""
+
+#. translators: 1: URL, 2: HTTP status code.
+#: src/Modules/Health/Report.php:545
+#, php-format
+msgid "The hreflang link to %1$s returns an error (HTTP %2$d)."
+msgstr ""
+
+#. translators: %s: URL.
+#: src/Modules/Health/Report.php:557
+#, php-format
+msgid "The hreflang link to %s goes to a page that asks search engines not to index it."
+msgstr ""
+
+#. translators: 1: URL, 2: hreflang code.
+#: src/Modules/Health/Report.php:588
+#, php-format
+msgid "This page links to %1$s as its \"%2$s\" version, but that page does not link back with the same hreflang set."
+msgstr ""
+
+#. translators: 1: language name of the page, 2: language name of the other version, 3: URL.
+#: src/Modules/Health/Report.php:628
+#, php-format
+msgid "The canonical of this %1$s page points to the %2$s version (%3$s), so search engines may drop the %1$s page."
+msgstr ""
+
+#. translators: %s: URL.
+#: src/Modules/Health/Report.php:639
+#, php-format
+msgid "The canonical of this page points to another address (%s), so search engines may drop this page."
+msgstr ""
+
+#. translators: 1: language name of the page, 2: the language the page declares.
+#: src/Modules/Health/Report.php:661
+#, php-format
+msgid "This page is %1$s but declares %2$s in its lang attribute."
+msgstr ""
+
+#: src/Modules/Media/MediaBulkAction.php:76
+msgid "Create missing translations"
+msgstr ""
+
+#: src/Modules/Media/MediaBulkAction.php:152
+msgid "No media translations were missing."
+msgstr ""
+
+#. translators: %d: number of media translations created.
+#: src/Modules/Media/MediaBulkAction.php:156
+#, php-format
+msgid "%d media translation created."
+msgid_plural "%d media translations created."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/Media/MediaModule.php:47
+msgid "Improved media"
+msgstr ""
+
+#: src/Modules/Media/MediaModule.php:54
+msgid "Propagates title, alt text, caption and description edits across media translations, optionally creates translations on upload, and adds a bulk action to translate existing media."
+msgstr ""
+
+#: src/Modules/Media/MediaModule.php:104
+msgid "Turn on media translation in Languages → Settings → Media first. Until then this module does nothing."
+msgstr ""
+
+#: src/Modules/Media/MediaModule.php:110
+msgid "Propagate edits across translations"
+msgstr ""
+
+#: src/Modules/Media/MediaModule.php:111
+msgid "Copy changes to title, alt text, caption and description to peer translations that still hold the previous value."
+msgstr ""
+
+#: src/Modules/Media/MediaModule.php:114
+msgid "Create translations on upload"
+msgstr ""
+
+#: src/Modules/Media/MediaModule.php:115
+msgid "Automatically create media translations in every other language when a new file is uploaded."
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:39
+msgid "Translated URL slugs"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:46
+msgid "Gives each translated post type and taxonomy its own base in every language, such as /fr/produits/ next to /en/products/, in links, the language switcher, hreflang, canonical links and sitemaps."
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:118
+msgid "Translated bases work only when Polylang sets the language from the directory name in pretty permalinks (the directory URL mode, such as /fr/). With the current Polylang URL setting they change nothing."
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:137
+msgid "Shared slugs"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:141
+msgid "Let translations keep the same slug, such as /en/contact/ and /fr/contact/"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:145
+msgid "Applies to posts, pages and terms saved from now on; slugs already made unique are not renamed. Switching it off renames nothing either, but a page that shares its slug with a translation may then open in only one of the languages until it gets a slug of its own."
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:160
+msgid "Bases"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:162
+msgid "No translated post type or taxonomy has a URL base."
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:167
+msgid "Leave a field empty to keep the registered base in that language."
+msgstr ""
+
+#. translators: 1: post type or taxonomy name, 2: its registered URL base.
+#: src/Modules/Slug/SlugModule.php:178
+#, php-format
+msgid "%1$s (registered base: %2$s)"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:238
+msgid "These pages have the same slug as a translated base in their language. The base wins, so each page opens only through its ?page_id= link until you change the base or the page slug:"
+msgstr ""
+
+#. translators: 1: page title, 2: language name, 3: the slug shared by the page and a base.
+#: src/Modules/Slug/SlugModule.php:245
+#, php-format
+msgid "%1$s (%2$s): %3$s"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:266
+msgid "As Polylang outputs it"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:267
+msgid "Point to the default language version of each page"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:268
+msgid "None"
+msgstr ""
+
+#: src/Modules/Slug/SlugModule.php:271
+#: src/Modules/Slug/SlugModule.php:273
+msgid "hreflang x-default"
+msgstr ""
+
+#: src/Modules/Slug/Types.php:226
+msgid "it is reserved by WordPress."
+msgstr ""
+
+#: src/Modules/Slug/Types.php:229
+msgid "another post type or taxonomy is registered with it."
+msgstr ""
+
+#: src/Modules/Slug/Types.php:232
+msgid "another base of the same language already uses it."
+msgstr ""
+
+#: src/Modules/Slug/Types.php:235
+msgid "a published page in that language has this slug."
+msgstr ""
+
+#. translators: 1: base slug, 2: post type or taxonomy name, 3: language code, 4: reason, a sentence fragment.
+#: src/Modules/Slug/Types.php:285
+#, php-format
+msgid "The base \"%1$s\" for %2$s (%3$s) was not saved: %4$s"
+msgstr ""
+
+#. translators: %s: a custom field (meta) key.
+#: src/Modules/Sync/Rules.php:190
+#, php-format
+msgid "The custom field \"%s\" cannot be synced: WordPress, Polylang or Companion manages it. The rule was not saved."
+msgstr ""
+
+#. translators: %s: a custom field (meta) key.
+#: src/Modules/Sync/Rules.php:210
+#, php-format
+msgid "The custom field \"%s\" holds the SEO title, description, keyword or canonical URL of one language, so each translation keeps its own. The rule was not saved."
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:40
+msgid "Basic synchronization"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:47
+msgid "Keeps the custom fields you choose in sync between translations, for every or one post type, and from every or one language."
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:122
+msgid "What syncs now"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:124
+msgid "Polylang global settings:"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:125
+msgid "none"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:128
+msgid "Companion rules: none yet."
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:134
+msgid "Companion rules:"
+msgstr ""
+
+#. translators: 1: post type scope, 2: source language.
+#: src/Modules/Sync/SyncModule.php:143
+#, php-format
+msgid "— %1$s, from %2$s"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:144
+msgid "all translated post types"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:145
+msgid "any language"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:150
+msgid "Polylang's Custom fields sync is on, so this field also syncs from every other language."
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:174
+msgid "Rules"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:175
+msgid "Each rule keeps one custom field equal across translations. Clear a field name to remove its rule."
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:185
+msgid "Custom field name"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:189
+msgid "Post type"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:191
+msgid "All translated post types"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:198
+msgid "Sync from"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:200
+msgid "Any language"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:235
+msgid "Taxonomies"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:236
+msgid "Custom fields"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:237
+msgid "Comment status"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:238
+msgid "Ping status"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:239
+msgid "Sticky posts"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:240
+msgid "Published date"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:241
+msgid "Post format"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:242
+msgid "Page parent"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:243
+msgid "Page template"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:244
+msgid "Page order"
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:245
+msgid "Featured image"
+msgstr ""
