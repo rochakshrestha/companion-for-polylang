@@ -72,8 +72,9 @@ None.
 - Readme lines for add-on and SEO-plugin users: what is verified with Yoast and Rank Math, and that Polylang's own Yoast integration keeps Yoast's permalinks live.
 - The Rank Math cache clear, only if the tests PR shows a stale sitemap (open question 1). If both plugins already pass COMPAT-06 and COMPAT-07 without code, this part ships as tests only and the spec goes straight to `implemented`.
 
-## Open questions for the owner
-1. **Rank Math sitemap cache.** In directory mode it stays on and nothing clears it when SLUG's bases change. Is calling Rank Math's public static `Cache::invalidate_storage()` (guarded by `class_exists`, once per rewrite flush) acceptable? It is the same method Rank Math's own Polylang integration calls. The tests PR first shows on wp-env whether the sitemap really goes stale, and the code exists only if it does.
-2. **Yoast with its sitemap cache turned on by a site.** Not cleared by COMPAT (it is off by default). Accepted as a non-goal, or should COMPAT clear it too through Yoast's own API?
-3. **Relying on Polylang's Yoast integration.** The spec relies on free Polylang forcing Yoast's permalinks live and on its archive entries, and adds a docs-only PR to `docs/polylang-api.md` for them. If a later Polylang drops either, COMPAT-06 goes red in the weekly run. Is that the signal you want, rather than COMPAT forcing the setting itself?
-4. **CI.** The tests need Yoast SEO and Rank Math installed in the PHPUnit run, like the `ai-addons` job installs the AI add-ons. The tests PR adds the job and tells you which check names to add to branch protection (none if it joins the existing `phpunit` jobs).
+## Owner decisions (2026-12-10)
+Answered by the owner in the task ("go with recommendation"). This is not spec approval: the `Owner approval:` line is added only when the owner approves the text.
+1. **Rank Math sitemap cache: yes.** The code may call `\RankMath\Sitemap\Cache::invalidate_storage()`, guarded by `class_exists`, once per rewrite flush after a change of bases. The tests PR first shows on wp-env whether the sitemap really goes stale; the code is written only if it does.
+2. **Yoast with its sitemap cache turned on by a site: non-goal.** COMPAT does not clear it.
+3. **Reliance on Polylang's Yoast integration: yes.** COMPAT does not force Yoast's setting itself. If a later Polylang drops it, COMPAT-06 goes red in the weekly run, which is the signal wanted. A docs-only PR adds the two behaviours to `docs/polylang-api.md` before the tests PR.
+4. **CI: join the existing `phpunit` jobs.** Yoast SEO and Rank Math are installed there, so no new check name and no branch-protection change.
