@@ -14,7 +14,7 @@ mkdir -p "$ENV_DIR"
 cat >"$ENV_DIR/.wp-env.json" <<JSON
 {
 	"core": ${WP_CORE_JSON:-null},
-	"phpVersion": "${WP_ENV_PHP_VERSION:-8.1}",
+	"phpVersion": "${WP_ENV_PHP_VERSION:-8.3}",
 	"port": 8890,
 	"testsPort": 8891,
 	"plugins": [ "$POLYLANG_ZIP", "$ROOT/build/zip/companion-for-polylang" ]
@@ -28,6 +28,8 @@ trap cleanup EXIT
 npx --prefix "$ROOT" wp-env start
 run() { npx --prefix "$ROOT" wp-env run cli "$@"; }
 
+# Polylang's setup-wizard redirect flag makes WP-CLI exit 0 silently on PHP 8.3 (see bin/wp-env-after-start.sh).
+run wp transient delete pll_activation_redirect || true
 run wp plugin activate polylang companion-for-polylang
 run wp plugin is-active companion-for-polylang
 
