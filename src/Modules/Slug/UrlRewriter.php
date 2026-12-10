@@ -39,7 +39,8 @@ final class UrlRewriter {
 	/**
 	 * Reads the stored SLUG settings.
 	 *
-	 * @var \Closure(): array<string, mixed>
+	 * @var \Closure
+	 * @phpstan-var \Closure(): array<string, mixed>
 	 */
 	private \Closure $settings_reader;
 
@@ -68,9 +69,11 @@ final class UrlRewriter {
 	/**
 	 * Constructor.
 	 *
-	 * @param Adapter                          $polylang        Polylang adapter.
-	 * @param Types                            $types           Types.
-	 * @param \Closure(): array<string, mixed> $settings_reader Returns the module's settings.
+	 * @param Adapter  $polylang        Polylang adapter.
+	 * @param Types    $types           Types.
+	 * @param \Closure $settings_reader Returns the module's settings.
+	 *
+	 * @phpstan-param \Closure(): array<string, mixed> $settings_reader
 	 */
 	public function __construct( Adapter $polylang, Types $types, \Closure $settings_reader ) {
 		$this->polylang        = $polylang;
