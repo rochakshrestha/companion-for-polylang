@@ -24,13 +24,16 @@ export function seoActivate( plugin: SeoPlugin ): void {
 	// Polylang redirects the first admin load after activation; a transient left over would make
 	// later WP-CLI plugin commands a no-op.
 	wpCli( 'transient', 'delete', 'pll_activation_redirect' );
+	// The rules built before the plugin was active have none of its sitemap rules.
+	wpCli( 'rewrite', 'flush', '--hard' );
 }
 
 /** Deactivates and deletes the plugin, with the data it created. */
 export function seoDeactivate( plugin: SeoPlugin ): void {
 	const { slug } = SEO_PLUGINS[ plugin ];
-	wpCli( 'plugin', 'deactivate', slug );
-	wpCli( 'plugin', 'uninstall', slug );
+	// One command, so a plugin that is still active never survives into the next test.
+	wpCli( 'plugin', 'uninstall', slug, '--deactivate' );
+	wpCli( 'rewrite', 'flush', '--hard' );
 }
 
 /** Runs a seo-setup.php command (bases_off, bases_on). */
