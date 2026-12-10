@@ -11,7 +11,7 @@
  * Description:       Essential extras for free Polylang: translated slugs, content duplication, field sync and better media handling. Not affiliated with WP SYNTEX / Polylang.
  * Version:           0.3.0-dev
  * Requires at least: 6.8
- * Requires PHP:      8.1
+ * Requires PHP:      8.3
  * Author:            Rochak Shrestha
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
 define( 'CFPLL_VERSION', '0.3.0-dev' );
 define( 'CFPLL_FILE', __FILE__ );
 define( 'CFPLL_DIR', __DIR__ );
-define( 'CFPLL_MIN_PHP', '8.1' );
+define( 'CFPLL_MIN_PHP', '8.3' );
 define( 'CFPLL_MIN_POLYLANG', '3.9' );
 
 if ( version_compare( PHP_VERSION, CFPLL_MIN_PHP, '<' ) ) {
