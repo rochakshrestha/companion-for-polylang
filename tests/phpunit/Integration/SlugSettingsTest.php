@@ -159,7 +159,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_valid_bases_are_stored_sanitized_and_unknown_keys_are_dropped(): void {
 		$this->settings_module();
@@ -207,7 +206,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	 *
 	 * @spec SLUG-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_sanitizing_clean_settings_again_changes_nothing(): void {
 		$module = $this->settings_module();
@@ -241,7 +239,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-07
 	 * @group security
-	 * @group pending
 	 * @dataProvider bad_x_default
 	 *
 	 * @param mixed $value Posted x_default.
@@ -275,7 +272,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-07
 	 * @group security
-	 * @group pending
 	 * @dataProvider reserved_bases
 	 *
 	 * @param string $base Posted base.
@@ -302,7 +298,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_base_equal_to_another_base_of_the_same_language_is_rejected(): void {
 		$this->settings_module();
@@ -336,7 +331,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_base_equal_to_a_registered_base_of_another_type_is_rejected(): void {
 		$this->settings_module();
@@ -364,7 +358,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_base_equal_to_a_published_page_slug_in_that_language_is_rejected(): void {
 		$this->settings_module();
@@ -390,7 +383,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-08
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_a_save_that_changes_bases_rebuilds_the_rules_once(): void {
 		$this->slug_boot();
@@ -419,7 +411,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-08
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_a_save_that_keeps_the_bases_rebuilds_nothing(): void {
 		$this->slug_boot();
@@ -477,7 +468,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-08
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_a_request_with_the_module_on_rebuilds_nothing_writes_nothing_and_adds_no_query(): void {
 		$this->slug_flush();
@@ -501,7 +491,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-09
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_is_built_in_off_by_default_and_held_back_by_polylang_pro(): void {
 		$builtin = array_values( array_filter( Registry::builtin(), static fn( $m ) => 'slug' === $m->id() ) );
@@ -550,7 +539,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-09
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_with_the_module_off_output_is_identical_to_a_site_without_the_toolkit(): void {
 		$this->slug_module();
@@ -589,7 +577,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-09
 	 * @group coexistence
-	 * @group pending
 	 * @dataProvider unsupported_url_modes
 	 *
 	 * @param int $force_lang Polylang URL mode.
@@ -628,7 +615,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-11
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_switching_the_module_off_rebuilds_the_rules_without_the_bases(): void {
 		$this->slug_boot();
@@ -650,7 +636,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-11
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_deactivating_the_toolkit_rebuilds_the_rules_without_the_bases(): void {
 		$this->slug_boot();
@@ -671,7 +656,6 @@ class SlugSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec SLUG-11
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_switching_the_module_back_on_rebuilds_the_rules_once_with_the_bases(): void {
 		$this->slug_module();

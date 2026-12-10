@@ -16,13 +16,14 @@ Companion for Polylang is a free add-on for the free Polylang plugin. Each featu
 
 **This plugin is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.** For official premium support and advanced features, see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-This early version has three modules, all off until you switch them on under Languages > Companion:
+This early version has four modules, all off until you switch them on under Languages > Companion:
 
 * **Content duplication.** When you click Polylang's "+" to add a translation, the new post opens with the original's title, content and excerpt. Images, galleries, synced patterns and links to your own posts point to their translations where those exist. Works in the block and the classic editor.
 * **Improved media.** Edits to an image's title, alt text, caption or description carry over to its translations that still have the old value. Optionally, new uploads get a translation in every language, and a bulk action creates the missing ones for existing media. Needs Polylang's media translation turned on.
 * **Basic synchronization.** Choose single custom fields to keep the same across translations, such as a price, a phone number or opening hours, for every translated post type or just one, and from every language or just one. Polylang's own "Custom fields" sync copies all of them or none; this lets you pick. Hidden fields like `_price` work too. The Sync tab shows what syncs and from where. SEO titles, descriptions, focus keywords and canonical URLs from Yoast SEO and Rank Math can't be synced, so each translation keeps its own.
+* **Translated URL slugs.** Give each translated post type and taxonomy its own base in every language, so French products live under `/fr/produits/` next to `/en/products/`. Links, the language switcher, hreflang, canonical links and WordPress sitemaps use the translated URLs, and old URLs redirect to the new ones. Works with Polylang's directory URL mode (`/fr/`). You can also choose what the hreflang `x-default` points to.
 
-Planned: translated URL slugs.
+Planned: translations that share the same slug.
 
 == Installation ==
 

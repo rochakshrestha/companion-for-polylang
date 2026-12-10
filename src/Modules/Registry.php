@@ -10,6 +10,7 @@ namespace CompanionForPolylang\Modules;
 use CompanionForPolylang\Dependency;
 use CompanionForPolylang\Modules\Dup\DupModule;
 use CompanionForPolylang\Modules\Media\MediaModule;
+use CompanionForPolylang\Modules\Slug\SlugModule;
 use CompanionForPolylang\Modules\Sync\SyncModule;
 use CompanionForPolylang\Polylang\Adapter;
 
@@ -90,6 +91,7 @@ final class Registry {
 			new DupModule(),
 			new MediaModule(),
 			new SyncModule(),
+			new SlugModule(),
 		);
 	}
 
