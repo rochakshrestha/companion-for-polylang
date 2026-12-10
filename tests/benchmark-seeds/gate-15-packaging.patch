@@ -3,7 +3,7 @@ Expect: Version header
 Why: The plugin header version and CFPLL_VERSION disagree.
 
 diff --git a/companion-for-polylang.php b/companion-for-polylang.php
-index eb50e87..cef823e 100644
+index 841e391..97f7630 100644
 --- a/companion-for-polylang.php
 +++ b/companion-for-polylang.php
 @@ -9,7 +9,7 @@
@@ -13,5 +13,5 @@ index eb50e87..cef823e 100644
 - * Version:           0.3.0-dev
 + * Version:           0.3.1-dev
   * Requires at least: 6.8
-  * Requires PHP:      8.1
+  * Requires PHP:      8.3
   * Author:            Rochak Shrestha
