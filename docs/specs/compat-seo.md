@@ -1,10 +1,11 @@
 # Compatibility with SEO plugins (COMPAT, part 2)
 
 Status: draft
+Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Owner decisions (2026-12-10)".
 
 <!-- Part of COMPAT, in its own file so docs/specs/compat.md could reach `implemented` before SLUG
 shipped: gate 5 tracks status per file. IDs continue after compat.md (COMPAT-01 to COMPAT-05).
-The text below waits for the owner's approval. No `Owner approval:` line yet. -->
+-->
 
 Delta over free Polylang: free Polylang 3.9.1 integrates Yoast SEO (language filtering of its sitemap queries, archive URLs per language, a front-page canonical fix; `integrations/wpseo/`) and has no Rank Math integration. `slug.md` makes WordPress core's permalinks, hreflang, canonical and core sitemaps carry translated base slugs (SLUG-01 to SLUG-05). COMPAT part 2 makes sure the two big SEO plugins print the same translated URLs, in their own canonical and sitemap output, as soon as SLUG is on. It adds no SEO feature of its own.
 
