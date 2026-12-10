@@ -69,7 +69,16 @@ class PluginBootTest extends WP_UnitTestCase {
 		$plugin->boot();
 
 		$this->assertSame( 0, $this->module->registered );
-		$this->assertSame( array(), $plugin->registry()->booted() );
+		// A module that implements EnabledByDefault (HEALTH) is on without a stored switch (CORE-04, HEALTH-13).
+		// `instanceof` an interface that does not exist yet is false, so this holds before and after HEALTH lands.
+		$modules  = $plugin->registry()->all();
+		$off_only = array_values(
+			array_filter(
+				$plugin->registry()->booted(),
+				static fn( string $id ): bool => ! ( ( $modules[ $id ] ?? null ) instanceof \CompanionForPolylang\Modules\EnabledByDefault )
+			)
+		);
+		$this->assertSame( array(), $off_only );
 	}
 
 	/**
