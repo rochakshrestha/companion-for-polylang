@@ -39,6 +39,6 @@ The SEO keys are:
 - Translating SEO fields.
 
 ## Owner decisions (2026-12-10)
-The owner approved the text as written, so the open questions take the defaults the draft proposed:
+The owner answered the open questions:
 1. **Robots keys** (`_yoast_wpseo_meta-robots-noindex`, `rank_math_robots`) stay syncable.
 2. **SEOPress keys** are left for later (see Non-goals).
