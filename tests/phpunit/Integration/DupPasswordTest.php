@@ -59,7 +59,6 @@ class DupPasswordTest extends WP_UnitTestCase {
 	/**
 	 * @spec DUP-14
 	 * @group security
-	 * @group pending
 	 */
 	public function test_contributor_gets_nothing_from_a_password_protected_post(): void {
 		$this->boot_dup();
