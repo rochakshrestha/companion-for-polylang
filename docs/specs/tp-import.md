@@ -40,7 +40,7 @@ Matching the raw database value against the dictionary misses every string that 
 | `pll_rel_hreflang_attributes` | Optional region variants and `x-default` (TPI-17). |
 | SLUG module: `cfpll_settings[slug][bases]`, `[x_default]`, `[share_slugs]` (SLUG-01..15) | Translated bases, `x-default`, shared slugs. |
 | WordPress `parse_request` (priority 1) | Legacy and pagination 301s (TPI-12, TPI-13). |
-| WordPress `pre_get_document_title`; Rank Math `rank_math/frontend/title`, `rank_math/frontend/description`, `rank_math/opengraph/facebook/og_title`, `…/og_description`, `rank_math/opengraph/twitter/title`, `…/description`; Yoast `wpseo_title`, `wpseo_metadesc` | Literal SEO output (TPI-10). Listed in the COMPAT inventory first. |
+| WordPress `pre_get_document_title`; Rank Math `rank_math/frontend/title`, `rank_math/frontend/description`, `rank_math/opengraph/facebook/og_title`, `…/og_description`, `rank_math/opengraph/twitter/title`, `…/description`; Yoast `wpseo_title`, `wpseo_metadesc` | Literal SEO output (TPI-10). Not Polylang, so pinned with plugin versions in this spec's third-party table (spec-change PR, below), the way `compat-seo.md` pins Rank Math. |
 
 ## Settings
 Under `cfpll_settings[tpi]`, on the module's tab. The module itself is off by default.
@@ -161,11 +161,16 @@ Under `tests/fixtures/tp-import/`, each `<case>.input.html` (source `post_conten
 Whoever works on this spec records each answer here, under its question, as `Answer (owner, YYYY-MM-DD): …`, changes the criteria the answer affects in the same PR, and ticks the matching box in the PR description. The owner approves only once every question has an answer.
 
 1. **Creating languages.** `PLL()->model->add_language()` is listed in `docs/polylang-api.md` as test and dev only. Should `run --create-languages` create the missing Polylang languages from `trp_settings` (an inventory change), or should the user create them (current TPI-02)?
+   Answer (owner, 2026-12-10): The user creates them. TPI-02 stays as written: `run` stops, writes nothing and prints the exact name, locale and slug to create. `add_language()` stays test and dev only, so no inventory change.
 2. **TranslatePress context.** Is the child process with `--require` swapping `option_active_plugins` acceptable? The alternative is reimplementing TranslatePress's text-node matching, which this migration showed is easy to get subtly wrong (texturize order, entity handling, ACF line breaks).
+   Answer (owner, 2026-12-10): Yes, use the child process. TPI-04 to TPI-09, TPI-20 and TPI-21 stay as written; TranslatePress's own `translate_page()` does the matching.
 3. **Shared slugs.** Should TPI-16 require SLUG-12 and SLUG-13 to be implemented first? On the reference site, 4 of 7 languages kept the English slug for some posts, so without shared slugs those URLs change and depend on 301s.
+   Answer (2026-12-10, a fact rather than a choice): SLUG-12 and SLUG-13 are already implemented (#54 and #55, merged 2026-12-10), so the order question is settled. TPI-11 and TPI-16 rely on them as written.
 4. **Literal SEO output (TPI-10).** It changes how Rank Math and Yoast print values. Does it belong in this module or in COMPAT?
+   Answer (owner, 2026-12-10): In this module. TPI-10 stays here, limited to posts with `_cfpll_tpi_run` and controlled by `literal_seo`. `compat-seo.md` adds no SEO feature of its own, so it does not belong there. The Rank Math and Yoast filters are pinned in this spec, not in COMPAT.
 5. **Roadmap.** Is this Phase 2 next to XLIFF import, or before 1.0 as a way for TranslatePress users to switch?
+   Answer (owner, 2026-12-10): After 1.0, in Phase 2. `docs/ROADMAP.md` lists it there.
 
 ## Before the tests PR (spec-change PR, protected paths)
 - [ ] `docs/translatepress-api.md`: pin TranslatePress 3.4.2 (free) and move the table under "How TranslatePress stores translations" into it, with file paths and line numbers.
-- [ ] `docs/polylang-api.md`: list the Rank Math and Yoast filters TPI-10 uses (or put them in the COMPAT inventory, depending on the answer to question 4), and `add_language()` for plugin use if question 1 is answered yes.
+- [ ] This spec: add a "Third-party code used" table pinning the Rank Math and Yoast filters TPI-10 uses (plugin versions, file paths and line numbers), as `compat-seo.md` does. They are not Polylang, so they stay out of `docs/polylang-api.md`. Question 1 was answered no, so `add_language()` stays test and dev only.
