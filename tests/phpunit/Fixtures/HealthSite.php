@@ -273,7 +273,7 @@ trait HealthSite {
 	 *
 	 * @param string $url URL.
 	 */
-	protected function fail( string $url ): void {
+	protected function fail_fetch( string $url ): void {
 		$this->served[ $url ] = new \WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out after 5001 milliseconds' );
 	}
 
@@ -312,7 +312,7 @@ trait HealthSite {
 	 * @throws HealthRedirect Always.
 	 */
 	public function health_redirect( $location ): string {
-		throw new HealthRedirect( (string) $location );
+		throw new HealthRedirect( (string) $location ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- test-only, never printed.
 	}
 
 	/**

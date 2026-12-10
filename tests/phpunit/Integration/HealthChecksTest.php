@@ -433,7 +433,7 @@ class HealthChecksTest extends WP_UnitTestCase {
 	public function test_a_page_that_cannot_be_fetched_is_reported_and_the_others_are_still_checked( string $failure ): void {
 		$posts = $this->urls( $this->p );
 		if ( 'timeout' === $failure ) {
-			$this->fail( $posts['fr'] );
+			$this->fail_fetch( $posts['fr'] );
 		} else {
 			$this->serve( $posts['fr'], 'Service Unavailable', 503 );
 		}
@@ -457,7 +457,7 @@ class HealthChecksTest extends WP_UnitTestCase {
 	 */
 	public function test_when_every_fetch_fails_the_result_points_to_the_loopback_test(): void {
 		foreach ( array_merge( $this->home_urls(), $this->urls( $this->p ) ) as $url ) {
-			$this->fail( $url );
+			$this->fail_fetch( $url );
 		}
 		$this->boot_health();
 		$this->assert_health_booted();
@@ -537,7 +537,7 @@ class HealthChecksTest extends WP_UnitTestCase {
 	public function test_a_run_stops_after_the_homes_when_none_answers(): void {
 		$homes = $this->home_urls();
 		foreach ( $homes as $url ) {
-			$this->fail( $url );
+			$this->fail_fetch( $url );
 		}
 		$this->boot_health();
 		$this->assert_health_booted();
