@@ -24,12 +24,13 @@ final class RewriteFlush {
 	/**
 	 * Adds the hooks.
 	 *
-	 * @param string $plugin_file Main plugin file, for the deactivation hook.
+	 * @param string $plugin_file Main plugin file, for the activation and deactivation hooks.
 	 */
 	public static function hook( string $plugin_file ): void {
 		add_action( 'update_option_' . Options::OPTION_NAME, array( self::class, 'on_update' ), 10, 2 );
 		add_action( 'add_option_' . Options::OPTION_NAME, array( self::class, 'on_add' ), 10, 2 );
-		register_deactivation_hook( $plugin_file, array( self::class, 'on_deactivate' ) );
+		register_activation_hook( $plugin_file, array( self::class, 'on_activate_or_deactivate' ) );
+		register_deactivation_hook( $plugin_file, array( self::class, 'on_activate_or_deactivate' ) );
 	}
 
 	/**
@@ -57,9 +58,10 @@ final class RewriteFlush {
 	}
 
 	/**
-	 * When Companion is deactivated.
+	 * When Companion is activated or deactivated: the stored rules were built with the plugin in its
+	 * other state, so with or without the translated bases.
 	 */
-	public static function on_deactivate(): void {
+	public static function on_activate_or_deactivate(): void {
 		if ( null !== self::rules_state( Options::raw() ) ) {
 			self::clear();
 		}
