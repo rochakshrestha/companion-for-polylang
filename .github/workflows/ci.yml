@@ -19,7 +19,7 @@ permissions:
 jobs:
   protected-paths:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,7 +35,7 @@ jobs:
   # Red-first: every pending test a PR adds must FAIL against the base branch's product code.
   red-first:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,7 +81,7 @@ jobs:
         run: node bin/check-red-first.mjs verify "origin/${{ github.base_ref }}" build/red-first.xml --log build/red-first.log
 
   static:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -105,7 +105,7 @@ jobs:
 
   phpunit:
     name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, Polylang ${{ matrix.polylang }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # WordPress trunk on PHP 8.4 and WordPress latest on PHP 8.5 can break on upstream deprecations; they report but do not block.
     continue-on-error: ${{ matrix.experimental == true }}
     strategy:
@@ -156,7 +156,7 @@ jobs:
           fi
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -168,7 +168,7 @@ jobs:
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('package-lock.json') }}
       - name: Playwright browser (system packages always; the download is skipped on a cache hit)
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
@@ -188,7 +188,7 @@ jobs:
 
   # Benchmark gate 9. Smoke-installs each AI add-on next to Companion; deeper flows arrive with COMPAT (M5).
   ai-addons:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -238,7 +238,7 @@ jobs:
 
   # Benchmark gate 13 (i18n). Gate 14 (Plugin Check) runs on the built zip in the package job.
   wp-checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -252,7 +252,7 @@ jobs:
 
   # Benchmark gates 14 (Plugin Check on the built zip) and 15 (install, uninstall).
   package:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -56,12 +56,13 @@ final class SlugModule implements HasSettings {
 	/**
 	 * Default module settings.
 	 *
-	 * @return array{bases: array<string, array<string, string>>, x_default: string}
+	 * @return array{bases: array<string, array<string, string>>, x_default: string, share_slugs: bool}
 	 */
 	public function default_settings(): array {
 		return array(
-			'bases'     => array(),
-			'x_default' => 'polylang',
+			'bases'       => array(),
+			'x_default'   => 'polylang',
+			'share_slugs' => false,
 		);
 	}
 
@@ -69,7 +70,7 @@ final class SlugModule implements HasSettings {
 	 * Sanitizes raw tab input (SLUG-07).
 	 *
 	 * @param mixed $input Raw input.
-	 * @return array{bases: array<string, array<string, string>>, x_default: string}
+	 * @return array{bases: array<string, array<string, string>>, x_default: string, share_slugs?: bool}
 	 */
 	public function sanitize_settings( mixed $input ): array {
 		return ( new Types( $this->adapter() ) )->sanitize( $input );
@@ -88,6 +89,13 @@ final class SlugModule implements HasSettings {
 			fn(): array => Options::module_settings( $this )
 		);
 		$rewriter->hook();
+
+		// Shared slugs, only in the directory URL mode like the rest of the module (SLUG-09). With the
+		// option off nothing is hooked, so slugs behave as without Companion (SLUG-15).
+		$settings = Options::module_settings( $this );
+		if ( ! empty( $settings['share_slugs'] ) && 1 === (int) $polylang->option( 'force_lang' ) ) {
+			( new SharedSlugs( $polylang ) )->hook();
+		}
 	}
 
 	/**
@@ -115,6 +123,28 @@ final class SlugModule implements HasSettings {
 		$this->render_bases( $types->all(), $languages, $bases, $name_prefix );
 		$this->render_conflicts( $types, $languages, $bases );
 		$this->render_x_default( $x_default, $name_prefix );
+		$this->render_share( ! empty( $values['share_slugs'] ), $name_prefix );
+	}
+
+	/**
+	 * The `share_slugs` switch (docs/specs/slug-share.md).
+	 *
+	 * @param bool   $on          Stored value.
+	 * @param string $name_prefix Field name prefix.
+	 */
+	private function render_share( bool $on, string $name_prefix ): void {
+		?>
+		<h3><?php esc_html_e( 'Shared slugs', 'companion-for-polylang' ); ?></h3>
+		<p class="cfpll-slug-share">
+			<label>
+				<input type="checkbox" name="<?php echo esc_attr( $name_prefix . '[share_slugs]' ); ?>" value="1" aria-describedby="cfpll-slug-share-description" <?php checked( $on ); ?> />
+				<?php esc_html_e( 'Let translations keep the same slug, such as /en/contact/ and /fr/contact/', 'companion-for-polylang' ); ?>
+			</label>
+		</p>
+		<p class="description" id="cfpll-slug-share-description">
+			<?php esc_html_e( 'Applies to posts, pages and terms saved from now on; slugs already made unique are not renamed. Switching it off renames nothing either, but a page that shares its slug with a translation may then open in only one of the languages until it gets a slug of its own.', 'companion-for-polylang' ); ?>
+		</p>
+		<?php
 	}
 
 	/**

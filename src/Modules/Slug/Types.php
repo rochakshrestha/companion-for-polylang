@@ -161,10 +161,11 @@ final class Types {
 
 	/**
 	 * Clean SLUG settings from raw tab input (SLUG-07). A rejected base is reported with
-	 * add_settings_error() and not stored.
+	 * add_settings_error() and not stored. `share_slugs` is stored only when it is on: an absent key
+	 * means off (docs/specs/slug-share.md).
 	 *
 	 * @param mixed $input Raw input.
-	 * @return array{bases: array<string, array<string, string>>, x_default: string}
+	 * @return array{bases: array<string, array<string, string>>, x_default: string, share_slugs?: bool}
 	 */
 	public function sanitize( mixed $input ): array {
 		$input     = is_array( $input ) ? $input : array();
@@ -173,6 +174,9 @@ final class Types {
 			'bases'     => array(),
 			'x_default' => is_string( $x_default ) && in_array( $x_default, self::X_DEFAULT, true ) ? $x_default : 'polylang',
 		);
+		if ( ! empty( $input['share_slugs'] ) ) {
+			$out['share_slugs'] = true;
+		}
 
 		$raw = isset( $input['bases'] ) && is_array( $input['bases'] ) ? $input['bases'] : array();
 		if ( array() === $raw ) {
