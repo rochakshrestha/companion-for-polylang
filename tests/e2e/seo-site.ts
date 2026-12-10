@@ -24,8 +24,10 @@ export function seoActivate( plugin: SeoPlugin ): void {
 	// Polylang redirects the first admin load after activation; a transient left over would make
 	// later WP-CLI plugin commands a no-op.
 	wpCli( 'transient', 'delete', 'pll_activation_redirect' );
-	// The rules built before the plugin was active have none of its sitemap rules.
-	wpCli( 'rewrite', 'flush', '--hard' );
+	// Rules built before the plugin was active lack its sitemap rules, and a flush in WP-CLI would
+	// store rules without them too (Rank Math adds its sitemap rule on web requests only). Delete them,
+	// so the next web request builds them with the plugin loaded.
+	wpCli( 'option', 'delete', 'rewrite_rules' );
 }
 
 /** Deactivates and deletes the plugin, with the data it created. */
@@ -33,7 +35,7 @@ export function seoDeactivate( plugin: SeoPlugin ): void {
 	const { slug } = SEO_PLUGINS[ plugin ];
 	// One command, so a plugin that is still active never survives into the next test.
 	wpCli( 'plugin', 'uninstall', slug, '--deactivate' );
-	wpCli( 'rewrite', 'flush', '--hard' );
+	wpCli( 'option', 'delete', 'rewrite_rules' );
 }
 
 /** Runs a seo-setup.php command (bases_off, bases_on). */
