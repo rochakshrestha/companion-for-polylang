@@ -150,6 +150,7 @@ trait HealthSite {
 		remove_filter( 'wp_redirect', array( $this, 'health_redirect' ) );
 		PLL()->links               = $this->previous_links;
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride -- forgets the test's REST server.
+		PLL()->model->clean_languages_cache(); // The languages go with the test's transaction; the next fixture must not see them cached.
 		unset( $_POST['action'], $_REQUEST['action'], $_REQUEST['_wpnonce'], $_POST['_wpnonce'], $_GET['tab'] ); // phpcs:ignore WordPress.Security.NonceVerification -- restores the simulated request.
 	}
 

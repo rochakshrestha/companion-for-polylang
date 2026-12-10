@@ -69,7 +69,7 @@ class HealthChecksTest extends WP_UnitTestCase {
 
 		$result = $this->run_test( 'cfpll_hreflang' );
 
-		$expected = array_values( array_merge( $this->home_urls(), $this->urls( $this->p ) ) );
+		$expected = array_merge( array_values( $this->home_urls() ), array_values( $this->urls( $this->p ) ) );
 		foreach ( $expected as $url ) {
 			$this->assertContains( $url, $this->fetched, 'Not fetched: ' . $url );
 		}
@@ -456,7 +456,7 @@ class HealthChecksTest extends WP_UnitTestCase {
 	 * @group pending
 	 */
 	public function test_when_every_fetch_fails_the_result_points_to_the_loopback_test(): void {
-		foreach ( array_merge( $this->home_urls(), $this->urls( $this->p ) ) as $url ) {
+		foreach ( array_merge( array_values( $this->home_urls() ), array_values( $this->urls( $this->p ) ) ) as $url ) {
 			$this->fail_fetch( $url );
 		}
 		$this->boot_health();
