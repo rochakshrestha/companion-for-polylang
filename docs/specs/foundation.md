@@ -2,7 +2,8 @@
 
 Status: implemented
 
-Owner approval: 2026-11-08, with M0 (this line was added on 2026-11-30, when the spec checker started requiring it).
+Owner approval: 2026-11-08, with M0 (this line was added on 2026-11-30, when the spec checker started requiring it). The owner also approved this change (2026-12-10):
+- CORE-04 allows a module that implements `EnabledByDefault` to be on by default (HEALTH, `docs/specs/health.md`).
 
 Delta over free Polylang: none. This is the plugin shell every module relies on. Boots on Polylang's `pll_init`.
 

@@ -2,7 +2,7 @@
 
 Status: draft
 
-The owner answered the open questions on 2026-12-10 (see "Owner decisions"). The spec text itself is not approved yet.
+Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Owner decisions (2026-12-10)".
 
 Delta over free Polylang: free Polylang prints hreflang links and core canonical handling on the front end, and its Site Health module (`modules/site-health/`) adds Info sections (options, each language, posts and terms without a language) and one status test, `pll_homepage` (the static front page is translated in every language). Nothing in free Polylang checks the pages the site actually serves: whether there is exactly one hreflang set, whether every alternate links back, whether the targets resolve, and whether the canonical or `<html lang>` contradicts the language. A theme or another plugin can break any of these without the site owner noticing. HEALTH adds two Site Health status tests that fetch a small sample of the site's own pages, as a logged-out visitor, and report what is wrong, in plain words, with the URL. The same result is shown on Companion's own settings page, with a button to run the check again. It only reads the site's pages. It never changes output, and it does not repeat `pll_homepage` or Polylang's Info sections.
 
@@ -84,7 +84,7 @@ Every result has the badge label "Companion for Polylang" (color `blue`). Every 
 ## Owner decisions (2026-12-10)
 The owner answered the open questions:
 1. **Roadmap:** Phase 1, next to M2a SLUG (added to `docs/PLAN.md`).
-2. **Default:** on by default, because it only reads (HEALTH-13). Note for the owner: core's weekly Site Health check runs async tests through `async_direct_test` (verified in `WP_Site_Health::wp_cron_scheduled_check()`), so on by default also means a weekly run of up to 30 self-requests on every site, bounded by HEALTH-17. The open question described the module as running only on the Site Health screen; the owner confirms this when approving the text. CORE-04 in `docs/specs/foundation.md` is amended to allow it. The tests PR updates CORE-04's existing test to the amended text. The updated test still passes on the base branch, where no module is on by default yet.
+2. **Default:** on by default, because it only reads (HEALTH-13). Note for the owner: core's weekly Site Health check runs async tests through `async_direct_test` (verified in `WP_Site_Health::wp_cron_scheduled_check()`), so on by default also means a weekly run of up to 30 self-requests on every site, bounded by HEALTH-17. The open question described the module as running only on the Site Health screen; the owner accepted the weekly run when approving the text. CORE-04 in `docs/specs/foundation.md` is amended to allow it. The tests PR updates CORE-04's existing test to the amended text. The updated test still passes on the base branch, where no module is on by default yet.
 3. **Severity:** every issue is `recommended`, never `critical`.
 4. **Sample size:** 3 posts per language, at most 30 fetches per run (HEALTH-02).
 5. **Badge:** "Companion for Polylang". The result is also shown on Companion's own settings page (HEALTH-15, HEALTH-16).
