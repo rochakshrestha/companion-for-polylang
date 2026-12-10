@@ -78,7 +78,6 @@ class SyncSeoTest extends WP_UnitTestCase {
 	 * @dataProvider seo_keys
 	 * @spec SYNC-11
 	 * @group security
-	 * @group pending
 	 *
 	 * @param string $key SEO meta key.
 	 */
@@ -99,7 +98,6 @@ class SyncSeoTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-12
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_stored_seo_rule_is_ignored_while_other_rules_sync(): void {
 		$group = $this->group( 'post', array( 'en', 'fr' ) );
@@ -124,7 +122,6 @@ class SyncSeoTest extends WP_UnitTestCase {
 	/**
 	 * @spec SYNC-12
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_stored_seo_rule_adds_no_row_to_a_translation_without_one(): void {
 		$group = $this->group( 'post', array( 'en', 'fr' ) );
