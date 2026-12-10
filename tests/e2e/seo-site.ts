@@ -56,7 +56,7 @@ export async function locs( request: import( '@playwright/test' ).APIRequestCont
 			probes.push( `${ probe }=${ r.status() } ${ r.headers().location ?? '' }` );
 		}
 		const body = ( await response.text() ).replace( /\s+/g, ' ' ).slice( 0, 200 );
-		throw new Error( `${ path } answered ${ response.status() }; probes: ${ probes.join( ' | ' ) }; body: ${ body }; modules: ${ wpCli( 'option', 'get', 'rank_math_modules', '--format=json' ) }; cache: ${ wpCli( 'option', 'get', 'rank_math_sitemap_cache_files', '--format=json' ) }` );
+		throw new Error( `${ path } answered ${ response.status() }; probes: ${ probes.join( ' | ' ) }; body: ${ body }; permalinks: ${ wpCli( 'option', 'get', 'permalink_structure' ) }; headers: ${ JSON.stringify( response.headers() ).slice( 0, 300 ) }` );
 	}
 	expect( response.status(), path ).toBe( 200 );
 	const xml = await response.text();
