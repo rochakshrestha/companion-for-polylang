@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 0.3.0-dev
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,7 +44,10 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 == Changelog ==
 
 = 0.3.0 =
+* Security: Content duplication no longer copies a password-protected post into a new translation for a user who cannot edit that post. Before, any user who could start a translation (a contributor, for example) could see the protected content in their new draft.
+* New: Basic synchronization refuses Yoast SEO and Rank Math fields that must differ per language (SEO title, description, focus keyword, canonical URL, breadcrumb and social titles and descriptions), so each translation keeps its own. Rules for these fields saved earlier stop syncing them and are removed on the next save of the Sync tab.
 * Requires PHP 8.3 or later (was 8.1). On older PHP the plugin shows a notice and does not load.
+* Tested up to WordPress 7.2.
 
 = 0.2.0 =
 * New: Basic synchronization module. Per-field sync rules for custom fields, optionally per post type and from one language only, on top of Polylang's own sync.
