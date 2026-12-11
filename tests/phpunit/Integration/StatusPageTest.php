@@ -70,6 +70,9 @@ class StatusPageTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'status', $this->status_plugin->registry()->booted() );
 		$this->assertNull( $this->menu_entry(), 'Off, there is no submenu.' );
 		$this->assertSame( '', $this->page() );
+		$GLOBALS['pagenow']     = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		$GLOBALS['plugin_page'] = 'cfpll-status'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		$this->assertFalse( user_can_access_admin_page(), 'WordPress refuses the URL while the module is off.' );
 	}
 
 	/**
@@ -135,7 +138,7 @@ class StatusPageTest extends WP_UnitTestCase {
 		PLL()->model->clean_languages_cache();
 		$html = $this->page();
 		$this->assertSame( array(), $this->summary( $html ), 'No table without translated types.' );
-		$this->assertNotSame( '', $this->text( $html ), 'The page says so.' );
+		$this->assertNotSame( '', trim( str_ireplace( 'Translation status', '', $this->text( $html ) ) ), 'The page says so, beyond its heading.' );
 		remove_filter( 'pll_get_post_types', '__return_empty_array', 99 );
 		PLL()->model->clean_languages_cache();
 
