@@ -143,7 +143,6 @@ class BulkCoexistenceTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider sync_states
 	 * @spec BULK-07
-	 * @group pending
 	 * @group coexistence
 	 *
 	 * @param string[] $sync Polylang's `sync` option.
@@ -170,7 +169,6 @@ class BulkCoexistenceTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-17
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_a_draft_matches_the_source_and_saving_it_leaves_the_source_alone(): void {
@@ -245,7 +243,6 @@ class BulkCoexistenceTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-17
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_a_source_whose_parent_has_no_translation_is_skipped_for_that_language(): void {
@@ -272,7 +269,6 @@ class BulkCoexistenceTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-13
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_module_is_off_by_default_and_held_back_by_pro(): void {

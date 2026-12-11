@@ -35,7 +35,6 @@ class BulkContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-04
-	 * @group pending
 	 */
 	public function test_title_and_excerpt_are_copied(): void {
 		$p = $this->make_post( 'en', array( 'post_title' => 'Chair &amp; "table" \\ 椅子' ) );
@@ -72,7 +71,6 @@ class BulkContentTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider fixture_cases
 	 * @spec BULK-04
-	 * @group pending
 	 *
 	 * @param string $name Case name.
 	 */
@@ -157,7 +155,6 @@ class BulkContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-05
-	 * @group pending
 	 */
 	public function test_without_copy_content_only_the_title_is_copied(): void {
 		$p = $this->make_post( 'en' );
@@ -175,7 +172,6 @@ class BulkContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-06
-	 * @group pending
 	 */
 	public function test_slug_author_and_status_are_never_taken_from_the_source(): void {
 		$other = self::factory()->user->create( array( 'role' => 'editor' ) );
@@ -201,7 +197,6 @@ class BulkContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-16
-	 * @group pending
 	 */
 	public function test_each_field_passes_through_cfpll_duplicate_field(): void {
 		$p = $this->make_post( 'en' );
@@ -230,7 +225,6 @@ class BulkContentTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-16
-	 * @group pending
 	 */
 	public function test_a_post_whose_three_fields_end_up_empty_is_skipped(): void {
 		$p = $this->make_post(
