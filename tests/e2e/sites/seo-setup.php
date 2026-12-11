@@ -11,6 +11,8 @@
  *   bases_on    Stores the fixture bases again (fr `produits`, fr `categorie-produit`).
  *   counter_on  Installs the must-use plugin seo-queries.php (query count of Companion code).
  *   counter_off Removes it.
+ *   cache_clears Saves changed, unchanged and removed bases in one process and prints how many times
+ *               Rank Math's sitemap cache clear (filter rank_math/sitemap/invalidate_storage) ran for each.
  *   rankmath_sitemaps Lists the `product` post type and the `product_cat` taxonomy in Rank Math's sitemap settings.
  * The bases commands save the setting through update_option(), as the settings tab does, and print "ok".
  *
@@ -35,6 +37,37 @@ if ( 'counter_off' === $cfpll_e2e_cmd ) {
 		unlink( $cfpll_e2e_mu ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Test-only CLI script.
 	}
 	echo "ok\n";
+	return;
+}
+
+if ( 'cache_clears' === $cfpll_e2e_cmd ) {
+	$cfpll_e2e_clears = 0;
+	add_filter(
+		'rank_math/sitemap/invalidate_storage',
+		static function ( $allow ) use ( &$cfpll_e2e_clears ) {
+			++$cfpll_e2e_clears;
+			return $allow;
+		}
+	);
+	$cfpll_e2e_save = static function ( array $bases ) use ( &$cfpll_e2e_clears ): int {
+		$cfpll_e2e_clears = 0;
+		$settings         = get_option( 'cfpll_settings', array() );
+		$settings         = is_array( $settings ) ? $settings : array();
+		$settings['slug'] = isset( $settings['slug'] ) && is_array( $settings['slug'] ) ? $settings['slug'] : array();
+		$settings['slug']['bases'] = $bases;
+		update_option( 'cfpll_settings', $settings );
+		return $cfpll_e2e_clears;
+	};
+	$cfpll_e2e_on  = array(
+		'post_type:product'    => array( 'fr' => 'produits' ),
+		'taxonomy:product_cat' => array( 'fr' => 'categorie-produit' ),
+	);
+	$cfpll_e2e_out = array(
+		'changed=' . $cfpll_e2e_save( $cfpll_e2e_on ),
+		'unchanged=' . $cfpll_e2e_save( $cfpll_e2e_on ),
+		'removed=' . $cfpll_e2e_save( array() ),
+	);
+	echo implode( ' ', $cfpll_e2e_out ) . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- CLI output.
 	return;
 }
 
