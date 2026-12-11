@@ -1,6 +1,8 @@
 # Translation status report (STATUS)
 
-Status: draft
+Status: approved
+
+Owner approval: 2026-12-11. The owner approved the spec text after answering its three open questions (see "Owner decisions"). The status line changes to `approved` in the tests PR.
 
 Delta over free Polylang: free Polylang shows, in each post list, one column per language with a pencil (translation exists) or a "+" (missing), and it can filter a list by one language. To answer "what is still untranslated?" the owner has to open every list of every post type, language by language. Nothing shows the whole site at once. STATUS adds one read-only screen, Languages → "Translation status". It has a summary table (post types by languages, with the number of posts missing a translation) and, for any cell, the list of those posts with Polylang's own "+" link to create the translation. It never creates or changes a post, never adds a column to Polylang's lists, and has no setting beyond the on/off switch. Bulk creation is BULK's job; the screen only points to the right place.
 
