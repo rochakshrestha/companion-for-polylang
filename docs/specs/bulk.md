@@ -1,6 +1,6 @@
 # Bulk create translations (BULK)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-11. The owner approved the spec text and left the untranslated-parent question to the drafter; it is answered in BULK-17 (skip and report), the safe choice.
 
