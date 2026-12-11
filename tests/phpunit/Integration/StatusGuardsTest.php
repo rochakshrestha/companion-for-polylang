@@ -38,7 +38,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-08
-	 * @group pending
 	 * @group security
 	 */
 	public function test_a_type_the_user_cannot_edit_others_posts_of_is_left_out(): void {
@@ -70,7 +69,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-08
-	 * @group pending
 	 * @group security
 	 */
 	public function test_a_source_the_user_cannot_edit_is_not_shown(): void {
@@ -109,7 +107,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-09
-	 * @group pending
 	 * @group security
 	 */
 	public function test_query_args_are_validated_and_never_printed_raw(): void {
@@ -163,7 +160,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-10
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_viewing_the_screen_writes_nothing(): void {
@@ -199,7 +195,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-10
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_the_post_list_columns_are_unchanged(): void {
@@ -215,7 +210,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-11
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_without_a_stored_switch_the_module_is_on(): void {
@@ -228,7 +222,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-11
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_saving_the_modules_tab_with_the_switch_unticked_turns_it_off(): void {
@@ -260,7 +253,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-11
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_with_polylang_pro_the_module_still_boots(): void {
@@ -276,7 +268,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-12
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_the_admin_language_filter_does_not_change_the_numbers(): void {
@@ -319,7 +310,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-13
-	 * @group pending
 	 * @group performance
 	 */
 	public function test_other_requests_run_no_query_from_the_module(): void {
@@ -355,7 +345,6 @@ class StatusGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-13
-	 * @group pending
 	 * @group performance
 	 */
 	public function test_queries_do_not_grow_with_the_number_of_posts_in_a_batch(): void {

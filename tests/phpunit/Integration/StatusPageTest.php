@@ -35,7 +35,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-01
-	 * @group pending
 	 */
 	public function test_the_submenu_is_for_administrators_when_the_module_is_on(): void {
 		$this->boot_status( true );
@@ -57,7 +56,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-01
-	 * @group pending
 	 */
 	public function test_with_the_module_off_there_is_no_submenu(): void {
 		$this->boot_status( true );
@@ -77,7 +75,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-02
-	 * @group pending
 	 */
 	public function test_the_summary_counts_groups_that_miss_a_language(): void {
 		$this->boot_status( true );
@@ -117,7 +114,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-03
-	 * @group pending
 	 */
 	public function test_the_empty_states_say_what_is_missing(): void {
 		$this->boot_status( true );
@@ -155,7 +151,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-04
-	 * @group pending
 	 */
 	public function test_the_detail_view_lists_the_groups_that_miss_the_language(): void {
 		$this->boot_status( true );
@@ -184,7 +179,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-04
-	 * @group pending
 	 */
 	public function test_the_source_is_the_default_language_member_and_an_empty_title_is_named(): void {
 		$this->boot_status( true );
@@ -217,7 +211,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-04
-	 * @group pending
 	 */
 	public function test_the_detail_view_has_twenty_rows_per_page_and_clamps_the_page_number(): void {
 		$this->boot_status( true );
@@ -241,7 +234,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-05
-	 * @group pending
 	 */
 	public function test_the_rows_of_a_detail_view_add_up_to_its_cell(): void {
 		$this->boot_status( true );
@@ -280,7 +272,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-06
-	 * @group pending
 	 */
 	public function test_the_add_translation_link_is_the_one_polylang_builds(): void {
 		$this->boot_status( true );
@@ -320,7 +311,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-07
-	 * @group pending
 	 */
 	public function test_a_type_over_the_limit_is_read_in_part_and_says_so(): void {
 		$this->boot_status( true );
@@ -350,7 +340,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-07
-	 * @group pending
 	 */
 	public function test_a_limit_that_is_not_a_positive_integer_is_ignored(): void {
 		$this->boot_status( true );
@@ -369,7 +358,6 @@ class StatusPageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec STATUS-14
-	 * @group pending
 	 */
 	public function test_tables_are_labelled_and_say_what_their_numbers_mean(): void {
 		$this->boot_status( true );

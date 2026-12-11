@@ -1,6 +1,6 @@
 # Translation status report (STATUS)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-11. The owner approved the spec text after answering its three open questions (see "Owner decisions"). The status line changes to `approved` in the tests PR.
 

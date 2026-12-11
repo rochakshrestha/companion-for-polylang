@@ -272,6 +272,26 @@ class Adapter {
 	}
 
 	/**
+	 * The "+" link that creates a translation of a post, the one Polylang's language column uses.
+	 * Uses `PLL_Admin_Links::get_new_post_translation_link()` (3.8+, `WP_Post` argument), which returns an
+	 * empty string when the current user may not translate into the language or create posts of the type.
+	 *
+	 * @param \WP_Post $post Source post.
+	 * @param string   $lang Target language slug.
+	 * @return string The URL (HTML-escaped, as for display), or '' when there is none.
+	 */
+	public function new_translation_link( \WP_Post $post, string $lang ): string {
+		$pll      = $this->pll();
+		$language = null === $pll ? null : $pll->model->get_language( $lang );
+		$links    = null === $pll ? null : ( $pll->links ?? null );
+		if ( ! $language instanceof \PLL_Language || ! $links instanceof \PLL_Admin_Links ) {
+			return '';
+		}
+		// 3.8+ takes a WP_Post (CFPLL_MIN_POLYLANG is 3.9); the bundled stubs still say int.
+		return $links->get_new_post_translation_link( $post, $language ); // @phpstan-ignore argument.type
+	}
+
+	/**
 	 * Inserts a post in a language through Polylang's `pll_insert_post()` (3.7+).
 	 *
 	 * @param array<string, mixed> $postarr Slashed `wp_insert_post()` arguments.
