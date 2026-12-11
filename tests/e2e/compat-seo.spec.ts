@@ -77,7 +77,7 @@ for ( const { id, name } of PLUGINS ) {
 		if ( id === 'yoast' ) {
 			test( 'COMPAT-06 @seo Yoast SEO canonicals and sitemaps carry the translated URLs after the bases are saved', translatedUrls );
 		} else {
-			test.fixme( 'COMPAT-07 @seo Rank Math canonicals and sitemaps carry the translated URLs after the bases are saved', translatedUrls );
+			test( 'COMPAT-07 @seo Rank Math canonicals and sitemaps carry the translated URLs after the bases are saved', translatedUrls );
 		}
 
 		const compat08 = async ( { page, request }: { page: Page; request: APIRequestContext } ) => {
@@ -121,7 +121,7 @@ for ( const { id, name } of PLUGINS ) {
 		if ( id === 'yoast' ) {
 			test( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
 		} else {
-			test.fixme( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
+			test( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
 		}
 
 		const compat10 = async ( { request }: { request: APIRequestContext } ) => {
