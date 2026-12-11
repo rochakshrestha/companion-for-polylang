@@ -1,5 +1,5 @@
 === Companion for Polylang ===
-Contributors: TODO-wporg-username
+Contributors: rochak
 Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
