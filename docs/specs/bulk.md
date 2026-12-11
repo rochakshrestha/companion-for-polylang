@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-11. The owner approved the spec text and left the untranslated-parent question to the drafter; it is answered in BULK-17 (skip and report), the safe choice.
+
 Delta over free Polylang: free Polylang creates a post translation one at a time, from the "+" link of the language column (`post-new.php?from_post=…&new_lang=…`), and the new post opens empty in the editor (DUP fills it there). Free has no bulk action on post lists, so translating 40 products into two languages means 80 clicks. BULK adds one bulk action, "Create missing translations", to the list table of every translated post type. For each selected post it creates a **draft** translation in every language the post is missing, filled with title, content and excerpt by the same code as DUP (same reference replacements, `ContentTranslator`), linked into the post's translation group. It creates posts through Polylang's `pll_insert_post()` and never rebuilds what Polylang's sync copies. It does not translate text; `cfpll_after_bulk_translation` lets AI add-ons do that afterwards.
 
 ## Polylang hooks and functions used
@@ -55,9 +57,10 @@ Fixtures used below:
 
 - **BULK-17** [coexistence] Polylang's own save sync writes a translation's `post_date`, `post_parent`, `menu_order`, `comment_status` and `ping_status` to every other member of its group, source included, when the matching sync option is on (`modules/sync/sync.php:81-100,157-185`). Free Polylang's "+" flow guards the date for a new draft (`admin-sync.php:149-161`); a bulk draft never reaches that guard. So, given each of those sync options on, then:
   - the new draft's values equal the source's (the parent is the source parent's translation in the target language);
+  - a source whose parent has no translation in the target language gets no translation in that language and counts as skipped, because a draft with parent `0` would write `0` onto the source's parent when saved;
   - after the user later opens and saves the draft in the editor without changing those fields, the source's published date, parent, menu order and statuses are unchanged (control assertion: the source's values differ from WordPress's defaults, for example an older date and a parent).
 
-  Given the options off, the draft keeps WordPress's defaults (now, parent 0) and the source is unchanged after the draft is saved. How the draft gets those values is left to the code PR, through the same Adapter method as BULK-07 (open question 1).
+  Given the options off, the draft keeps WordPress's defaults (now, parent 0) and the source is unchanged after the draft is saved. How the draft gets those values is left to the code PR, through the same Adapter method as BULK-07.
 
 **Security**
 - **BULK-08** [security] Given a user who cannot create posts of the type (`create_posts` capability), or for whom `can_translate()` is false for a language (Polylang's per-user language restriction), then no post is created in that language and the source counts as skipped. Control assertion: the administrator's same request creates them (BULK-02).
@@ -87,7 +90,7 @@ Fixtures used below:
 | Source is a draft, pending or private post | Translated, if the user can `read_post` it. The new translation is a draft whatever the source status. |
 | `wp_insert_post()` fails for one language (WP_Error, for example all three fields empty) | That translation is not created and its post counts as skipped; the other languages and posts go on, no PHP warning. |
 | Title with HTML entities, quotes, backslashes, multibyte text | Copied byte for byte: no added or lost slashes, no double escaping (`wp_slash()` for `wp_insert_post()`). |
-| Two selected posts where one is the other's parent | Each is handled on its own. A parent without a translation in the target language gives parent `0` (BULK-17 still requires the source to stay unchanged). |
+| Two selected posts where one is the other's parent | Each is handled on its own. A source whose parent has no translation in the target language is skipped for that language (BULK-17), so it needs its parent translated first; selecting both in one action does not help, because the parent may be handled after the child. |
 | A language added after the posts were created | The next run creates the missing translation; nothing runs automatically. |
 
 ## Non-goals
@@ -107,6 +110,3 @@ Fixtures used below:
 The owner said "do what is right" on the two remaining questions; these are the proposals, open to change at approval.
 - **Taxonomies:** BULK covers posts and custom post types only. WordPress has no bulk-action hook for the terms list, so terms get their own spec later.
 - **ACF:** out of scope for BULK (see Non-goals). The suspected gap (ACF's hidden `_field_name` reference key is protected meta, which Polylang's copy skips) is unverified and is for the ACF spec to check.
-
-## Open questions
-1. **BULK-17 implementation.** Polylang's save sync can push a bulk draft's date, parent, menu order and statuses onto the published source. The draft can match the source for the date, menu order and statuses, but a source whose parent has no translation in the target language gives a draft with parent `0`, and a later save would write `0` to the source (Polylang only guards a non-zero untranslated parent). Check whether the "+" flow has the same hole in 3.9.1. If it does, BULK-17's parent clause may need to be "skip, and report, a source whose parent has no translation yet" instead. The owner decides before approval.
