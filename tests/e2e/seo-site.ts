@@ -30,6 +30,11 @@ export function seoActivate( plugin: SeoPlugin ): void {
 	}
 	wpCli( 'plugin', 'install', slug, `--version=${ version }`, '--force' );
 	wpCli( 'plugin', 'activate', slug );
+	if ( plugin === 'rankmath' ) {
+		// Rank Math lists only the post types and taxonomies its sitemap settings enable; the fixture's
+		// `product` and `product_cat` are not on by default.
+		seoSetup( 'rankmath_sitemaps' );
+	}
 	// Polylang redirects the first admin load after activation; a transient left over would make
 	// later WP-CLI plugin commands a no-op.
 	wpCli( 'transient', 'delete', 'pll_activation_redirect' );

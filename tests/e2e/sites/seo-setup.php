@@ -11,6 +11,7 @@
  *   bases_on    Stores the fixture bases again (fr `produits`, fr `categorie-produit`).
  *   counter_on  Installs the must-use plugin seo-queries.php (query count of Companion code).
  *   counter_off Removes it.
+ *   rankmath_sitemaps Lists the `product` post type and the `product_cat` taxonomy in Rank Math's sitemap settings.
  * The bases commands save the setting through update_option(), as the settings tab does, and print "ok".
  *
  * @package CompanionForPolylang
@@ -33,6 +34,17 @@ if ( 'counter_off' === $cfpll_e2e_cmd ) {
 	if ( file_exists( $cfpll_e2e_mu ) ) {
 		unlink( $cfpll_e2e_mu ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Test-only CLI script.
 	}
+	echo "ok\n";
+	return;
+}
+
+if ( 'rankmath_sitemaps' === $cfpll_e2e_cmd ) {
+	$cfpll_e2e_rm                            = get_option( 'rank-math-options-sitemap', array() );
+	$cfpll_e2e_rm                            = is_array( $cfpll_e2e_rm ) ? $cfpll_e2e_rm : array();
+	$cfpll_e2e_rm['pt_product_sitemap']      = 'on';
+	$cfpll_e2e_rm['tax_product_cat_sitemap'] = 'on';
+	update_option( 'rank-math-options-sitemap', $cfpll_e2e_rm );
+	delete_option( 'rewrite_rules' );
 	echo "ok\n";
 	return;
 }
