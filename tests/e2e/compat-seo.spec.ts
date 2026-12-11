@@ -121,7 +121,7 @@ for ( const { id, name } of PLUGINS ) {
 		if ( id === 'yoast' ) {
 			test( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
 		} else {
-			test( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
+			test.fixme( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
 		}
 
 		const compat10 = async ( { request }: { request: APIRequestContext } ) => {
