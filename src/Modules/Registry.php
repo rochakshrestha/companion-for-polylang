@@ -8,6 +8,7 @@
 namespace CompanionForPolylang\Modules;
 
 use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\Bulk\BulkModule;
 use CompanionForPolylang\Modules\Dup\DupModule;
 use CompanionForPolylang\Modules\Health\HealthModule;
 use CompanionForPolylang\Modules\Media\MediaModule;
@@ -90,6 +91,7 @@ final class Registry {
 	public static function builtin(): array {
 		return array(
 			new DupModule(),
+			new BulkModule(),
 			new MediaModule(),
 			new SyncModule(),
 			new SlugModule(),

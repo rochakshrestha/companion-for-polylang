@@ -252,6 +252,85 @@ class Adapter {
 	}
 
 	/**
+	 * Whether the current user may translate into a language. Uses Polylang's user decoration,
+	 * `Capabilities::get_user()->can_translate()` (3.8+). Free Polylang's user allows every language;
+	 * the check is Polylang's own and is kept so a restriction added by other code is honoured.
+	 *
+	 * @param string $lang Language slug.
+	 */
+	public function can_translate( string $lang ): bool {
+		$language = null === $this->pll() ? null : PLL()->model->get_language( $lang );
+		if ( ! $language instanceof \PLL_Language ) {
+			return false;
+		}
+		$capabilities = '\\WP_Syntex\\Polylang\\Capabilities\\Capabilities';
+		if ( ! class_exists( $capabilities ) || ! is_callable( array( $capabilities, 'get_user' ) ) ) {
+			return true; // Polylang before 3.8 has no per-user language restriction.
+		}
+		$user = call_user_func( array( $capabilities, 'get_user' ) );
+		return is_object( $user ) && is_callable( array( $user, 'can_translate' ) ) ? (bool) $user->can_translate( $language ) : true;
+	}
+
+	/**
+	 * Inserts a post in a language through Polylang's `pll_insert_post()` (3.7+).
+	 *
+	 * @param array<string, mixed> $postarr Slashed `wp_insert_post()` arguments.
+	 * @param string               $lang    Language slug.
+	 * @return int New post ID, or 0 on failure.
+	 */
+	public function insert_post( array $postarr, string $lang ): int {
+		if ( ! function_exists( 'pll_insert_post' ) ) {
+			return 0;
+		}
+		$id = pll_insert_post( $postarr, $lang );
+		return is_int( $id ) && $id > 0 ? $id : 0;
+	}
+
+	/**
+	 * Adds a post to the translation group of another. Uses `pll_get_post_translations()` and `pll_save_post_translations()`.
+	 *
+	 * @param int    $source Post already in the group.
+	 * @param int    $target Post to add.
+	 * @param string $lang   Language slug of the target.
+	 */
+	public function link_translation( int $source, int $target, string $lang ): void {
+		if ( ! function_exists( 'pll_save_post_translations' ) ) {
+			return;
+		}
+		$group = $this->post_translations( $source );
+		$src   = $this->post_language( $source );
+		if ( null !== $src ) {
+			$group[ $src ] = $source;
+		}
+		$group[ $lang ] = $target;
+		pll_save_post_translations( $group );
+	}
+
+	/**
+	 * Copies terms, public custom fields, page template and featured image from a post to its new
+	 * translation, as Polylang does for a "+" translation (`PLL_Admin_Sync::new_post_translation()`,
+	 * which reads the "+" request itself and so cannot be called here). Uses `PLL()->sync->taxonomies->copy()`
+	 * and `PLL()->sync->post_metas->copy()` in copy mode, then repeats its sticky step. This is the only
+	 * method that touches those objects (docs/polylang-api.md).
+	 *
+	 * @param int    $from Source post.
+	 * @param int    $to   New translation.
+	 * @param string $lang Target language slug.
+	 */
+	public function copy_to_translation( int $from, int $to, string $lang ): void {
+		$pll  = $this->pll();
+		$sync = null === $pll ? null : ( $pll->sync ?? null );
+		if ( ! $sync instanceof \PLL_Sync ) {
+			return;
+		}
+		$sync->taxonomies->copy( $from, $to, $lang );
+		$sync->post_metas->copy( $from, $to, $lang );
+		if ( is_sticky( $from ) ) {
+			stick_post( $to );
+		}
+	}
+
+	/**
 	 * Source post and target language of a "+" new-translation request in post-new.php.
 	 *
 	 * Uses `PLL()->links->get_data_from_new_post_translation_request()` (Polylang 3.7+),

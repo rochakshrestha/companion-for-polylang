@@ -37,7 +37,6 @@ class BulkActionTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-01
-	 * @group pending
 	 */
 	public function test_the_dropdown_offers_the_action_only_where_it_applies(): void {
 		$this->boot_bulk();
@@ -54,7 +53,6 @@ class BulkActionTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-02
-	 * @group pending
 	 */
 	public function test_it_creates_linked_draft_translations_and_reports_the_counts(): void {
 		$p1    = $this->make_post( 'en' );
@@ -85,7 +83,6 @@ class BulkActionTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-03
-	 * @group pending
 	 */
 	public function test_a_second_run_creates_nothing_and_the_notice_reads_the_counts(): void {
 		$p = $this->make_post( 'en' );
@@ -116,7 +113,6 @@ class BulkActionTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-12
-	 * @group pending
 	 */
 	public function test_the_add_on_hook_fires_once_per_created_translation_only(): void {
 		$p1 = $this->make_post( 'en' );
@@ -149,7 +145,6 @@ class BulkActionTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-15
-	 * @group pending
 	 */
 	public function test_a_selection_above_the_limit_is_cut_and_reported(): void {
 		$this->boot_bulk();

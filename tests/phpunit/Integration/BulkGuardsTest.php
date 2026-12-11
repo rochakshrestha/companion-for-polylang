@@ -56,7 +56,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-08
-	 * @group pending
 	 * @group security
 	 */
 	public function test_a_user_who_cannot_create_posts_creates_nothing(): void {
@@ -79,7 +78,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-08
-	 * @group pending
 	 * @group security
 	 */
 	public function test_a_language_the_user_may_not_translate_into_is_refused(): void {
@@ -165,7 +163,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-09
-	 * @group pending
 	 * @group security
 	 */
 	public function test_a_source_the_user_cannot_read_is_skipped(): void {
@@ -204,7 +201,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-10
-	 * @group pending
 	 * @group security
 	 */
 	public function test_a_missing_or_invalid_nonce_creates_nothing(): void {
@@ -228,7 +224,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-10
-	 * @group pending
 	 * @group security
 	 */
 	public function test_other_actions_and_unfit_posts_are_ignored(): void {
@@ -289,7 +284,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-11
-	 * @group pending
 	 * @group security
 	 */
 	public function test_defaults(): void {
@@ -299,7 +293,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider inputs
 	 * @spec BULK-11
-	 * @group pending
 	 * @group security
 	 *
 	 * @param mixed               $input    Raw input.
@@ -316,7 +309,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-11
-	 * @group pending
 	 * @group security
 	 */
 	public function test_saving_the_tab_stores_the_sanitized_settings_and_stays_admin_only(): void {
@@ -347,7 +339,6 @@ class BulkGuardsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec BULK-14
-	 * @group pending
 	 * @group performance
 	 */
 	public function test_requests_with_nothing_to_do_run_no_query_from_the_module(): void {
