@@ -1,6 +1,6 @@
 # Compatibility with SEO plugins (COMPAT, part 2)
 
-Status: draft
+Status: approved
 Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Owner decisions (2026-12-10)".
 
 <!-- Part of COMPAT, in its own file so docs/specs/compat.md could reach `implemented` before SLUG
@@ -78,4 +78,13 @@ Answered by the owner in the task ("go with recommendation"). This is not spec a
 1. **Rank Math sitemap cache: yes.** The code may call `\RankMath\Sitemap\Cache::invalidate_storage()`, guarded by `class_exists`, once per rewrite flush after a change of bases. The tests PR first shows on wp-env whether the sitemap really goes stale; the code is written only if it does.
 2. **Yoast with its sitemap cache turned on by a site: non-goal.** COMPAT does not clear it.
 3. **Reliance on Polylang's Yoast integration: yes.** COMPAT does not force Yoast's setting itself. If a later Polylang drops it, COMPAT-06 goes red in the weekly run, which is the signal wanted. A docs-only PR adds the two behaviours to `docs/polylang-api.md` before the tests PR.
-4. **CI: join the existing `phpunit` jobs.** Yoast SEO and Rank Math are installed there, so no new check name and no branch-protection change.
+4. **CI: join the existing `phpunit` jobs. Replaced (2026-12-10, see "Harness change" below).**
+
+## Harness change (2026-12-10)
+Decision 4 above no longer holds, so COMPAT-06 to COMPAT-11 are Playwright tests, not PHPUnit. The owner chose this in the task after the tests PR found two blockers:
+- Free Polylang's Yoast sitemap integration (`before_sitemap`, the archive entries) is added only when `PLL()` is a `PLL_Frontend`. The PHPUnit bootstrap defines `PLL_ADMIN`, so it never loads there, and Yoast's and Rank Math's sitemap handlers exit after output. PHPUnit cannot reproduce the sitemap and canonical output these criteria describe.
+- Yoast needs no code, so a PHPUnit test for it would already pass on the base branch and `red-first` would reject it. `red-first` lists pending Playwright tests without running them.
+
+The tests (`tests/e2e/compat-seo.spec.ts`, helpers in `tests/e2e/seo-site.ts`, setup in `tests/e2e/sites/seo-setup.php`) install each plugin at the version this spec was read against (Yoast SEO 29.0, Rank Math 1.0.284) inside the test, activate it, and remove it afterwards. No new CI job and no new check name: they run in the existing `e2e` job. **Rank Math harness not proven (2026-12-11).** COMPAT-06 (Yoast) was run un-fixme'd in CI and passes on the current code, so Yoast needs no Companion code. The Rank Math tests could not be proven: in the wp-env site, with Rank Math 1.0.284 activated through WP-CLI, its sitemap module reads as inactive on web requests, `/sitemap_index.xml` answers 404 (the theme's), `/wp-sitemap.xml` still answers 200, and Rank Math leaves no marker in the page head. This also happens with Companion deactivated, so Companion is not the cause. Until Rank Math can be run in the harness, COMPAT-07 and the Rank Math side of COMPAT-08 to COMPAT-11 stay `test.fixme` and unverified, and whether Rank Math's sitemap cache goes stale (owner decision 1) is unknown. The code PR must not claim Rank Math support until they run.
+
+A criterion that no browser request can observe (what Companion calls inside Rank Math) is covered by its visible effect, named in the test.
