@@ -106,7 +106,11 @@ export function typedCanonical( plugin: SeoPlugin, product: string, url: string 
 	const key = plugin === 'yoast' ? '_yoast_wpseo_canonical' : 'rank_math_canonical_url';
 	const id = wpCli( 'post', 'list', '--post_type=product', `--name=${ product }`, '--field=ID' );
 	if ( url === null ) {
-		wpCli( 'post', 'meta', 'delete', id, key );
+		try {
+			wpCli( 'post', 'meta', 'delete', id, key );
+		} catch {
+			// WP-CLI fails when the meta is already gone; clearing it twice is fine.
+		}
 	} else {
 		wpCli( 'post', 'meta', 'update', id, key, url );
 	}
