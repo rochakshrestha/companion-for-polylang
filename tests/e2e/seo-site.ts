@@ -22,6 +22,12 @@ export type SeoPlugin = keyof typeof SEO_PLUGINS;
 /** Installs (pinned, once) and activates the plugin. Never run with the other one active. */
 export function seoActivate( plugin: SeoPlugin ): void {
 	const { slug, version } = SEO_PLUGINS[ plugin ];
+	if ( plugin === 'rankmath' ) {
+		// Without a connected Rank Math account, Rank Math stops loading after its registration check
+		// (rank-math.php, instantiate()): no module manager, no sitemap rules, no head output. This
+		// stored option is the one its own Helper::is_invalid_registration() reads, for development.
+		wpCli( 'option', 'update', 'rank_math_registration_skip', '1' );
+	}
 	wpCli( 'plugin', 'install', slug, `--version=${ version }`, '--force' );
 	wpCli( 'plugin', 'activate', slug );
 	// Polylang redirects the first admin load after activation; a transient left over would make
@@ -38,6 +44,9 @@ export function seoDeactivate( plugin: SeoPlugin ): void {
 	const { slug } = SEO_PLUGINS[ plugin ];
 	// One command, so a plugin that is still active never survives into the next test.
 	wpCli( 'plugin', 'uninstall', slug, '--deactivate' );
+	if ( plugin === 'rankmath' ) {
+		wpCli( 'option', 'delete', 'rank_math_registration_skip' );
+	}
 	wpCli( 'option', 'delete', 'rewrite_rules' );
 }
 

@@ -77,7 +77,7 @@ for ( const { id, name } of PLUGINS ) {
 		if ( id === 'yoast' ) {
 			test( 'COMPAT-06 @seo Yoast SEO canonicals and sitemaps carry the translated URLs after the bases are saved', translatedUrls );
 		} else {
-			test.fixme( 'COMPAT-07 @seo Rank Math canonicals and sitemaps carry the translated URLs after the bases are saved', translatedUrls );
+			test( 'COMPAT-07 @seo Rank Math canonicals and sitemaps carry the translated URLs after the bases are saved', translatedUrls );
 		}
 
 		const compat08 = async ( { page, request }: { page: Page; request: APIRequestContext } ) => {
@@ -97,7 +97,7 @@ for ( const { id, name } of PLUGINS ) {
 		if ( id === 'yoast' ) {
 			test( `COMPAT-08 @seo ${ name } adds no hreflang and no second canonical of its own`, compat08 );
 		} else {
-			test.fixme( `COMPAT-08 @seo ${ name } adds no hreflang and no second canonical of its own`, compat08 );
+			test( `COMPAT-08 @seo ${ name } adds no hreflang and no second canonical of its own`, compat08 );
 		}
 
 		const compat09 = async ( { page, request }: { page: Page; request: APIRequestContext } ) => {
@@ -121,7 +121,7 @@ for ( const { id, name } of PLUGINS ) {
 		if ( id === 'yoast' ) {
 			test( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
 		} else {
-			test.fixme( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
+			test( `COMPAT-09 @seo ${ name } lists the registered-base URLs again when the bases are removed`, compat09 );
 		}
 
 		const compat10 = async ( { request }: { request: APIRequestContext } ) => {
@@ -148,7 +148,7 @@ for ( const { id, name } of PLUGINS ) {
 		if ( id === 'yoast' ) {
 			test( `COMPAT-10 @coexistence ${ name } output is identical to a site without Companion while SLUG is off`, compat10 );
 		} else {
-			test.fixme( `COMPAT-10 @coexistence ${ name } output is identical to a site without Companion while SLUG is off`, compat10 );
+			test( `COMPAT-10 @coexistence ${ name } output is identical to a site without Companion while SLUG is off`, compat10 );
 		}
 
 		const compat11 = async ( { request }: { request: APIRequestContext } ) => {
@@ -165,7 +165,7 @@ for ( const { id, name } of PLUGINS ) {
 		if ( id === 'yoast' ) {
 			test( `COMPAT-11 @performance ${ name } costs no database query of Companion code on front-end requests`, compat11 );
 		} else {
-			test.fixme( `COMPAT-11 @performance ${ name } costs no database query of Companion code on front-end requests`, compat11 );
+			test( `COMPAT-11 @performance ${ name } costs no database query of Companion code on front-end requests`, compat11 );
 		}
 	} );
 }
