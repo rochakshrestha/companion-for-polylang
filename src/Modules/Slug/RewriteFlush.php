@@ -83,9 +83,14 @@ final class RewriteFlush {
 	}
 
 	/**
-	 * Deletes the stored rewrite rules; WordPress rebuilds them on the next request.
+	 * Deletes the stored rewrite rules (WordPress rebuilds them on the next request) and, when Rank
+	 * Math is active, its cached sitemaps, which still list the URLs of the old bases (COMPAT-07).
+	 * Yoast reads URLs live and needs nothing (COMPAT-06).
 	 */
 	private static function clear(): void {
 		delete_option( 'rewrite_rules' );
+		if ( class_exists( '\RankMath\Sitemap\Cache' ) && is_callable( array( '\RankMath\Sitemap\Cache', 'invalidate_storage' ) ) ) {
+			\RankMath\Sitemap\Cache::invalidate_storage();
+		}
 	}
 }
