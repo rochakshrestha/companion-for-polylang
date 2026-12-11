@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { abs, hreflangs, slugSite, URLS } from './slug-site';
 import { wpCli } from './wp-cli';
-import { companionQueries, headLinks, locs, seoActivate, seoBases, seoBasesOn, seoCounter, seoDeactivate, typedCanonical, type APIRequestContext, type Page, type SeoPlugin } from './seo-site';
+import { companionQueries, headLinks, locs, seoActivate, seoBases, seoBasesOn, seoCacheClears, seoCounter, seoDeactivate, typedCanonical, type APIRequestContext, type Page, type SeoPlugin } from './seo-site';
 
 /**
  * COMPAT part 2 (docs/specs/compat-seo.md): Yoast SEO and Rank Math next to SLUG. The fixture site is
@@ -166,6 +166,17 @@ for ( const { id, name } of PLUGINS ) {
 			test( `COMPAT-11 @performance ${ name } costs no database query of Companion code on front-end requests`, compat11 );
 		} else {
 			test( `COMPAT-11 @performance ${ name } costs no database query of Companion code on front-end requests`, compat11 );
+		}
+
+		if ( id === 'rankmath' ) {
+			test( 'COMPAT-11 @performance Rank Math clears its sitemap cache once per change of the bases and not on a save that changes nothing', async () => {
+				seoBases( 'bases_off' );
+				const clears = seoCacheClears();
+				// Control: a changed save does clear the cache, so the zero below means something.
+				expect( clears.changed, 'a changed save clears the cache' ).toBe( 1 );
+				expect( clears.unchanged, 'a save with the same bases clears nothing' ).toBe( 0 );
+				expect( clears.removed, 'removing the bases clears the cache' ).toBe( 1 );
+			} );
 		}
 	} );
 }

@@ -70,6 +70,19 @@ export function seoCounter( command: 'counter_on' | 'counter_off' ): void {
 	seoSetup( command );
 }
 
+/**
+ * Saves changed, unchanged and removed bases in one WP-CLI process and returns how many times Rank
+ * Math's sitemap cache was cleared for each save.
+ */
+export function seoCacheClears(): { changed: number; unchanged: number; removed: number } {
+	const out = wpCli( 'eval-file', SETUP, 'cache_clears' );
+	const match = out.match( /changed=(\d+) unchanged=(\d+) removed=(\d+)/ );
+	if ( ! match ) {
+		throw new Error( `seo-setup.php cache_clears: ${ out }` );
+	}
+	return { changed: Number( match[ 1 ] ), unchanged: Number( match[ 2 ] ), removed: Number( match[ 3 ] ) };
+}
+
 function seoSetup( command: string ): void {
 	const out = wpCli( 'eval-file', SETUP, command );
 	if ( out !== 'ok' ) {
