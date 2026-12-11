@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 0.3.1-dev
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,7 +74,8 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 
 == Changelog ==
 
-= Unreleased =
+= 1.0.0 =
+* Fix: Rank Math's cached sitemaps are cleared when the translated slug bases change, so they list the new URLs. Checked with Yoast SEO 29.0 and Rank Math 1.0.284.
 * New: Translated URL slugs module. Each translated post type and taxonomy can have its own base in every language, used in links, the language switcher, hreflang, canonical links and sitemaps. Old URLs redirect to the translated ones. You can choose what the hreflang x-default points to.
 * New: Shared slugs, an option of Translated URL slugs. Translations can keep the same slug, such as /en/contact/ and /fr/contact/.
 * New: Multilingual health check module, on by default. Two Site Health tests report hreflang, canonical and page-language problems on a sample of your pages.
