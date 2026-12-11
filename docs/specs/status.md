@@ -17,7 +17,7 @@ Every entry is in `docs/polylang-api.md`; the PR that lands this spec adds the s
 | WordPress `admin_menu`, `add_submenu_page()`, `current_user_can()`, `get_post_types()`, `get_post_type_object()` | The page and its checks. |
 
 ## Settings
-None beyond the on/off switch, which is **off by default** (see open question 1). The module id is `status` (no other module uses it).
+None beyond the on/off switch, which is **on by default** (`EnabledByDefault`, as HEALTH; STATUS-11). The module id is `status` (no other module uses it).
 
 ## Data stored
 None. Nothing is cached: every view reads the posts again. Uninstall has nothing to remove.
@@ -28,7 +28,7 @@ Fixtures: languages `en` (default), `fr`, `ne`. Post type `post`; a translated c
 **Definitions.** A *group* is a post and its translations (a post with no translation is a group of one). A group *misses* language `L` when no member has language `L`. A group is counted when at least one member has a status among `publish`, `future`, `draft`, `pending` and `private`; trashed, `auto-draft` and `inherit` posts are ignored. A post with no language is not part of any group (Polylang's Site Health already reports those). With the fixtures and `type=post`: `ne` is missed by `B`, `C`, `D`, `E` (4); `fr` by `C`, `E` (2); `en` by `D` (1). `F` is ignored.
 
 **Page and summary**
-- **STATUS-01** Given the module is on and the user has `manage_options` (the capability of Polylang's own Languages menu and of Companion's settings page), then Languages has the submenu "Translation status" (`admin.php?page=cfpll-status`). Given the module is off, or the user lacks `manage_options`, there is no such submenu and opening the URL gives WordPress's "not allowed" response. Control for the negative half: the same request with the module on and an administrator shows the page.
+- **STATUS-01** Given the module is on (the default) and the user has `manage_options` (the capability of Polylang's own Languages menu and of Companion's settings page), then Languages has the submenu "Translation status" (`admin.php?page=cfpll-status`). Given the module is off, or the user lacks `manage_options`, there is no such submenu and opening the URL gives WordPress's "not allowed" response. Control for the negative half: the same request with the module on and an administrator shows the page.
 - **STATUS-02** Given the fixtures, when an administrator opens the page, then a table lists one row per translated post type (`post`, `book`; not `note`) and one column per language, plus a "Groups" column with the number of counted groups. For `post` the cells are `en` 1, `fr` 2, `ne` 4 and Groups 5 (`A`, `B`, `C`, `D`, `E`); for `book`, `en` 0, `fr` 1, `ne` 1 and Groups 2. A cell above 0 is a link to the detail view of STATUS-04; a cell at 0 is the text "0" with the words "Complete" (not only a color or icon).
 - **STATUS-03** Given a site with fewer than two languages, then the page says a second language is needed and shows no table. Given no translated post types, it says so. Given every cell at 0, it says "Every post has a translation in every language."
 
@@ -44,7 +44,7 @@ Fixtures: languages `en` (default), `fr`, `ne`. Post type `post`; a translated c
 
 **Coexistence**
 - **STATUS-10** [coexistence] Given the module is on, then viewing the summary and a detail view changes nothing: posts, post meta, terms, options and transients are identical before and after (control: the page rendered the expected numbers). STATUS adds no column to the post lists and no filter to Polylang's language filter or to `pll_get_post_types`.
-- **STATUS-11** [coexistence] The module is off by default. `overlaps_pro()` is false: it only reads and adds a screen of its own, so it also boots while `POLYLANG_PRO` is defined (control: with it on and `POLYLANG_PRO` defined the submenu exists). With it off no hook of the module is added and the Languages menu is exactly Polylang's plus Companion's; the test turns it on first to prove the hooks and the menu then exist.
+- **STATUS-11** [coexistence] The module is on by default and implements `EnabledByDefault`. Given `cfpll_settings[modules]` has no `status` key, the module boots and the submenu exists; given an administrator saves the Modules tab with its switch unticked, `false` is stored, and the menu and every hook of the module are gone (control: before saving, they exist). `overlaps_pro()` is false: it only reads and adds a screen of its own, so it also boots while `POLYLANG_PRO` is defined. With it off the Languages menu is exactly Polylang's plus Companion's.
 - **STATUS-12** [coexistence] Given Polylang's admin language filter is set to `fr` (the admin bar filter), then the numbers on the page are the same as with "all languages" selected: STATUS reads every language whatever the filter says (control: a plain `WP_Query` for `post` under the same filter returns only the `fr` posts).
 
 **Cost**
@@ -76,7 +76,7 @@ None: the criteria use data the tests create.
 - Per-user languages as a filter: Polylang's `can_translate()` only controls the "+" link.
 - Counting posts with no language (Polylang's Site Health does).
 
-## Open questions for the owner
-1. **Default:** the module is read-only, so it could be on by default like HEALTH. The draft says off, because it adds a menu item. Which?
-2. **Who sees it:** the draft uses `manage_options` (administrators), like the rest of Languages and Companion. Editors and translators would need a lower capability, and whether WordPress lets a user without `manage_options` reach a submenu of Polylang's Languages menu has to be tested first. Keep administrators only for this version?
-3. **Scale limit:** 5000 posts per type (STATUS-07). Is that enough for the sites you expect, or should the screen use a cached result for large sites in a later version?
+## Owner decisions (2026-12-11)
+1. **Default:** on by default, because the module only reads (STATUS-11).
+2. **Who sees it:** administrators only (`manage_options`) in this version. Lower capabilities need a test of WordPress's access to a submenu of Languages first.
+3. **Scale:** 5000 posts per type is enough (STATUS-07).
