@@ -54,15 +54,23 @@ class AcfPerformanceTest extends WP_UnitTestCase {
 		$front = $this->attributed_queries(
 			function () use ( $s ) {
 				$this->go_to( (string) get_permalink( $s ) );
-				get_field( 'hero', $s );
-				get_field( 'blocks', $s );
+				while ( have_posts() ) {
+					the_post();
+					apply_filters( 'the_content', get_the_content() );
+					get_field( 'hero', $s );
+					get_field( 'blocks', $s );
+				}
+				wp_reset_postdata();
 			}
 		);
 		$admin = $this->attributed_queries(
-			function () use ( $s ) {
+			static function () use ( $s ) {
 				set_current_screen( 'edit-post' );
-				do_action( 'admin_init' );
+				ob_start();
+				do_action( 'admin_notices' );
+				ob_end_clean();
 				get_field( 'related', $s );
+				get_the_title( $s );
 			}
 		);
 

@@ -65,7 +65,7 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 		$this->assert_acf_booted();
 		$ids           = $this->ids;
 		list( $s, $t ) = $this->pair();
-		$this->assertSame( array( 'field_related' ), $this->rows( $t, '_related' ), 'Fixture: T has its references.' );
+		$this->assertSame( array( 'field_related' ), $this->rows( $t, '_related' ), 'T has its references after the copy (ACF-01).' );
 
 		update_field( 'field_related', array( $ids['R'], $ids['R2'] ), $s );
 		$this->assertSame( array( (string) $ids['R_fr'], (string) $ids['R2_fr'] ), $this->stored( $t, 'related' ) );
