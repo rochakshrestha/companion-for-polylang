@@ -12,7 +12,8 @@ use WP_UnitTestCase;
 
 /**
  * R_fr is a private post of another user. An author who can read S and R, but not R_fr, makes the fr
- * translation: the module keeps R. The administrator's same copy is the control.
+ * translation: the module keeps R. The administrator's same copy is the control. Terms, a copy with no
+ * logged-in user and live sync map without the check.
  */
 class AcfSecurityTest extends WP_UnitTestCase {
 
@@ -78,6 +79,65 @@ class AcfSecurityTest extends WP_UnitTestCase {
 		$this->assertSame( (string) $ids['R'], $this->stored( $t, 'featured' ) );
 		$this->assertSame( array( (string) $ids['R'] ), $this->stored( $t, 'related' ) );
 		$this->assertSame( (string) $ids['A_fr'], $this->stored( $t, 'hero' ), 'A translation the author can read is still mapped.' );
+		$this->assertSame( array( $ids['C_fr'] ), $this->stored( $t, 'topics' ), 'Term IDs are mapped without a read check.' );
+	}
+
+	/**
+	 * With no logged-in user (WP-CLI, cron, an import), the copy maps without the read check, as
+	 * Polylang's own sync does (SYNC-07).
+	 *
+	 * @spec ACF-08
+	 * @group security
+	 * @group scf
+	 */
+	public function test_copy_with_no_logged_in_user_maps_without_the_read_check(): void {
+		$this->register_field_group();
+		$ids = $this->make_objects();
+		$this->make_r_fr_private();
+		$this->boot_acf();
+		$this->assert_acf_booted();
+		$s = $this->make_source();
+
+		wp_set_current_user( 0 );
+		$this->assertFalse( current_user_can( 'read_post', $ids['R_fr'] ), 'Fixture: R_fr is private, so no read capability exists.' );
+
+		$t = $this->copy_to_new( $s );
+
+		$this->assertSame( (string) $ids['R_fr'], $this->stored( $t, 'featured' ) );
+		$this->assertSame( array( (string) $ids['R_fr'] ), $this->stored( $t, 'related' ) );
+	}
+
+	/**
+	 * Live sync maps through the translation group without the read check: an author who cannot read
+	 * R_fr changes S, and T, which already stores R_fr, gets the mapped list.
+	 *
+	 * @spec ACF-08
+	 * @group security
+	 * @group scf
+	 */
+	public function test_live_sync_maps_without_the_read_check(): void {
+		$this->set_up_acf_site( array( 'post_meta' ) );
+		$this->register_field_group();
+		$ids = $this->make_objects();
+		$this->make_r_fr_private();
+		$this->boot_acf();
+		$this->assert_acf_booted();
+		$s = $this->make_source();
+		$t = $this->copy_to_new( $s );
+		$this->link(
+			array(
+				'en' => $s,
+				'fr' => $t,
+			)
+		);
+		$this->assertSame( array( (string) $ids['R_fr'] ), $this->stored( $t, 'related' ), 'Control: the administrator\'s copy stores R_fr.' );
+
+		$this->login( 'author' );
+		$this->assertFalse( current_user_can( 'read_post', $ids['R_fr'] ), 'Fixture: the author cannot read R_fr.' );
+
+		update_field( 'field_related', array( $ids['R'], $ids['R2'] ), $s );
+
+		$this->assertSame( array( (string) $ids['R_fr'], (string) $ids['R2_fr'] ), $this->stored( $t, 'related' ) );
 	}
 
 	/**
