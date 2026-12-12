@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,7 @@ Companion for Polylang is a free add-on for the free Polylang plugin. Each featu
 
 **This plugin is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.** For official premium support and advanced features, see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-There are seven modules, each with its own switch under Languages > Companion. The multilingual health check and the translation status report are on from the start, because they only read your site. The other five stay off until you switch them on:
+There are eight modules, each with its own switch under Languages > Companion. The multilingual health check and the translation status report are on from the start, because they only read your site. The other six stay off until you switch them on:
 
 * **Content duplication.** When you click Polylang's "+" to add a translation, the new post opens with the original's title, content and excerpt. Images, galleries, synced patterns and links to your own posts point to their translations where those exist. Works in the block and the classic editor.
 * **Improved media.** Edits to an image's title, alt text, caption or description carry over to its translations that still have the old value. Optionally, new uploads get a translation in every language, and a bulk action creates the missing ones for existing media. Needs Polylang's media translation turned on.
@@ -25,6 +25,7 @@ There are seven modules, each with its own switch under Languages > Companion. T
 * **Multilingual health check.** Adds two tests to Tools > Site Health. They fetch a small sample of your pages as a visitor would, and report in plain words, with the URL, when a page has more than one set of hreflang links, when a translation does not link back, when a link leads nowhere, or when the canonical link or page language contradicts the page's language. The Companion page shows the same result, with a "Check now" button. It only reads your pages and never changes them.
 * **Bulk translations.** Adds "Create missing translations" to the bulk actions of every translated post list. For each selected post, it creates a draft translation in every language the post is missing, filled with the original's title, content and excerpt the same way content duplication does, and linked to the original. Up to 100 posts per action. It never publishes anything and never translates text.
 * **Translation status.** Adds a "Translation status" screen under Languages. A table shows, for each translated post type and language, how many posts still have no translation. Open a number to see those posts, each with Polylang's own link to add the translation. It only reads your content and changes nothing.
+* **ACF fields and blocks.** For sites using Advanced Custom Fields or Secure Custom Fields. When Polylang copies or syncs custom fields to a translation, the fields keep working there: their field references come along, and image, file, gallery, post, page and term fields point to the translated items where those exist. Repeater and flexible content rows are included. When content duplication or bulk translations fill a new translation, the same goes for the IDs inside ACF blocks and inside Query Loop, Latest Posts and Page List blocks. It only adjusts what Polylang already copies and never copies a field Polylang would not.
 
 == Installation ==
 
@@ -75,6 +76,9 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: ACF fields and blocks module, off by default, for Advanced Custom Fields and Secure Custom Fields. Fields that Polylang copies or syncs to a translation get their field reference too, so `get_field()` returns formatted values there. Image, file, gallery, post object, page link, relationship and taxonomy fields point to the translated items where they exist, including inside groups, repeaters and flexible content; flexible content layout settings follow their field. When content duplication or bulk translations fill a new translation, IDs in ACF blocks and in Query Loop, Latest Posts and Page List blocks are mapped the same way. A new translation only points to translations you may read. It stays off while Polylang Pro is active.
 
 = 1.1.0 =
 * New: Bulk translations module, off by default. The bulk action "Create missing translations" on translated post lists creates a draft translation in every missing language for up to 100 posts at a time, filled from the original like content duplication. Posts you may not read (or, if password-protected, edit), and languages you may not translate into, are skipped and counted in the notice. The action `cfpll_after_bulk_translation` lets add-ons translate the new drafts. It stays off while Polylang Pro is active.

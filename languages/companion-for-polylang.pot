@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-12T05:12:19+00:00\n"
-"Project-Id-Version: Companion for Polylang 1.1.0\n"
+"POT-Creation-Date: 2026-12-12T14:01:44+00:00\n"
+"Project-Id-Version: Companion for Polylang 1.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -106,6 +106,14 @@ msgstr ""
 
 #: src/Admin/Settings.php:276
 msgid "This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab."
+msgstr ""
+
+#: src/Modules/Acf/AcfModule.php:34
+msgid "ACF fields and blocks"
+msgstr ""
+
+#: src/Modules/Acf/AcfModule.php:41
+msgid "Keeps ACF fields working in translations: copies their field references, points image, file, post and term fields at the translated objects, and does the same for the IDs in ACF blocks and in Query Loop, Latest Posts and Page List blocks when content is duplicated."
 msgstr ""
 
 #: src/Modules/Bulk/BulkAction.php:86
