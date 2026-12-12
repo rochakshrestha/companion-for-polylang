@@ -6,7 +6,8 @@
 		"https://downloads.wordpress.org/plugin/polylang.3.9.1.zip"
 	],
 	"mappings": {
-		"wp-content/plugins/companion-for-polylang": "."
+		"wp-content/plugins/companion-for-polylang": ".",
+		"wp-content/plugins/secure-custom-fields": "https://downloads.wordpress.org/plugin/secure-custom-fields.6.9.11.zip"
 	},
 	"config": {
 		"WP_DEBUG": true,

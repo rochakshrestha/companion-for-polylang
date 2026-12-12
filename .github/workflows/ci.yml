@@ -71,10 +71,11 @@ jobs:
         run: npx wp-env start
       - name: Run the pending group (failures expected)
         if: steps.list.outputs.count != '0'
+        # Secure Custom Fields is loaded so a pending ACF test fails for want of the module, not of ACF.
         run: |
           mkdir -p build
           npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang \
-            vendor/bin/phpunit --no-coverage --group pending --exclude-group cfpll-none \
+            env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group pending --exclude-group cfpll-none \
             --log-junit build/red-first.xml > build/red-first.log 2>&1 || true
           tail -n 40 build/red-first.log
       - name: Every new pending test must fail
@@ -159,16 +160,20 @@ jobs:
       - name: PHPUnit
         id: phpunit
         run: |
+          # Second pass: the tests that need Secure Custom Fields (@group scf), with the plugin loaded.
+          # The coverage step counts a line covered by either pass.
           if [ "${{ matrix.coverage }}" = "true" ]; then
             # The testdox XML records each test's groups and status: the benchmark-summary job reads gates 7, 8, 11 and 12 from it.
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml --testdox-xml build/ci-gates/testdox/testdox.xml
+            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml --testdox-xml build/ci-gates/testdox/testdox-scf.xml
           else
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang vendor/bin/phpunit --no-coverage
+            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group scf --exclude-group pending
           fi
       - name: Coverage >= 80%
         id: coverage
         if: matrix.coverage
-        run: node bin/check-coverage.mjs build/coverage/clover.xml
+        run: node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
       # Report-only steps for the benchmark-summary job: they must never turn this required check red.
       - name: Gate results for the benchmark summary
         if: matrix.coverage && !cancelled()

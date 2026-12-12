@@ -20,10 +20,13 @@
 			<directory suffix="Test.php">tests/phpunit/Integration</directory>
 		</testsuite>
 	</testsuites>
-	<!-- Tests written ahead of their code carry @group pending (see AGENTS.md) and do not run. -->
+	<!-- Tests written ahead of their code carry @group pending (see AGENTS.md) and do not run.
+	     Tests that need Secure Custom Fields carry @group scf and run in a second pass, with
+	     CFPLL_TESTS_SCF=1 and only that group (ci.yml job phpunit, bin/benchmark gate 3). -->
 	<groups>
 		<exclude>
 			<group>pending</group>
+			<group>scf</group>
 		</exclude>
 	</groups>
 	<coverage processUncoveredFiles="true">

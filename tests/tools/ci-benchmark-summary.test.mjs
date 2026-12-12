@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { groupCounts, rows, markdown } from '../../bin/ci-benchmark-summary.mjs';
+import { groupCounts, rows, markdown, testdox as joinTestdox } from '../../bin/ci-benchmark-summary.mjs';
 
 const script = join( dirname( fileURLToPath( import.meta.url ) ), '../../bin/ci-benchmark-summary.mjs' );
 
@@ -102,4 +102,15 @@ test( 'CLI reads needs.json and the gates dir', () => {
 	assert.equal( r.status, 0, r.stderr );
 	assert.match( r.stdout, /\| 11 \| Performance \| PASS \| 1 tests \|/ );
 	assert.match( r.stdout, /\| 7 \| URL\/SEO output \| N\/A \|/ );
+} );
+
+test( 'the testdox of the SCF pass is counted with the main one, and is optional', () => {
+	const files = {
+		'testdox/testdox.xml': '<tests><test name="a" groups="security" status="0"/></tests>',
+		'testdox/testdox-scf.xml': '<tests><test name="b" groups="security,scf" status="0"/></tests>',
+	};
+	const both = joinTestdox( ( f ) => files[ f ] ?? null );
+	assert.deepEqual( groupCounts( both ).security, { tests: 2, notPassed: 0 } );
+	assert.equal( joinTestdox( ( f ) => ( 'testdox/testdox.xml' === f ? files[ f ] : null ) ), files[ 'testdox/testdox.xml' ] );
+	assert.equal( joinTestdox( () => null ), null );
 } );

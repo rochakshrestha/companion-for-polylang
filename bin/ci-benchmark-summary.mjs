@@ -7,7 +7,8 @@
 //               step outcomes as outputs.
 //   gates-dir   the phpunit coverage leg's artifact: outcomes/outcomes.json ({ phpunit, coverage }) and
 //               testdox/testdox.xml (one <test> per test with its groups and status; pending tests are not
-//               in it, phpunit.xml.dist excludes them).
+//               in it, phpunit.xml.dist excludes them), and testdox/testdox-scf.xml from the pass that runs
+//               the @group scf tests with Secure Custom Fields loaded; the two are counted together.
 // Prints the Markdown table. It reports only: the exit code is 0 unless the input cannot be read.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -106,6 +107,12 @@ export function markdown( needs, gates, { event = '', sha = '' } = {} ) {
 	return lines.join( '\n' ) + '\n';
 }
 
+/** Both testdox reports joined (the SCF pass is optional), or null when the main one is missing. */
+export function testdox( read ) {
+	const main = read( 'testdox/testdox.xml' );
+	return main === null ? null : main + ( read( 'testdox/testdox-scf.xml' ) ?? '' );
+}
+
 function main( argv ) {
 	const [ needsFile, gatesDir ] = argv.filter( ( a, i ) => ! a.startsWith( '--' ) && ! argv[ i - 1 ]?.startsWith( '--' ) );
 	const opt = ( name ) => {
@@ -119,7 +126,7 @@ function main( argv ) {
 	const needs = JSON.parse( readFileSync( needsFile, 'utf8' ) );
 	const read = ( f ) => ( existsSync( join( gatesDir, f ) ) ? readFileSync( join( gatesDir, f ), 'utf8' ) : null );
 	const outcomes = read( 'outcomes/outcomes.json' );
-	process.stdout.write( markdown( needs, { outcomes: outcomes ? JSON.parse( outcomes ) : null, testdox: read( 'testdox/testdox.xml' ) }, { event: opt( 'event' ), sha: opt( 'sha' ) } ) );
+	process.stdout.write( markdown( needs, { outcomes: outcomes ? JSON.parse( outcomes ) : null, testdox: testdox( read ) }, { event: opt( 'event' ), sha: opt( 'sha' ) } ) );
 	return 0;
 }
 

@@ -67,8 +67,15 @@ group_gate() { # number, name, group
 	local num=$1 name=$2 group=$3
 	printf '\n-- Gate %s: %s\n' "$num" "$name"
 	local log="build/gate-$num.log"
-	if npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" vendor/bin/phpunit --no-coverage --group "$group" 2>&1 | tee "$log"; then
-		if grep -q 'No tests executed' "$log"; then
+	# Two passes: without Secure Custom Fields, then with it for the test classes that hold @group scf tests
+	# only, so no other test runs with SCF loaded (docs/specs/acf.md, decision 1). Passing --exclude-group
+	# replaces phpunit.xml.dist's exclusions, so scf is no longer excluded; tests that check the absence of
+	# ACF carry @group no-scf and run in the first pass only.
+	local scf_classes passes=1
+	scf_classes=$(grep -rl --include='*Test.php' '@group scf' tests/phpunit | xargs -r -n1 basename | sed 's/\.php$//' | paste -sd'|' -)
+	if npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" vendor/bin/phpunit --no-coverage --group "$group" 2>&1 | tee "$log" &&
+		{ [[ -z "$scf_classes" ]] || { passes=2; npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group "$group" --exclude-group pending,no-scf --filter "($scf_classes)::" 2>&1 | tee -a "$log"; }; }; then
+		if [[ $(grep -c 'No tests executed' "$log") -ge $passes ]]; then
 			record "$num" "$name" N/A "no test in @group $group yet"
 		else
 			record "$num" "$name" PASS ""
@@ -76,6 +83,13 @@ group_gate() { # number, name, group
 	else
 		record "$num" "$name" FAIL "see build/gate-$num.log"
 	fi
+}
+
+# Gate 3: the default PHPUnit pass, then the tests that need Secure Custom Fields (@group scf) with
+# the plugin loaded (tests/phpunit/bootstrap.php). Each pass writes its own Clover report for gate 4.
+phpunit_both_passes() {
+	npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml &&
+		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml
 }
 
 # Runs PHP tooling on the host when PHP exists, otherwise inside the wp-env cli container.
@@ -108,8 +122,8 @@ elif ! have_env; then
 	echo "wp-env is not running. Start it with: npm run env:start:coverage"
 	for n in "${ENV_GATES[@]}"; do want "$n" && record "$n" "(wp-env not running)" FAIL "start wp-env"; done
 else
-	want 3 && gate 3 "Integration tests (+coverage)" npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml
-	want 4 && gate 4 "Coverage >= 80%" node bin/check-coverage.mjs build/coverage/clover.xml
+	want 3 && gate 3 "Integration tests (+coverage)" phpunit_both_passes
+	want 4 && gate 4 "Coverage >= 80%" node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
 	want 7 && group_gate 7 "URL/SEO output" seo
 	want 8 && group_gate 8 "Coexistence" coexistence
 	want 11 && group_gate 11 "Performance" performance
