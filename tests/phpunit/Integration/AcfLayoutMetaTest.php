@@ -92,7 +92,6 @@ class AcfLayoutMetaTest extends WP_UnitTestCase {
 	/**
 	 * @spec ACF-14
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_copy_copies_the_layout_meta_and_the_disabled_row_stays_hidden(): void {
 		$this->site();
@@ -116,7 +115,6 @@ class AcfLayoutMetaTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-14
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_with_the_module_off_the_disabled_row_shows_on_the_copy(): void {
 		$this->site();
@@ -141,7 +139,6 @@ class AcfLayoutMetaTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-14
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_live_sync_updates_and_deletes_the_layout_meta(): void {
 		$this->site( array( 'post_meta' ) );
@@ -179,7 +176,6 @@ class AcfLayoutMetaTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-14
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_live_sync_copies_the_layout_meta_of_a_first_save(): void {
 		$this->site( array( 'post_meta' ) );
@@ -207,7 +203,6 @@ class AcfLayoutMetaTest extends WP_UnitTestCase {
 	 * @spec ACF-15
 	 * @group coexistence
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_a_layout_meta_follows_its_field_past_earlier_filters(): void {
 		$this->site();
