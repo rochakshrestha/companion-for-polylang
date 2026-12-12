@@ -44,11 +44,11 @@ No new `[security]` criterion: the module reads and writes nothing itself, and n
 | `_K_layout_meta` holds a string, for example the field key of a field that is itself named `K_layout_meta` | Handled as that field's reference (ACF-01), not as layout meta. |
 | `_K_layout_meta` on the source, but `K` resolves to no flexible content field (a deleted field group, a field of another type, an ambiguous name) | Not listed, so Polylang neither copies nor deletes it. |
 | A nested flexible content field (`_blocks_0_inner_layout_meta`) | Same rule, with `K` resolved through its parent (ACF-13). The fixture group has no nested flexible content, so no test covers it. |
-| Polylang's `post_meta` sync is on, and the editor disables or renames a row on `T` | Synced to `S` and every other translation, as Polylang syncs any listed key. `disabled` and `renamed` share one value, so one cannot sync without the other. See the open question. |
+| Polylang's `post_meta` sync is on, and the editor disables or renames a row on `T` | Synced to `S` and every other translation, as Polylang syncs any listed key. `disabled` and `renamed` share one value, so one cannot sync without the other (owner decision 1). |
 | Layout meta written before ACF 6.5, or by ACF free | There is none. Nothing to copy. |
 
-## Open question for the owner
-1. **Under live sync, is one row layout for every language right?** Polylang's `post_meta` sync keeps the flexible content rows themselves identical across translations, so this draft syncs their disabled state and labels too: disabling or renaming a row on any translation changes all of them. The alternative is to copy the layout meta to a new translation only, and never sync it, so each language can disable rows and label them on its own. With live sync, though, the rows themselves stay shared, so a row disabled in one language only would hold the same content as in the others. **Recommendation: sync it**, as drafted. Without live sync (the default), both options behave the same: the layout meta is copied once, when the translation is made.
+## Owner decision (2026-12-12)
+1. **Under live sync, every language shares one row layout: sync it.** Polylang's `post_meta` sync keeps the flexible content rows themselves identical across translations, so their disabled state and labels are synced too. Disabling or renaming a row on any translation changes all of them. The alternative was to copy the layout meta to a new translation only, so each language could disable and label rows on its own. Without live sync (the default), both behave the same: the layout meta is copied once, when the translation is made.
 
 ## Non-goals
 - Translating the custom row labels.
