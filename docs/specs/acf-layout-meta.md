@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-12. The owner approved the spec text in the task. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answer to the open question is under "Owner decision (2026-12-12)".
+
 Delta over free Polylang: free Polylang copies and syncs only public meta keys, plus the protected keys a `pll_copy_post_metas` callback adds (`sync-post-metas.php:47-79`). The ACF module (`docs/specs/acf.md`) adds each ACF reference `_K`. SCF (and ACF PRO since 6.5) also keeps a flexible content field's disabled rows and custom row labels in a protected key, `_<name>_layout_meta`, which has no reference of its own, so neither Polylang nor the ACF module copies it. A translation without it shows on the front end every row that is disabled on the source, and loses the row labels in the editor. This spec adds that key to the list the ACF module gives Polylang. Polylang still does every write, deletion and sync. It is a separate file so `acf.md` stays `implemented` while this part goes through its own spec, tests and code PRs; the code PR #88 named the gap.
 
 ## What SCF does (read from source)
