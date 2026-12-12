@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-12. The owner approved the spec text in the task, as merged in PR #94. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 Delta over free Polylang: free Polylang has no ACF integration, and it never copies or syncs options, because an options page's values are not stored on any post or term. This spec amends `docs/specs/acf.md` (implemented) for two field kinds, clone fields and options pages. It adds no new Polylang hook. Its criteria cover only what fails on `main` today, so every new test can be red-first (AGENTS.md).
 
 **Already covered, no new criteria.**
