@@ -99,23 +99,23 @@ One new case in `tests/fixtures/acf/`, run by the data-provider test of `acf.md`
 - Bidirectional relationship values in clones (`acf.md`, edge cases).
 - A bulk tool for translating option values.
 
-## Open questions
-Each has a recommendation. The criteria above follow it unless the owner decides otherwise.
+## Decisions taken while drafting (2026-12-12)
+The owner said to take the recommended option for each question. The criteria above already follow these. The spec stays `Status: draft` with no `Owner approval:` line until the owner approves the text.
 
 1. **How the module selects the option name.** Options:
    - (A) map the post ID `option` to `option_<lang>` through `acf/decode_post_id` for a non-default language (recommended). ACF then writes and reads `options_<lang>_<name>` natively, with its reference check. The module adds only the redirect and the fallback of ACF-21.
    - (B) store the whole page as one option per language. Simpler to back up, but one save rewrites every field, and it bypasses ACF's per-field references. Not recommended.
-   - Owner to confirm (A).
+   - Decided: (A).
 2. **Fallback when a translation has never been saved.** Options:
    - (A) read the default-language value when the fr option has no reference (recommended, ACF-21). A logo or phone number then shows without a second save. An explicit empty value stays empty.
    - (B) no fallback: an untranslated option shows empty. Matches posts, but every new option looks broken in other languages.
-   - Owner to confirm (A).
+   - Decided: (A).
 3. **The admin with "all languages" selected, and which language an options form saves to.** Options:
    - (A) save to the default language and show a notice that names it (recommended, ACF-22).
    - (B) refuse to save until a language is chosen. Stricter, but it blocks a site admin who never uses translations.
-   - Owner to confirm (A). The notice is new UI on the options page.
-4. **Seamless clone keys (ACF-17).** Settled from source, not run: `acf_get_field()` cannot find a combined key, because it is no `acf-field` post (see the table). So rule 1 returns null and the copy path fails on `main`. The fix is (A): search the clone's sub-fields by combined key, from the field groups of the source, the same way as rule 2 (recommended). The alternative (B), registering combined keys with ACF, would change ACF's store and is not recommended. The one open check is a probe in a rolled-back transaction on a dev site with SCF active, to confirm the lookup returns false before the tests PR. Owner to confirm (A).
+   - Decided: (A). The notice is new UI on the options page.
+4. **Seamless clone keys (ACF-17).** Settled from source, not run: `acf_get_field()` cannot find a combined key, because it is no `acf-field` post (see the table). So rule 1 returns null and the copy path fails on `main`. The fix is (A): search the clone's sub-fields by combined key, from the field groups of the source, the same way as rule 2 (recommended). The alternative (B), registering combined keys with ACF, would change ACF's store and is not recommended. The one open check is a probe in a rolled-back transaction on a dev site with SCF active, to confirm the lookup returns false before the tests PR. Decided: (A).
 5. **Every options page, or a per-page switch (ACF-20 to ACF-24).** Options:
    - (A) every options page is per-language once the module is on (recommended). The module has one switch and no Settings UI (`acf.md`, Settings), and the default names stay as they are, so no value moves.
    - (B) a per-page choice in the options page settings. More control, but it adds a UI this spec does not describe.
-   - Owner to confirm (A).
+   - Decided: (A).
