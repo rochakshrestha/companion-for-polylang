@@ -89,7 +89,6 @@ class AcfSecurityTest extends WP_UnitTestCase {
 	 * @spec ACF-08
 	 * @group security
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_copy_with_no_logged_in_user_maps_without_the_read_check(): void {
 		$this->register_field_group();
@@ -115,7 +114,6 @@ class AcfSecurityTest extends WP_UnitTestCase {
 	 * @spec ACF-08
 	 * @group security
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_live_sync_maps_without_the_read_check(): void {
 		$this->set_up_acf_site( array( 'post_meta' ) );
