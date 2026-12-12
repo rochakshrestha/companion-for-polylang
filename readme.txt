@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,13 +16,15 @@ Companion for Polylang is a free add-on for the free Polylang plugin. Each featu
 
 **This plugin is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.** For official premium support and advanced features, see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-There are five modules, each with its own switch under Languages > Companion. The multilingual health check is on from the start, because it only reads your pages. The other four stay off until you switch them on:
+There are seven modules, each with its own switch under Languages > Companion. The multilingual health check and the translation status report are on from the start, because they only read your site. The other five stay off until you switch them on:
 
 * **Content duplication.** When you click Polylang's "+" to add a translation, the new post opens with the original's title, content and excerpt. Images, galleries, synced patterns and links to your own posts point to their translations where those exist. Works in the block and the classic editor.
 * **Improved media.** Edits to an image's title, alt text, caption or description carry over to its translations that still have the old value. Optionally, new uploads get a translation in every language, and a bulk action creates the missing ones for existing media. Needs Polylang's media translation turned on.
 * **Basic synchronization.** Choose single custom fields to keep the same across translations, such as a price, a phone number or opening hours, for every translated post type or just one, and from every language or just one. Polylang's own "Custom fields" sync copies all of them or none; this lets you pick. Hidden fields like `_price` work too. The Sync tab shows what syncs and from where. SEO titles, descriptions, focus keywords and canonical URLs from Yoast SEO and Rank Math can't be synced, so each translation keeps its own.
 * **Translated URL slugs.** Give each translated post type and taxonomy its own base in every language, so French products live under `/fr/produits/` next to `/en/products/`. Links, the language switcher, hreflang, canonical links and WordPress sitemaps use the translated URLs, and old URLs redirect to the new ones. Works with Polylang's directory URL mode (`/fr/`). You can also choose what the hreflang `x-default` points to. Optionally, translations can keep the same slug, such as `/en/contact/` and `/fr/contact/` (see the FAQ).
 * **Multilingual health check.** Adds two tests to Tools > Site Health. They fetch a small sample of your pages as a visitor would, and report in plain words, with the URL, when a page has more than one set of hreflang links, when a translation does not link back, when a link leads nowhere, or when the canonical link or page language contradicts the page's language. The Companion page shows the same result, with a "Check now" button. It only reads your pages and never changes them.
+* **Bulk translations.** Adds "Create missing translations" to the bulk actions of every translated post list. For each selected post, it creates a draft translation in every language the post is missing, filled with the original's title, content and excerpt the same way content duplication does, and linked to the original. Up to 100 posts per action. It never publishes anything and never translates text.
+* **Translation status.** Adds a "Translation status" screen under Languages. A table shows, for each translated post type and language, how many posts still have no translation. Open a number to see those posts, each with Polylang's own link to add the translation. It only reads your content and changes nothing.
 
 == Installation ==
 
@@ -45,7 +47,7 @@ Companion does not translate anything itself, and it is built to leave an add-on
 * Basic synchronization never changes a post's title, content, excerpt, status, slug, author or language. It only adds the custom fields you chose to Polylang's `pll_copy_post_metas` filter, at priority 10, so an add-on that filters it later has the last word. A custom field with a sync rule is copied on purpose, over a translated value.
 * Improved media changes a media field only where it still equals the previous value of the original.
 
-For add-on authors: the action `cfpll_after_duplicate( $source_id, $target_id, $lang )` fires once a new translation was filled, and the filter `cfpll_duplicate_field( $value, $field, $source_id, $target_id, $lang )` changes the text copied into the title, content or excerpt before the editor opens (return an empty string to leave a field empty). Both run only while content duplication is on.
+For add-on authors: the action `cfpll_after_duplicate( $source_id, $target_id, $lang )` fires once a new translation was filled, and the filter `cfpll_duplicate_field( $value, $field, $source_id, $target_id, $lang )` changes the text copied into the title, content or excerpt before the editor opens (return an empty string to leave a field empty). Both run only while content duplication is on. While Bulk translations is on, whether or not content duplication is, it passes the text it copies through the same `cfpll_duplicate_field` filter and fires the action `cfpll_after_bulk_translation( $source_id, $target_id, $lang )` once for each translation it created.
 
 = Can translations share the same slug? =
 Yes, with "Shared slugs" in the Translated URL slugs tab. A page and its translation can then both be called `contact`, at `/en/contact/` and `/fr/contact/`. Good to know:
@@ -73,6 +75,10 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: Bulk translations module, off by default. The bulk action "Create missing translations" on translated post lists creates a draft translation in every missing language for up to 100 posts at a time, filled from the original like content duplication. Posts you may not read (or, if password-protected, edit), and languages you may not translate into, are skipped and counted in the notice. The action `cfpll_after_bulk_translation` lets add-ons translate the new drafts. It stays off while Polylang Pro is active.
+* New: Translation status module, on by default. Languages > Translation status shows, per post type and language, how many posts still miss a translation, and lists them with Polylang's link to add one. Needs the `manage_options` capability. It only reads your content.
 
 = 1.0.0 =
 * Fix: Rank Math's cached sitemaps are cleared when the translated slug bases change, so they list the new URLs. Checked with Yoast SEO 29.0 and Rank Math 1.0.284.

@@ -83,6 +83,12 @@ jobs:
 
   static:
     runs-on: ubuntu-24.04
+    # Step outcomes feed the benchmark-summary job (gates 1, 2, 5 and the zip half of 15).
+    outputs:
+      phpcs: ${{ steps.phpcs.outcome }}
+      phpstan: ${{ steps.phpstan.outcome }}
+      specs: ${{ steps.specs.outcome }}
+      zip: ${{ steps.zip.outcome }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,11 +104,15 @@ jobs:
           key: composer-${{ runner.os }}-${{ hashFiles('composer.json') }}
           restore-keys: composer-${{ runner.os }}-
       - run: composer install --no-interaction --no-progress
-      - run: vendor/bin/phpcs
-      - run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
-      - run: node bin/check-spec-coverage.mjs
+      - id: phpcs
+        run: vendor/bin/phpcs
+      - id: phpstan
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+      - id: specs
+        run: node bin/check-spec-coverage.mjs
       - run: node --test tests/tools/*.test.mjs
-      - run: bash bin/build-zip.sh
+      - id: zip
+        run: bash bin/build-zip.sh
 
   phpunit:
     name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, Polylang ${{ matrix.polylang }})
@@ -148,17 +158,38 @@ jobs:
       - name: PHP version in the test container
         run: npx wp-env run tests-cli php -v
       - name: PHPUnit
+        id: phpunit
         run: |
           # Second pass: the tests that need Secure Custom Fields (@group scf), with the plugin loaded.
-          # Coverage counts a line covered by either pass.
+          # The coverage step counts a line covered by either pass.
           if [ "${{ matrix.coverage }}" = "true" ]; then
-            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml
-            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml
-            node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
+            # The testdox XML records each test's groups and status: the benchmark-summary job reads gates 7, 8, 11 and 12 from it.
+            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml --testdox-xml build/ci-gates/testdox/testdox.xml
+            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml --testdox-xml build/ci-gates/testdox/testdox-scf.xml
           else
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang vendor/bin/phpunit --no-coverage
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group scf --exclude-group pending
           fi
+      - name: Coverage >= 80%
+        id: coverage
+        if: matrix.coverage
+        run: node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
+      # Report-only steps for the benchmark-summary job: they must never turn this required check red.
+      - name: Gate results for the benchmark summary
+        if: matrix.coverage && !cancelled()
+        continue-on-error: true
+        run: |
+          mkdir -p build/ci-gates/outcomes
+          printf '{"phpunit":"%s","coverage":"%s"}\n' "${{ steps.phpunit.outcome }}" "${{ steps.coverage.outcome }}" > build/ci-gates/outcomes/outcomes.json
+      - uses: actions/upload-artifact@v4
+        if: matrix.coverage && !cancelled()
+        continue-on-error: true
+        with:
+          name: ci-gates
+          path: |
+            build/ci-gates/outcomes/
+            build/ci-gates/testdox/
+          if-no-files-found: ignore
 
   e2e:
     runs-on: ubuntu-24.04
@@ -267,3 +298,33 @@ jobs:
       - run: npm ci
       - run: bash bin/build-zip.sh
       - run: bash bin/package-smoke.sh
+
+  # The bin/benchmark gate table, built from this run's jobs: the PR description links or pastes it
+  # (AGENTS.md, definition of done). It only reports; the jobs it reads are the checks that block.
+  benchmark-summary:
+    if: ${{ !cancelled() }}
+    needs: [ protected-paths, red-first, static, phpunit, e2e, ai-addons, wp-checks, package ]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ci-gates
+          path: build/ci-gates
+      - name: Write the summary
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p build/ci-gates
+          printf '%s' "$NEEDS" > build/needs.json
+          node bin/ci-benchmark-summary.mjs build/needs.json build/ci-gates --event "${{ github.event_name }}" --sha "${{ github.event.pull_request.head.sha || github.sha }}" > build/benchmark-summary.md
+          cat build/benchmark-summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat build/benchmark-summary.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-summary
+          path: build/benchmark-summary.md

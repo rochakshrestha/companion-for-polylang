@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-11T03:03:37+00:00\n"
-"Project-Id-Version: Companion for Polylang 1.0.0\n"
+"POT-Creation-Date: 2026-12-12T05:12:19+00:00\n"
+"Project-Id-Version: Companion for Polylang 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -106,6 +106,47 @@ msgstr ""
 
 #: src/Admin/Settings.php:276
 msgid "This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab."
+msgstr ""
+
+#: src/Modules/Bulk/BulkAction.php:86
+#: src/Modules/Media/MediaBulkAction.php:76
+msgid "Create missing translations"
+msgstr ""
+
+#: src/Modules/Bulk/BulkAction.php:222
+msgid "No translations were missing."
+msgstr ""
+
+#. translators: %d: number of translations created.
+#: src/Modules/Bulk/BulkAction.php:226
+#, php-format
+msgid "%d translation created."
+msgid_plural "%d translations created."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of posts skipped.
+#: src/Modules/Bulk/BulkAction.php:233
+#, php-format
+msgid "%d post was skipped."
+msgid_plural "%d posts were skipped."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/Bulk/BulkModule.php:49
+msgid "Bulk translations"
+msgstr ""
+
+#: src/Modules/Bulk/BulkModule.php:56
+msgid "Adds a bulk action to post lists that creates draft translations, filled from the original, in every missing language."
+msgstr ""
+
+#: src/Modules/Bulk/BulkModule.php:99
+msgid "Copy content and excerpt"
+msgstr ""
+
+#: src/Modules/Bulk/BulkModule.php:111
+msgid "Fill each new translation with the original's title, content and excerpt, with images and links pointing to their translations. When off, only the title is copied. Translations are always created as drafts."
 msgstr ""
 
 #: src/Modules/Dup/DupModule.php:66
@@ -353,10 +394,6 @@ msgstr ""
 msgid "This page is %1$s but declares %2$s in its lang attribute."
 msgstr ""
 
-#: src/Modules/Media/MediaBulkAction.php:76
-msgid "Create missing translations"
-msgstr ""
-
 #: src/Modules/Media/MediaBulkAction.php:152
 msgid "No media translations were missing."
 msgstr ""
@@ -488,6 +525,114 @@ msgstr ""
 msgid "The base \"%1$s\" for %2$s (%3$s) was not saved: %4$s"
 msgstr ""
 
+#: src/Modules/Status/StatusModule.php:45
+#: src/Modules/Status/StatusModule.php:78
+#: src/Modules/Status/StatusModule.php:79
+#: src/Modules/Status/StatusPage.php:50
+msgid "Translation status"
+msgstr ""
+
+#: src/Modules/Status/StatusModule.php:52
+msgid "Adds a screen under Languages that shows which posts still miss a translation, by post type and language. It only reads your content."
+msgstr ""
+
+#: src/Modules/Status/StatusModule.php:91
+msgid "Sorry, you are not allowed to access this page."
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:54
+msgid "Add a second language to see which posts miss a translation."
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:59
+msgid "No post type with translations is available to you."
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:135
+msgid "Every post has a translation in every language."
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:137
+msgid "Translation groups that miss a language, by post type"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:137
+#: src/Modules/Sync/SyncModule.php:189
+msgid "Post type"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:141
+msgid "Groups"
+msgstr ""
+
+#. translators: 1: number of posts read, 2: number of posts of the type.
+#: src/Modules/Status/StatusPage.php:149
+#, php-format
+msgid "Checked the first %1$d of %2$d posts of this type."
+msgstr ""
+
+#. translators: 1: number of groups, 2: language name.
+#: src/Modules/Status/StatusPage.php:170
+#, php-format
+msgid "%1$d without a %2$s translation"
+msgid_plural "%1$d without a %2$s translation"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/Status/StatusPage.php:176
+msgid "0 — Complete"
+msgstr ""
+
+#. translators: %d: number of translation groups.
+#: src/Modules/Status/StatusPage.php:183
+#, php-format
+msgid "%d group"
+msgid_plural "%d groups"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/Status/StatusPage.php:206
+msgid "← Back to the summary"
+msgstr ""
+
+#. translators: 1: post type name, 2: language name.
+#: src/Modules/Status/StatusPage.php:210
+#, php-format
+msgid "%1$s without a %2$s translation"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:215
+msgid "Title"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:215
+msgid "Language"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:215
+msgid "Status"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:215
+msgid "Last modified"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:215
+msgid "Action"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:263
+msgid "(no title)"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:266
+msgid "(not available)"
+msgstr ""
+
+#: src/Modules/Status/StatusPage.php:272
+msgid "Add translation"
+msgstr ""
+
 #. translators: %s: a custom field (meta) key.
 #: src/Modules/Sync/Rules.php:190
 #, php-format
@@ -556,10 +701,6 @@ msgstr ""
 
 #: src/Modules/Sync/SyncModule.php:185
 msgid "Custom field name"
-msgstr ""
-
-#: src/Modules/Sync/SyncModule.php:189
-msgid "Post type"
 msgstr ""
 
 #: src/Modules/Sync/SyncModule.php:191

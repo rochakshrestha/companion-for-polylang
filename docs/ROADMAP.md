@@ -11,7 +11,11 @@ Companion for Polylang is a free companion for free Polylang. Not affiliated wit
 - **COMPAT** Works alongside AutoPoly, EPICWP AI, PolyTranslate AI, Yoast SEO and Rank Math.
 
 ## Phase 2
-Import from TranslatePress (`docs/specs/tp-import.md`, WP-CLI), string translation management, basic XLIFF export/import, bulk translation for CPTs and taxonomies, a missing-translation report, page builder and ACF compatibility, optional machine translation with your own API key.
+Done in 1.1.0:
+- **BULK** A bulk action that creates draft translations, filled from the original, for posts of every translated post type.
+- **STATUS** A read-only report of which posts still miss a translation, by post type and language.
+
+Still planned: import from TranslatePress (`docs/specs/tp-import.md`, WP-CLI), string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder and ACF compatibility, optional machine translation with your own API key.
 
 ## Phase 3
 Advanced sync rules, advanced XLIFF, workflow (assignments, notes), REST and Site Editor enhancements.
