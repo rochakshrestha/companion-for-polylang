@@ -71,10 +71,11 @@ jobs:
         run: npx wp-env start
       - name: Run the pending group (failures expected)
         if: steps.list.outputs.count != '0'
+        # Secure Custom Fields is loaded so a pending ACF test fails for want of the module, not of ACF.
         run: |
           mkdir -p build
           npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang \
-            vendor/bin/phpunit --no-coverage --group pending --exclude-group cfpll-none \
+            env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group pending --exclude-group cfpll-none \
             --log-junit build/red-first.xml > build/red-first.log 2>&1 || true
           tail -n 40 build/red-first.log
       - name: Every new pending test must fail
@@ -148,11 +149,15 @@ jobs:
         run: npx wp-env run tests-cli php -v
       - name: PHPUnit
         run: |
+          # Second pass: the tests that need Secure Custom Fields (@group scf), with the plugin loaded.
+          # Coverage counts a line covered by either pass.
           if [ "${{ matrix.coverage }}" = "true" ]; then
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml
-            node bin/check-coverage.mjs build/coverage/clover.xml
+            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml
+            node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
           else
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang vendor/bin/phpunit --no-coverage
+            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group scf --exclude-group pending
           fi
 
   e2e:

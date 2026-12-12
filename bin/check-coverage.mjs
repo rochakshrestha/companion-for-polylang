@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
- * Coverage gate (benchmark gate 4). Reads a Clover report and checks line coverage of src/.
+ * Coverage gate (benchmark gate 4). Reads one or more Clover reports and checks line coverage of src/.
+ * With several reports (the default PHPUnit pass and the Secure Custom Fields pass), a statement
+ * counts as covered when any report covers it.
  *
- * Usage: node bin/check-coverage.mjs [clover.xml] [--min 80] [--baseline <percent>]
+ * Usage: node bin/check-coverage.mjs [clover.xml ...] [--min 80] [--baseline <percent>]
  *   --baseline: fail if coverage drops more than 0.1 point below this value (CI passes main's value).
  */
 import { readFileSync, existsSync } from 'node:fs';
@@ -12,29 +14,43 @@ const opt = ( name, fallback ) => {
 	const i = args.indexOf( name );
 	return i >= 0 ? args[ i + 1 ] : fallback;
 };
-const file = args[ 0 ] && ! args[ 0 ].startsWith( '--' ) ? args[ 0 ] : 'build/coverage/clover.xml';
+const valueOpts = new Set( [ '--min', '--baseline' ] );
+const files = args.filter( ( a, i ) => ! a.startsWith( '--' ) && ! valueOpts.has( args[ i - 1 ] ) );
+if ( files.length === 0 ) {
+	files.push( 'build/coverage/clover.xml' );
+}
 const min = Number( opt( '--min', process.env.MIN_COVERAGE ?? '80' ) );
 const baseline = opt( '--baseline', process.env.COVERAGE_BASELINE );
 
-if ( ! existsSync( file ) ) {
-	process.stderr.write( `✗ Coverage report not found: ${ file }\n` );
-	process.exit( 1 );
+// src file => Map( statement line => covered in any report ).
+const lines = new Map();
+// <file name="/var/www/html/wp-content/plugins/companion-for-polylang/src/Plugin.php"> … <line num="12" type="stmt" count="1"/>
+const fileRe = /<file name="([^"]+)">([\s\S]*?)<\/file>/g;
+const lineRe = /<line\s+num="(\d+)"\s+type="stmt"\s+count="(\d+)"/g;
+for ( const file of files ) {
+	if ( ! existsSync( file ) ) {
+		process.stderr.write( `✗ Coverage report not found: ${ file }\n` );
+		process.exit( 1 );
+	}
+	const xml = readFileSync( file, 'utf8' );
+	for ( const m of xml.matchAll( fileRe ) ) {
+		if ( ! /\/src\//.test( m[ 1 ] ) || /\/src\/autoload\.php$/.test( m[ 1 ] ) ) {
+			continue;
+		}
+		const name = m[ 1 ].slice( m[ 1 ].lastIndexOf( '/src/' ) );
+		const seen = lines.get( name ) ?? new Map();
+		for ( const l of m[ 2 ].matchAll( lineRe ) ) {
+			seen.set( l[ 1 ], ( seen.get( l[ 1 ] ) ?? false ) || Number( l[ 2 ] ) > 0 );
+		}
+		lines.set( name, seen );
+	}
 }
 
-const xml = readFileSync( file, 'utf8' );
 let statements = 0;
 let covered = 0;
-// <file name="/var/www/html/wp-content/plugins/companion-for-polylang/src/Plugin.php"> … <metrics … statements="N" coveredstatements="M" …/>
-const fileRe = /<file name="([^"]+)">([\s\S]*?)<\/file>/g;
-for ( const m of xml.matchAll( fileRe ) ) {
-	if ( ! /\/src\//.test( m[ 1 ] ) || /\/src\/autoload\.php$/.test( m[ 1 ] ) ) {
-		continue;
-	}
-	const metrics = m[ 2 ].match( /<metrics[^>]*\sstatements="(\d+)"[^>]*\scoveredstatements="(\d+)"/ );
-	if ( metrics ) {
-		statements += Number( metrics[ 1 ] );
-		covered += Number( metrics[ 2 ] );
-	}
+for ( const seen of lines.values() ) {
+	statements += seen.size;
+	covered += [ ...seen.values() ].filter( Boolean ).length;
 }
 
 if ( statements === 0 ) {
