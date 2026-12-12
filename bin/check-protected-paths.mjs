@@ -22,6 +22,7 @@ const PROTECTED = [
 	'phpunit.xml.dist',
 	'playwright.config.ts',
 	'AGENTS.md',
+	'CLAUDE.md',
 ];
 const PRODUCT = [ 'src/', 'companion-for-polylang.php', 'uninstall.php', 'assets/', 'languages/' ];
 const BYPASS_LABELS = [ 'spec-change', 'bootstrap' ];
