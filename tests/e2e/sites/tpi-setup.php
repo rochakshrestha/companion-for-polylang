@@ -19,10 +19,17 @@
  *                    template page-no-title), `home` (Home, the static front page). Categories:
  *                    `materials`, `raw-materials` (child of materials); tag `wool`. Post: `our-story`
  *                    (Our story) in raw-materials and wool.
+ *   tp_state         Run in the TranslatePress context (tpi-tp-context.php) right after setup: lets
+ *                    TranslatePress create the tables it creates when its settings are saved
+ *                    (class-settings.php, sanitize_settings()), so the site has a TranslatePress
+ *                    site's tables and options.
  *   teardown         Deletes every fixture and imported object, the TranslatePress tables and options,
  *                    the TP-IMPORT options and the must-use plugins, and restores what setup saved.
  *   dict <json>      {locale, rows: [{original, translated, status = 2, block_type = 0}], replace?}: dictionary
- *                    rows; with `replace`, rows with the same originals are deleted first.
+ *                    rows, linked to `trp_original_strings` as TranslatePress links them; with `replace`,
+ *                    rows with the same originals are deleted first. Originals are the text TranslatePress
+ *                    sees in the rendered page: wptexturize's output keeps its numeric entities
+ *                    (`We&#8217;re`), as TranslatePress 3.4.2 looks them up.
  *   slugs <json>     [{original, type, language, translated, status = 2}]: creates the SEO Pack slug
  *                    tables when missing and adds the rows, lowercased and URL-encoded as TranslatePress stores them.
  *   post <json>      wp_insert_post() arguments plus `lang` (default en), `meta`, `terms` ({taxonomy: [ids]}).
@@ -421,6 +428,27 @@ switch ( $cfpll_tpi_cmd ) {
 		cfpll_tpi_print( $cfpll_tpi_ids );
 		break;
 
+	case 'tp_state':
+		if ( ! class_exists( 'TRP_Translate_Press' ) ) {
+			WP_CLI::error( 'TranslatePress is not loaded: run through tpi-tp-context.php.' );
+		}
+		$cfpll_tpi_query    = TRP_Translate_Press::get_trp_instance()->get_component( 'query' );
+		$cfpll_tpi_gettext  = $cfpll_tpi_query->get_query_component( 'gettext_table_creation' );
+		$cfpll_tpi_settings = (array) get_option( 'trp_settings', array() );
+		foreach ( (array) $cfpll_tpi_settings['translation-languages'] as $cfpll_tpi_locale ) {
+			if ( $cfpll_tpi_settings['default-language'] !== $cfpll_tpi_locale ) {
+				$cfpll_tpi_query->check_table( $cfpll_tpi_settings['default-language'], $cfpll_tpi_locale );
+			}
+			$cfpll_tpi_gettext->check_gettext_table( $cfpll_tpi_locale );
+		}
+		$cfpll_tpi_query->check_original_table();
+		$cfpll_tpi_query->check_original_meta_table();
+		$cfpll_tpi_gettext->check_gettext_original_table();
+		$cfpll_tpi_gettext->check_gettext_original_meta_table();
+		$cfpll_tpi_query->check_machine_translation_lock_table();
+		echo "ok\n";
+		break;
+
 	case 'teardown':
 		$cfpll_tpi_objects = cfpll_tpi_objects();
 		foreach ( $cfpll_tpi_objects['posts'] as $cfpll_tpi_id ) {
@@ -432,7 +460,8 @@ switch ( $cfpll_tpi_cmd ) {
 		foreach ( cfpll_tpi_trp_tables() as $cfpll_tpi_table ) {
 			$wpdb->query( "DROP TABLE IF EXISTS `{$cfpll_tpi_table}`" );
 		}
-		foreach ( array( 'trp_settings', 'cfpll_tpi_pagination', 'cfpll_tpi_runs', 'cfpll_e2e_tpi_rewrites' ) as $cfpll_tpi_name ) {
+		$cfpll_tpi_names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'trp_' ) . '%' ) );
+		foreach ( array_merge( $cfpll_tpi_names, array( 'cfpll_tpi_pagination', 'cfpll_tpi_runs', 'cfpll_e2e_tpi_rewrites' ) ) as $cfpll_tpi_name ) {
 			delete_option( $cfpll_tpi_name );
 		}
 		foreach ( array_keys( cfpll_tpi_mu_plugins() ) as $cfpll_tpi_name ) {
@@ -463,9 +492,19 @@ switch ( $cfpll_tpi_cmd ) {
 			if ( ! empty( $cfpll_tpi_data['replace'] ) ) {
 				$wpdb->delete( cfpll_tpi_dictionary_table( (string) $cfpll_tpi_data['locale'] ), array( 'original' => (string) $cfpll_tpi_row['original'] ) );
 			}
+			$cfpll_tpi_original_id = null;
+			$cfpll_tpi_originals   = $wpdb->prefix . 'trp_original_strings';
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $cfpll_tpi_originals ) ) === $cfpll_tpi_originals ) {
+				$cfpll_tpi_original_id = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `{$cfpll_tpi_originals}` WHERE original = %s", (string) $cfpll_tpi_row['original'] ) );
+				if ( null === $cfpll_tpi_original_id ) {
+					$wpdb->insert( $cfpll_tpi_originals, array( 'original' => (string) $cfpll_tpi_row['original'] ) );
+					$cfpll_tpi_original_id = $wpdb->insert_id;
+				}
+			}
 			$wpdb->insert(
 				cfpll_tpi_dictionary_table( (string) $cfpll_tpi_data['locale'] ),
 				array(
+					'original_id' => null === $cfpll_tpi_original_id ? null : (int) $cfpll_tpi_original_id,
 					'original'   => (string) $cfpll_tpi_row['original'],
 					'translated' => (string) $cfpll_tpi_row['translated'],
 					'status'     => (int) ( $cfpll_tpi_row['status'] ?? 2 ),
@@ -583,7 +622,8 @@ switch ( $cfpll_tpi_cmd ) {
 			$cfpll_tpi_tables = cfpll_tpi_trp_tables();
 			$cfpll_tpi_create = array();
 			foreach ( $cfpll_tpi_tables as $cfpll_tpi_table ) {
-				$cfpll_tpi_create[] = (string) $wpdb->get_var( "SHOW CREATE TABLE `{$cfpll_tpi_table}`", 1 );
+				// Columns, indexes and rows count; the AUTO_INCREMENT counter does not (a rolled-back insert still raises it).
+				$cfpll_tpi_create[] = (string) preg_replace( '/ AUTO_INCREMENT=\d+/', '', (string) $wpdb->get_var( "SHOW CREATE TABLE `{$cfpll_tpi_table}`", 1 ) );
 			}
 			echo md5( implode( "\n", $cfpll_tpi_create ) . cfpll_tpi_rows_md5( $cfpll_tpi_tables ) . serialize( $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'trp_settings'" ) ) ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- A hash.
 		} else {

@@ -56,9 +56,18 @@ function frPost( id: number ): number {
 	return fr;
 }
 
-/** Runs `run` and asserts it succeeds. */
+/**
+ * Runs a command on the fixture content only: the development site holds other content, which
+ * would change the counts and the time a whole-site import takes. Flags that pass `--ids` keep theirs.
+ */
+function cmd( command: 'plan' | 'run' | 'verify', ...flags: string[] ): { code: number; out: string } {
+	const scoped = flags.some( ( f ) => f.startsWith( '--ids=' ) ) ? flags : [ `--ids=${ [ ids.company, ids.about, ids.home, ids.story ].join( ',' ) }`, ...flags ];
+	return tpImport( command, ...scoped );
+}
+
+/** Runs `run` (on the fixture content unless `--ids` is given) and asserts it succeeds. */
 function run( ...flags: string[] ): string {
-	const result = tpImport( 'run', ...flags );
+	const result = cmd( 'run', ...flags );
 	expect( result.code, result.out ).toBe( 0 );
 	return result.out;
 }
@@ -95,7 +104,7 @@ test.describe( 'TP-IMPORT', () => {
 			polylang( { sync: [ 'taxonomies', 'post_meta' ] } );
 			const before = checksum( 'wp' );
 
-			const { code, out } = tpImport( 'plan' );
+			const { code, out } = cmd( 'plan' );
 
 			expect( code, out ).toBe( 0 );
 			expect( out ).toMatch( /fr_FR\b[^\n]*\bfr\b/ );
@@ -116,7 +125,7 @@ test.describe( 'TP-IMPORT', () => {
 			] );
 			const before = checksum( 'wp' );
 
-			const { code, out } = tpImport( 'plan' );
+			const { code, out } = cmd( 'plan' );
 
 			expect( code, out ).toBe( 0 );
 			expect( out ).toMatch( /\bpost\b\D{0,40}\b2\b/ );
@@ -128,7 +137,7 @@ test.describe( 'TP-IMPORT', () => {
 			trpSettings( { 'url-slugs': { ne_NP: 'np' } } );
 			const before = checksum( 'wp' );
 
-			const { code, out } = tpImport( 'run' );
+			const { code, out } = cmd( 'run' );
 
 			expect( code, out ).toBe( 1 );
 			expect( out ).toContain( 'ne_NP' );
@@ -136,7 +145,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( checksum( 'wp' ), 'nothing written' ).toBe( before );
 
 			trpSettings( { 'url-slugs': { ne_NP: 'ne' } } );
-			expect( tpImport( 'run' ).code, 'Control: with matching slugs, run succeeds' ).toBe( 0 );
+			expect( cmd( 'run' ).code, 'Control: with matching slugs, run succeeds' ).toBe( 0 );
 		} );
 
 		test.fixme( 'TPI-03 run stops while Polylang syncs custom fields, unless --no-meta', () => {
@@ -144,7 +153,7 @@ test.describe( 'TP-IMPORT', () => {
 			polylang( { sync: [ 'taxonomies', 'post_meta' ] } );
 			const before = checksum( 'wp' );
 
-			const { code, out } = tpImport( 'run' );
+			const { code, out } = cmd( 'run' );
 
 			expect( code, out ).toBe( 1 );
 			expect( out ).toContain( 'post_meta' );
@@ -213,7 +222,8 @@ test.describe( 'TP-IMPORT', () => {
 			const knitters = makePost( { post_name: 'knitters', post_title: "We're knitters" } );
 			const yarn = makePost( { post_name: 'yarn', post_title: 'Our yarn' } );
 			dict( FR, [
-				{ original: 'We’re knitters', translated: 'Nous sommes tricoteurs' },
+				// TranslatePress 3.4.2 keys the rendered title as wptexturize prints it, numeric entity included.
+				{ original: 'We&#8217;re knitters', translated: 'Nous sommes tricoteurs' },
 				{ original: 'Our yarn', translated: '„Notre fil“' },
 			] );
 
@@ -398,7 +408,7 @@ test.describe( 'TP-IMPORT', () => {
 			settings( { slug: { share_slugs: false } } );
 			dict( FR, [ { original: 'Raw materials', translated: 'Matières premières' } ] );
 
-			const plan = tpImport( 'plan' );
+			const plan = cmd( 'plan' );
 			expect( plan.code, plan.out ).toBe( 0 );
 			expect( plan.out, 'listed as a URL change' ).toContain( 'raw-materials-fr' );
 
@@ -453,7 +463,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( await response.text() ).toContain( 'Bienvenue' );
 
 			polylang( { redirect_lang: 0 } );
-			const plan = tpImport( 'plan' );
+			const plan = cmd( 'plan' );
 			expect( plan.out ).toContain( 'redirect_lang' );
 			expect( getOption< Record< string, unknown > >( 'polylang' )?.value.redirect_lang, 'Polylang options are never changed' ).toBe( 0 );
 		} );
@@ -476,7 +486,7 @@ test.describe( 'TP-IMPORT', () => {
 			settings( { modules: { slug: false } } );
 			slugs( [ { original: 'category', type: 'taxonomy', language: FR, translated: 'categorie' } ] );
 
-			const plan = tpImport( 'plan' );
+			const plan = cmd( 'plan' );
 
 			expect( plan.code, plan.out ).toBe( 0 );
 			expect( plan.out ).toContain( 'categorie' );
@@ -589,12 +599,12 @@ test.describe( 'TP-IMPORT', () => {
 			dict( FR, [ { original: 'About us', translated: 'À propos' }, { original: 'Company', translated: 'Entreprise' } ] );
 			run();
 
-			const same = tpImport( 'verify' );
+			const same = cmd( 'verify' );
 			expect( same.code, same.out ).toBe( 0 );
 
 			const fr = frPost( ids.about );
 			wpCli( 'post', 'update', String( fr ), '--post_title=Autre titre' );
-			const differs = tpImport( 'verify' );
+			const differs = cmd( 'verify' );
 
 			expect( differs.code, differs.out ).toBe( 1 );
 			expect( differs.out ).toContain( path( getPost( fr ).permalink ) );
@@ -626,7 +636,7 @@ test.describe( 'TP-IMPORT', () => {
 			try {
 				const before = checksum( 'wp' );
 				for ( const command of [ 'run', 'undo' ] as const ) {
-					const result = tpImport( command );
+					const result = command === 'run' ? cmd( command ) : tpImport( command );
 					expect( result.code, `${ command }: ${ result.out }` ).toBe( 1 );
 				}
 				expect( checksum( 'wp' ), 'nothing written' ).toBe( before );
@@ -653,7 +663,7 @@ test.describe( 'TP-IMPORT', () => {
 			dict( FR, [ { original: 'Our story', translated: 'Notre histoire' } ] );
 			mu( 'pro', true );
 			try {
-				const plan = tpImport( 'plan' );
+				const plan = cmd( 'plan' );
 				expect( plan.code, plan.out ).toBe( 0 );
 				expect( plan.out, 'the translated base is a URL change' ).toContain( 'categorie' );
 				expect( plan.out, 'the shared slug is a URL change' ).toContain( 'our-story' );

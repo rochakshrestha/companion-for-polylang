@@ -93,9 +93,25 @@ export function tpiJson< T >( command: string, data?: unknown ): T {
 	return JSON.parse( tpiSite( command, data ) ) as T;
 }
 
-/** Builds the fixture site and returns its content ids. */
+/** The TranslatePress context of tests/e2e/sites/tpi-tp-context.php. */
+const TP_CONTEXT = `${ PLUGIN_DIR }/tests/e2e/sites/tpi-tp-context.php`;
+
+/**
+ * Builds the fixture site and returns its content ids. TranslatePress then creates its own tables
+ * and options in its context, as on a site that ran it. It takes two loads to settle: the first
+ * stores `trp_plugin_version`, the second runs the upgrade checks that version enables. After that,
+ * loading TranslatePress again changes no row (checked against 3.4.2), so a command's TranslatePress
+ * child process starts from a settled site.
+ */
 export function tpiSetup(): TpiIds {
-	return tpiJson< TpiIds >( 'setup' );
+	const ids = tpiJson< TpiIds >( 'setup' );
+	for ( let load = 0; load < 2; load++ ) {
+		const out = wpCli( `--require=${ TP_CONTEXT }`, 'eval-file', SETUP, 'tp_state' );
+		if ( out !== 'ok' ) {
+			throw new Error( `tpi-setup.php tp_state: ${ out }` );
+		}
+	}
+	return ids;
 }
 
 /** Removes the fixture site, imported objects included. */
