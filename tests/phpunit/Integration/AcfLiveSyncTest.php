@@ -58,7 +58,6 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 	/**
 	 * @spec ACF-04
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_live_sync_maps_ids_in_both_directions(): void {
 		$this->boot_acf();
@@ -79,7 +78,6 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-04
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_with_the_module_off_live_sync_copies_ids_unchanged(): void {
 		$this->boot_acf( false );
@@ -98,7 +96,6 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-13
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_repeater_row_added_and_deleted_under_live_sync(): void {
 		$this->boot_acf();
@@ -125,7 +122,6 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-13
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_flexible_content_rows_added_under_live_sync(): void {
 		$this->boot_acf();
@@ -167,7 +163,6 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-13
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_nested_repeater_row_added_under_live_sync(): void {
 		$this->boot_acf();
@@ -186,7 +181,6 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-13
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_flexible_content_rows_reordered_under_live_sync(): void {
 		$this->boot_acf();
@@ -221,7 +215,6 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-13
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_with_the_module_off_a_new_row_is_synced_unchanged(): void {
 		$this->boot_acf( false );
@@ -242,7 +235,6 @@ class AcfLiveSyncTest extends WP_UnitTestCase {
 	 * @spec ACF-05
 	 * @group coexistence
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_sync_rule_and_live_sync_leave_one_row_per_key(): void {
 		$this->boot_acf(

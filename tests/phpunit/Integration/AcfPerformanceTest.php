@@ -44,7 +44,6 @@ class AcfPerformanceTest extends WP_UnitTestCase {
 	 * @spec ACF-12
 	 * @group performance
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_requests_that_copy_nothing_run_no_query_from_the_module(): void {
 		$s = $this->make_source();
@@ -86,7 +85,6 @@ class AcfPerformanceTest extends WP_UnitTestCase {
 	 * @spec ACF-12
 	 * @group performance
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_copy_cost_does_not_grow_with_rows(): void {
 		$this->boot_acf( true, self::others_off() );

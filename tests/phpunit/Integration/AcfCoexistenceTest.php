@@ -42,7 +42,6 @@ class AcfCoexistenceTest extends WP_UnitTestCase {
 	 * @spec ACF-05
 	 * @group coexistence
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_a_key_removed_by_an_earlier_filter_gets_no_reference(): void {
 		$this->register_field_group();
@@ -72,7 +71,6 @@ class AcfCoexistenceTest extends WP_UnitTestCase {
 	 * @spec ACF-05
 	 * @group coexistence
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_other_meta_is_left_to_polylang(): void {
 		$this->register_field_group();
@@ -96,7 +94,6 @@ class AcfCoexistenceTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-06
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_off_by_default_and_overlaps_pro(): void {
 		delete_option( \CompanionForPolylang\Options::OPTION_NAME );
@@ -115,7 +112,6 @@ class AcfCoexistenceTest extends WP_UnitTestCase {
 	 * @spec ACF-06
 	 * @group coexistence
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_with_the_module_off_the_copy_is_polylangs_own(): void {
 		$this->register_field_group();
@@ -151,7 +147,6 @@ class AcfCoexistenceTest extends WP_UnitTestCase {
 	 * @spec ACF-07
 	 * @group coexistence
 	 * @group no-scf
-	 * @group pending
 	 */
 	public function test_without_acf_only_the_core_block_mapping_is_active(): void {
 		$before = array( self::companion_callbacks( 'pll_copy_post_metas' ), self::companion_callbacks( 'pll_translate_post_meta' ) );
@@ -193,7 +188,6 @@ class AcfCoexistenceTest extends WP_UnitTestCase {
 	 * @spec ACF-07
 	 * @group coexistence
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_with_scf_the_meta_callbacks_are_attached(): void {
 		$this->assertTrue( function_exists( 'acf_get_field' ), 'Fixture: SCF is loaded in this pass.' );

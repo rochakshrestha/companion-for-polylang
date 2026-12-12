@@ -59,7 +59,6 @@ class AcfBlocksTest extends WP_UnitTestCase {
 	 * @dataProvider fixture_cases
 	 * @spec ACF-09 ACF-10 ACF-11
 	 * @group scf
-	 * @group pending
 	 *
 	 * @param string $name Case name.
 	 */
@@ -85,7 +84,6 @@ class AcfBlocksTest extends WP_UnitTestCase {
 	 * A `cfpll_duplicate_field` callback at priority 10 receives the content with the IDs already mapped.
 	 *
 	 * @spec ACF-11
-	 * @group pending
 	 */
 	public function test_a_callback_at_priority_10_receives_mapped_content(): void {
 		$this->boot_acf( true, array( 'dup' => true ) );
