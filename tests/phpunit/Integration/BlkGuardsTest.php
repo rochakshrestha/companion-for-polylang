@@ -254,6 +254,7 @@ class BlkGuardsTest extends WP_UnitTestCase {
 			}
 		);
 		$this->assertNotSame( array(), $q_twenty, 'Control: the query recorder sees the copy\'s own queries.' );
+		$this->assertNotSame( array(), self::from_module( $q_one ), 'Control: the module\'s lookups are recorded after the cache flush.' );
 		$this->assertCount( count( self::from_module( $q_one ) ), self::from_module( $q_twenty ), 'Module queries for 20 links to the same objects vs one.' );
 	}
 
