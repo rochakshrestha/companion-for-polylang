@@ -15,7 +15,10 @@ Done in 1.1.0:
 - **BULK** A bulk action that creates draft translations, filled from the original, for posts of every translated post type.
 - **STATUS** A read-only report of which posts still miss a translation, by post type and language.
 
-Still planned: import from TranslatePress (`docs/specs/tp-import.md`, WP-CLI), string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder and ACF compatibility, optional machine translation with your own API key.
+Done in 1.2.0:
+- **ACF** Advanced Custom Fields and Secure Custom Fields: field references and relational IDs survive Polylang's copy and sync, and IDs in ACF and core query blocks are mapped when content is duplicated.
+
+Still planned: import from TranslatePress (`docs/specs/tp-import.md`, WP-CLI), string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder compatibility, ACF clone fields and options pages (`docs/specs/acf-gallery-clone-options.md`), block IDs in duplicated content (`docs/specs/block-ids.md`), optional machine translation with your own API key.
 
 ## Phase 3
 Advanced sync rules, advanced XLIFF, workflow (assignments, notes), REST and Site Editor enhancements.
