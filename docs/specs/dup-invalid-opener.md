@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-12. The owner approved the spec text in the task, as in PR #104. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 Delta over free Polylang: free Polylang copies no post content, so it maps no IDs in blocks. DUP (`docs/specs/dup.md`) and ACF (`docs/specs/acf.md`) map IDs in the block openers of copied content. Both find an opener with a regex in the shape of WordPress 6.8's block parser delimiter (`ContentTranslator::OPENER`, `BlockMapper::OPENER`). When one opener holds invalid JSON, that pattern does not stop at the opener's own `-->`. It runs on to the first `}` that is followed by `-->`, which is usually the end of the *next* opener. Both openers then form one match, the JSON does not decode, and the match is copied unchanged. So a valid block after a broken one keeps its source-language IDs. This spec makes the blocks after an invalid opener map as they would without it. It is a separate file so `dup.md` and `acf.md` stay `implemented` while this change goes through its own spec, tests and code PRs.
 
 Probed on 2026-12-12 on `main` (WordPress 7.2), with the module regex and with WordPress's PHP `parse_blocks()`, on three cases:
