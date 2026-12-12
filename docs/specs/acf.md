@@ -17,8 +17,13 @@ This module adds three things:
 
 Polylang still does every write, deletion and sync. The module never copies a key Polylang would not copy, and it changes nothing DUP's `ContentTranslator` already maps.
 
-## What ACF does (read from source, not run)
-Read from ACF 6.8.13 (`advanced-custom-fields`) and Secure Custom Fields 6.9.11 (`secure-custom-fields`), the free wordpress.org plugins, on 2026-12-12. Each row names the plugin it was read in; the same function in the other plugin has other line numbers. A probe that runs these steps on wp-env was not run in this draft. If the owner wants it before approval, it can be run then.
+## What ACF does (read from source; the first rows also run)
+Read from ACF 6.8.13 (`advanced-custom-fields`) and Secure Custom Fields 6.9.11 (`secure-custom-fields`), the free wordpress.org plugins, on 2026-12-12. Each row names the plugin it was read in; the same function in the other plugin has other line numbers. The first rows were also checked by running ACF free 6.8.13 on the wp-env dev site (en/fr), in a database transaction that was rolled back. Fields saved with `update_field()` on an en post, then `PLL()->sync->post_metas->copy()` to a new fr post (the "+" copy):
+- the fr post got every value key and **no** `_<name>` reference;
+- `get_field()` on the fr post returned raw values: `hero` (image, array format) gave `'315'` instead of the array; `related` (relationship, object) gave `["313"]` instead of a `WP_Post`; `featured` (post_object, ID) gave `'313'` instead of `313`; `flag` gave `'1'` instead of `true`; `when` (date, `d/m/Y`) gave `'20261212'` instead of `'12/12/2026'`; `box` (group) gave `''` instead of `{"inner":"In"}`; `subtitle` (text) was right;
+- relational IDs still pointed at the en objects (`related` held the en post, not its fr translation).
+
+Repeater, gallery and ACF blocks need SCF and were read from source only.
 
 | Fact | Where |
 |---|---|
