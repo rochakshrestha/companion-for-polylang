@@ -74,7 +74,7 @@ Prefer these over anything else. Everything else goes through `src/Polylang/Adap
   - `copy()` (lines 345 and 356), on `maybe_unserialize()`d values.
 
   In `add_meta()` and `update_meta()` the result is assigned back to the loop's `$meta_value`. So the call for the second translation of a group receives the value already translated for the first one.
-- Polylang's own `pll_translate_post_meta` callback, `PLL_Sync_Post_Metas::translate_thumbnail_id()` (priority 10, `sync-post-metas.php:33,91-98`), maps only `_thumbnail_id`, and only when `media_support` is on. Without a translation it keeps the source ID (`$to_value ?: $value`).
+- Polylang's own `pll_translate_post_meta` callbacks are two. The Yoast integration's `PLL_WPSEO::translate_post_meta()` (`integrations/wpseo/wpseo.php:48,473-484`, admin only, when `WPSEO_VERSION` is defined) maps `_yoast_wpseo_primary_<taxonomy>` term IDs with `pll_get_term()`. The other is `PLL_Sync_Post_Metas::translate_thumbnail_id()` (priority 10, `sync-post-metas.php:33,91-98`), maps only `_thumbnail_id`, and only when `media_support` is on. Without a translation it keeps the source ID (`$to_value ?: $value`).
 - `wp_block` (synced patterns) is a translated post type by default: `PLL_Translated_Post::get_translated_object_types()` starts from `post`, `page` and `wp_block` (`translated-post.php:162`). `wp_navigation` and `wp_template_part` are not in that list.
 
 ### Media
