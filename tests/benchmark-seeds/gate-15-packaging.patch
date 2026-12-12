@@ -3,15 +3,15 @@ Expect: Version header
 Why: The plugin header version and CFPLL_VERSION disagree.
 
 diff --git a/companion-for-polylang.php b/companion-for-polylang.php
-index 990f6a2..d3a1ddb 100644
+index 3d4301e..dbe2c49 100644
 --- a/companion-for-polylang.php
 +++ b/companion-for-polylang.php
 @@ -9,7 +9,7 @@
   * Plugin Name:       Companion for Polylang
   * Plugin URI:        https://github.com/rochakshrestha/companion-for-polylang
   * Description:       Essential extras for free Polylang: translated slugs, content duplication, field sync and better media handling. Not affiliated with WP SYNTEX / Polylang.
-- * Version:           1.0.0
-+ * Version:           1.0.1
+- * Version:           1.1.0
++ * Version:           1.1.1
   * Requires at least: 6.8
   * Requires PHP:      8.3
   * Author:            Rochak Shrestha
