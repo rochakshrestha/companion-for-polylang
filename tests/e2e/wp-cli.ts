@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** Host path of the development site's debug log; see .wp-env.json and bin/wp-env-after-start.sh. */
 export const DEBUG_LOG =
@@ -12,11 +13,17 @@ export const SITE_DEBUG_LOG = '/var/www/html/wp-content/plugins/companion-for-po
 export const PREVIOUS_THEME_FILE = 'build/e2e/previous-theme';
 
 /**
+ * The installed wp-env script, run with this Node instead of through npx: npx adds about half a
+ * second to every call, and the e2e suite makes many of them.
+ */
+const WP_ENV_BIN = join( dirname( require.resolve( '@wordpress/env/package.json' ) ), 'bin', 'wp-env' );
+
+/**
  * Runs WP-CLI on the wp-env development site and returns the last non-empty line of its output
  * (wp-env adds its own status lines around the command's output).
  */
 export function wpCli( ...args: string[] ): string {
-	const out = execFileSync( 'npx', [ 'wp-env', 'run', 'cli', 'wp', ...args ], {
+	const out = execFileSync( process.execPath, [ WP_ENV_BIN, 'run', 'cli', 'wp', ...args ], {
 		encoding: 'utf8',
 		stdio: [ 'ignore', 'pipe', 'pipe' ],
 	} );
