@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-12. The owner approved the spec text in the task, as merged in PR #93. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 <!--
 Draft written from docs/specs/_template.md on 2026-12-12. Not approved. No tests may cite these IDs
 until the owner approves the text and adds the `Owner approval:` line in the session.
