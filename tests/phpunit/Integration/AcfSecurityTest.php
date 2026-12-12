@@ -53,7 +53,6 @@ class AcfSecurityTest extends WP_UnitTestCase {
 	 * @spec ACF-08
 	 * @group security
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_copy_keeps_the_source_id_when_the_user_cannot_read_the_translation(): void {
 		$this->register_field_group();
@@ -86,7 +85,6 @@ class AcfSecurityTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-08
 	 * @group security
-	 * @group pending
 	 */
 	public function test_block_ids_keep_the_source_id_when_the_user_cannot_read_the_translation(): void {
 		$r    = $this->make_post( 'en', array( 'post_status' => 'publish' ) );

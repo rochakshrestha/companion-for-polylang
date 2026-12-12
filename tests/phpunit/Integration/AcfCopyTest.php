@@ -43,7 +43,6 @@ class AcfCopyTest extends WP_UnitTestCase {
 	/**
 	 * @spec ACF-01
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_copy_adds_every_reference_and_get_field_formats_the_values(): void {
 		$this->boot_acf();
@@ -81,7 +80,6 @@ class AcfCopyTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-01
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_with_the_module_off_the_copy_has_no_reference(): void {
 		$this->boot_acf( false );
@@ -98,7 +96,6 @@ class AcfCopyTest extends WP_UnitTestCase {
 	/**
 	 * @spec ACF-02
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_copy_maps_relational_ids_and_keeps_every_value_shape(): void {
 		$this->boot_acf();
@@ -139,7 +136,6 @@ class AcfCopyTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-02
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_copy_to_a_language_without_translations_keeps_the_source_ids(): void {
 		$this->boot_acf();
@@ -181,7 +177,6 @@ class AcfCopyTest extends WP_UnitTestCase {
 	 * @dataProvider page_link_values
 	 * @spec ACF-03
 	 * @group scf
-	 * @group pending
 	 *
 	 * @param mixed $stored   Value on the source.
 	 * @param mixed $expected Value expected on the copy.

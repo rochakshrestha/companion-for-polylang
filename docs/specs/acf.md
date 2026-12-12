@@ -1,6 +1,6 @@
 # ACF fields and block references (ACF)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-12. The owner approved the spec text in the task. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Decisions taken while drafting (2026-12-12)".
 

@@ -8,6 +8,7 @@
 namespace CompanionForPolylang\Modules;
 
 use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\Acf\AcfModule;
 use CompanionForPolylang\Modules\Bulk\BulkModule;
 use CompanionForPolylang\Modules\Status\StatusModule;
 use CompanionForPolylang\Modules\Dup\DupModule;
@@ -95,6 +96,7 @@ final class Registry {
 			new BulkModule(),
 			new MediaModule(),
 			new SyncModule(),
+			new AcfModule(),
 			new SlugModule(),
 			new HealthModule(),
 			new StatusModule(),
