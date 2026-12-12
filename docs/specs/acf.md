@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-12. The owner approved the spec text in the task. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Decisions taken while drafting (2026-12-12)".
+
 Delta over free Polylang: free Polylang has no ACF integration (`src/integrations/` has none; the only mention is an archive-link filter kept for ACF's link field, `filters-links.php:192`). Its copy to a new translation (the "+" link, and BULK through the same `copy()`) and its live `post_meta` sync handle ACF meta like any other custom field. That leaves two gaps:
 - **References.** It copies the public value key `K` but never the hidden reference key `_K`, which holds the field key (`field_…`). Polylang skips every protected key in both modes (`sync-post-metas.php:47-79`).
 - **IDs.** It copies post, attachment and term IDs unchanged. Its own `pll_translate_post_meta` callbacks map only `_thumbnail_id` (when media support is on) and, with Yoast SEO active, Yoast's `_yoast_wpseo_primary_<taxonomy>` keys.
@@ -199,7 +201,7 @@ Fixtures used below:
 - A settings tab or per-field choices. Per-field sync stays with SYNC.
 
 ## Decisions taken while drafting (2026-12-12)
-The owner was unsure about the five open questions and said to go with what is best, adding that ACF compatibility, including repeater and flexible content fields, is wanted now. These are the recommendations, taken as proposals and open to change at approval. This is not spec approval: the `Owner approval:` line is added only when the owner approves the text.
+The owner was unsure about the five open questions and said to go with what is best, adding that ACF compatibility, including repeater and flexible content fields, is wanted now. These are the recommendations; the owner then approved the spec text with them (2026-12-12).
 1. **Which plugin the tests install: SCF.** ACF free 6.8.13 has no repeater, flexible content, gallery or ACF blocks, so ACF-01, ACF-02, ACF-09 and ACF-13 cannot be tested with it. The tests PR installs SCF 6.9.11 in wp-env and loads it only for the tests that need it. SCF has the same `acf_*` functions and storage format, and the two plugins cannot be active at once. One manual smoke run with ACF free happens before the code PR merges. Once SCF is loaded in a PHPUnit process, `acf_get_field()` exists for every later test, so ACF-07 needs its own process (`@runInSeparateProcess`) or a run without SCF. Paid ACF PRO is not installed in CI; it uses the same storage, so the code must not depend on anything SCF has and ACF PRO lacks.
 2. **Untranslated target object: keep the source ID.** This matches DUP-02 and Polylang's own `_thumbnail_id` mapping (`$to_value ?: $value`). The editor then shows the source-language object, which the user can replace.
 3. **One module or two: one.** The core block mapping of ACF-10 stays in this module. `dup.md` is implemented and approved, and changing it needs its own approval. One switch covers "blocks and fields survive translation".
