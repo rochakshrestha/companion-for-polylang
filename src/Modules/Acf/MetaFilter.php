@@ -20,6 +20,11 @@ defined( 'ABSPATH' ) || exit;
 final class MetaFilter {
 
 	/**
+	 * Suffix of a flexible content field's layout meta, `_K_layout_meta`.
+	 */
+	private const LAYOUT_META = '_layout_meta';
+
+	/**
 	 * Field resolver.
 	 *
 	 * @var FieldResolver
@@ -92,24 +97,56 @@ final class MetaFilter {
 			}
 		}
 
-		if ( $sync ) {
-			$listed = array_flip( $keys );
-			foreach ( (array) get_post_custom_keys( $from ) as $meta_key ) {
-				$meta_key = (string) $meta_key;
-				$key      = substr( $meta_key, 1 );
-				if ( ! str_starts_with( $meta_key, '_' ) || '' === $key || isset( $listed[ $key ] ) || isset( $listed[ $meta_key ] ) ) {
-					continue;
-				}
-				if ( metadata_exists( 'post', $from, $key ) || ( $to > 0 && metadata_exists( 'post', $to, $key ) ) ) {
-					continue;
-				}
-				if ( null !== $this->resolver->reference( $from, $key ) ) {
+		$listed = array_flip( $keys );
+		foreach ( (array) get_post_custom_keys( $from ) as $meta_key ) {
+			$meta_key = (string) $meta_key;
+			if ( ! str_starts_with( $meta_key, '_' ) || isset( $listed[ $meta_key ] ) ) {
+				continue;
+			}
+
+			// The layout meta of a flexible content field (ACF-14, ACF-15).
+			if ( str_ends_with( $meta_key, self::LAYOUT_META ) ) {
+				$key = substr( $meta_key, 1, -strlen( self::LAYOUT_META ) );
+				if ( '' !== $key && ( isset( $listed[ $key ] ) || ( $sync && $this->on_neither( $key, $from, $to ) ) ) && $this->is_layout_meta( $from, $meta_key, $key ) ) {
 					$added[] = $meta_key;
+					continue;
 				}
+			}
+
+			// The reference of a value deleted from both posts (ACF-13).
+			$key = substr( $meta_key, 1 );
+			if ( $sync && '' !== $key && ! isset( $listed[ $key ] ) && $this->on_neither( $key, $from, $to ) && null !== $this->resolver->reference( $from, $key ) ) {
+				$added[] = $meta_key;
 			}
 		}
 
 		return array() === $added ? $keys : array_values( array_unique( array_merge( $keys, $added ) ) );
+	}
+
+	/**
+	 * Whether a key is on neither the source nor the target.
+	 *
+	 * @param string $key  Meta key.
+	 * @param int    $from Source post.
+	 * @param int    $to   Target post, 0 for none.
+	 */
+	private function on_neither( string $key, int $from, int $to ): bool {
+		return ! metadata_exists( 'post', $from, $key ) && ! ( $to > 0 && metadata_exists( 'post', $to, $key ) );
+	}
+
+	/**
+	 * Whether `_K_layout_meta` on the source is the layout meta of a flexible content field `K`.
+	 *
+	 * @param int    $from     Source post.
+	 * @param string $meta_key `_K_layout_meta`.
+	 * @param string $key      `K`.
+	 */
+	private function is_layout_meta( int $from, string $meta_key, string $key ): bool {
+		if ( ! is_array( get_post_meta( $from, $meta_key, true ) ) ) {
+			return false;
+		}
+		$field = $this->resolver->resolve( $from, $key );
+		return null !== $field && 'flexible_content' === ( $field['type'] ?? '' );
 	}
 
 	/**
