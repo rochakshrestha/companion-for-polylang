@@ -66,12 +66,15 @@ group_gate() { # number, name, group
 	local num=$1 name=$2 group=$3
 	printf '\n-- Gate %s: %s\n' "$num" "$name"
 	local log="build/gate-$num.log"
-	# Two passes: without Secure Custom Fields, then with it. The second also runs the group's @group scf tests
-	# (passing --exclude-group replaces phpunit.xml.dist's exclusions, so scf is no longer excluded). Tests that
-	# check the absence of ACF carry @group no-scf and run in the first pass only.
+	# Two passes: without Secure Custom Fields, then with it for the test classes that hold @group scf tests
+	# only, so no other test runs with SCF loaded (docs/specs/acf.md, decision 1). Passing --exclude-group
+	# replaces phpunit.xml.dist's exclusions, so scf is no longer excluded; tests that check the absence of
+	# ACF carry @group no-scf and run in the first pass only.
+	local scf_classes passes=1
+	scf_classes=$(grep -rl --include='*Test.php' '@group scf' tests/phpunit | xargs -r -n1 basename | sed 's/\.php$//' | paste -sd'|' -)
 	if npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" vendor/bin/phpunit --no-coverage --group "$group" 2>&1 | tee "$log" &&
-		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group "$group" --exclude-group pending,no-scf 2>&1 | tee -a "$log"; then
-		if [[ $(grep -c 'No tests executed' "$log") -ge 2 ]]; then
+		{ [[ -z "$scf_classes" ]] || { passes=2; npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group "$group" --exclude-group pending,no-scf --filter "($scf_classes)::" 2>&1 | tee -a "$log"; }; }; then
+		if [[ $(grep -c 'No tests executed' "$log") -ge $passes ]]; then
 			record "$num" "$name" N/A "no test in @group $group yet"
 		else
 			record "$num" "$name" PASS ""
