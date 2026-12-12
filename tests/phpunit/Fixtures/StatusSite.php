@@ -58,6 +58,13 @@ trait StatusSite {
 	private array $previous_status_pll = array();
 
 	/**
+	 * Capabilities grant_book_caps() added to the administrator role, so revoke_book_caps() takes away only those.
+	 *
+	 * @var string[]
+	 */
+	private array $granted_book_caps = array();
+
+	/**
 	 * Languages, types, Polylang's admin links and the groups.
 	 */
 	protected function set_up_status_site(): void {
@@ -159,29 +166,39 @@ trait StatusSite {
 	}
 
 	/**
-	 * Gives administrators the capabilities of the book type.
+	 * Gives administrators the capabilities of the book type that they lack.
+	 *
+	 * The type's `cap` object also lists capabilities administrators already have, such as `read`. Those are
+	 * not recorded, so revoke_book_caps() leaves them alone.
 	 */
 	protected function grant_book_caps(): void {
 		$role = get_role( 'administrator' );
 		$this->assertNotNull( $role );
 		foreach ( array_unique( array_values( (array) get_post_type_object( self::$book )->cap ) ) as $cap ) {
-			$role->add_cap( (string) $cap );
+			$cap = (string) $cap;
+			if ( $role->has_cap( $cap ) ) {
+				continue;
+			}
+			$role->add_cap( $cap );
+			$this->granted_book_caps[] = $cap;
 		}
 		wp_roles()->for_site();
 	}
 
 	/**
-	 * Takes the capabilities of the book type away again.
+	 * Takes away the capabilities grant_book_caps() added, and no others.
+	 *
+	 * The role lives in memory across tests (the database rollback does not reset it), so removing a capability
+	 * administrators had before, such as `read`, would leak into every later test.
 	 */
 	protected function revoke_book_caps(): void {
 		$role = get_role( 'administrator' );
-		$type = get_post_type_object( self::$book );
-		if ( null === $role || null === $type ) {
-			return;
+		if ( null !== $role ) {
+			foreach ( $this->granted_book_caps as $cap ) {
+				$role->remove_cap( $cap );
+			}
 		}
-		foreach ( array_unique( array_values( (array) $type->cap ) ) as $cap ) {
-			$role->remove_cap( (string) $cap );
-		}
+		$this->granted_book_caps = array();
 	}
 
 	/**
