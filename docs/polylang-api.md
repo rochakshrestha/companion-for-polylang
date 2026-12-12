@@ -64,6 +64,20 @@ Prefer these over anything else. Everything else goes through `src/Polylang/Adap
 - Terms, metas and featured image are copied to a "+" translation only by `PLL_Admin_Sync::new_post_translation()` (`modules/sync/admin-sync.php:103-133`, on `use_block_editor_for_post` priority 5000), which reads the request itself. It calls `PLL()->sync->taxonomies->copy( $from, $to, $lang )` (`modules/sync/sync-tax.php:212`) and `PLL()->sync->post_metas->copy( $from, $to, $lang )` (`modules/sync/sync-metas.php:326`, `$sync` defaults to `false`), then `stick_post()` when the source is sticky. In copy mode (`$sync` false) public custom fields, `_wp_page_template` and `_thumbnail_id` are copied whatever `options['sync']` says (`sync-post-metas.php:47-79`). Both objects are public properties of `PLL()->sync`, built by `modules/sync/sync.php:51-52`. Only `Adapter::copy_to_translation()` may call them.
 - `Capabilities::get_user()->can_translate( PLL_Language ): bool` (`src/Capabilities/User/User_Interface.php:46`) is the per-user language restriction Polylang's own "+" request checks (`admin/admin-links.php:61`).
 
+**Custom fields and ACF (3.9.1).** Read for ACF (`docs/specs/acf.md`) on 2026-12-12.
+- Free Polylang has **no ACF integration**: `src/integrations/` has none, and no file calls ACF. The only mention is in `filters-links.php:190-200`, where `post_type_archive_link` is also filtered in the admin so that the archive link of ACF's link field gets the language.
+- `get_metas_to_copy()` drops every protected key (`is_protected_meta()`) in **both** modes, copy and sync (`sync-post-metas.php:47-58`). So ACF's hidden reference key `_<name>` is never copied unless a `pll_copy_post_metas` callback adds it.
+- `pll_translate_post_meta` call sites (`sync-metas.php`):
+  - `add_meta()` (line 193);
+  - `update_meta()`, on the previous value and on the new value (lines 251-252);
+  - `delete_meta()` (line 304), when the value is not empty;
+  - `copy()` (lines 345 and 356), on `maybe_unserialize()`d values.
+
+  In `add_meta()` and `update_meta()` the result is assigned back to the loop's `$meta_value`. So the call for the second translation of a group receives the value already translated for the first one.
+- Live sync decides per key, at the moment of the write. `add_meta()` and `update_meta()` compute the key list (`get_metas_to_copy( …, true )`) when the meta is written. `delete_meta()` uses a list stored just before the deletion by `store_metas_to_sync()` on `delete_post_meta` (`sync-metas.php:87-88,273-278,302`). In sync mode the list holds the public keys of the source and of the translation (`sync-post-metas.php:50-60`). Polylang never copies meta again when a post is saved: `pll_save_post` (`sync.php:58,157`) syncs post fields such as the parent, and the only call to `copy()` from the admin is for a new translation (`admin-sync.php:126`).
+- Polylang's own `pll_translate_post_meta` callbacks are two. The Yoast integration's `PLL_WPSEO::translate_post_meta()` (`integrations/wpseo/wpseo.php:48,473-484`, admin only, when `WPSEO_VERSION` is defined) maps `_yoast_wpseo_primary_<taxonomy>` term IDs with `pll_get_term()`. The other is `PLL_Sync_Post_Metas::translate_thumbnail_id()` (priority 10, `sync-post-metas.php:33,91-98`), maps only `_thumbnail_id`, and only when `media_support` is on. Without a translation it keeps the source ID (`$to_value ?: $value`).
+- `wp_block` (synced patterns) is a translated post type by default: `PLL_Translated_Post::get_translated_object_types()` starts from `post`, `page` and `wp_block` (`translated-post.php:162`). `wp_navigation` and `wp_template_part` are not in that list.
+
 ### Media
 | Fact | Where |
 |---|---|
