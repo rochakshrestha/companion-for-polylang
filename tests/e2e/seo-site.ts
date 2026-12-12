@@ -109,7 +109,8 @@ function diagnostics(): string {
 /** Every `<loc>` of a sitemap URL, asserting it answers 200. */
 export async function locs( request: APIRequestContext, path: string ): Promise< string[] > {
 	const response = await request.get( path );
-	expect( response.status(), `${ path }\n${ diagnostics() }` ).toBe( 200 );
+	// diagnostics() costs three WP-CLI runs: only gather it when the assertion is about to fail.
+	expect( response.status(), response.status() === 200 ? path : `${ path }\n${ diagnostics() }` ).toBe( 200 );
 	const xml = await response.text();
 	return [ ...xml.matchAll( /<loc>\s*([^<\s]+)\s*<\/loc>/g ) ].map( ( m ) => m[ 1 ].replace( /&amp;/g, '&' ) );
 }
