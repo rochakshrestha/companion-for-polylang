@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Companion for Polylang benchmark: the definition of done for every task.
+# Companion for Polylang benchmark: the definition-of-done gates, run locally. CI runs them on every PR
+# and its benchmark-summary job writes the same table (bin/ci-benchmark-summary.mjs).
 # Protected file: changes need the spec-change label.
 #
 # Usage:
@@ -11,7 +12,7 @@
 #
 # Gates 7 (URL/SEO), 8 (coexistence), 11 (performance), 12 (security) are PHPUnit groups that run
 # inside gate 3 and are also reported separately (N/A while a group has no test). Gates 9 (AI add-ons) and 10 (version
-# matrix) run in CI only. A summary is written to build/benchmark-summary.md: paste it in the PR.
+# matrix) run in CI only. A summary is written to build/benchmark-summary.md (bin/benchmark-selftest reads it).
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
