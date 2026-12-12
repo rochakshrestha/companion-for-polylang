@@ -6,7 +6,7 @@ Companion for Polylang is a free add-on for the free [Polylang](https://wordpres
 
 > Not affiliated with or endorsed by WP SYNTEX, the makers of Polylang. For official premium support and advanced features see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-**Status: 1.0.0.** One-click duplication, translated media details, field sync, translated URL slugs and a multilingual health check are ready to use. Download the zip from [Releases](https://github.com/rochakshrestha/companion-for-polylang/releases). **See what's planned next in the [roadmap](docs/ROADMAP.md).**
+**Status: 1.1.0.** One-click duplication, bulk translations, translated media details, field sync, translated URL slugs, a multilingual health check and a translation status report are ready to use. Download the zip from [Releases](https://github.com/rochakshrestha/companion-for-polylang/releases). **See what's planned next in the [roadmap](docs/ROADMAP.md).**
 
 **Renamed:** this plugin was called Toolkit for Polylang up to 0.1.0. If you installed that release, activate Companion for Polylang first (your settings move over), then delete Toolkit for Polylang.
 
@@ -34,6 +34,8 @@ Not every site has the budget for a premium licence. Personal sites, small shops
 |---|---|---|
 | 🔗 | **Translated URLs** | Addresses in each visitor's language, like `/en/products/` and `/fr/produits/`. Better for local search and easier to share. |
 | 📄 | **One-click duplication** | Start a new translation with the content already in place, images and links included, then just translate. |
+| 📚 | **Bulk translations** | Select many posts and create their missing translations as drafts in one step, content already in place. |
+| 📊 | **Translation status** | One screen that shows which posts still miss a translation, by post type and language, with a link to add each one. |
 | 🔄 | **Field sync you choose** | Keep opening hours, phone numbers or other custom fields the same across languages, one field at a time. |
 | 🖼️ | **Translated media details** | Alt text, captions and descriptions carried over to every language, for better accessibility and image search. |
 | 🤝 | **Plays well with others** | Works alongside Yoast SEO, Rank Math and popular AI translation add-ons for Polylang. |
@@ -47,7 +49,7 @@ Not every site has the budget for a premium licence. Personal sites, small shops
 
 ## Coming later
 
-Better string translation management, translation import and export, a report of missing translations, page builder and ACF support, and optional machine translation with your own API key. See the [roadmap](docs/ROADMAP.md).
+Better string translation management, translation import and export, page builder and ACF support, and optional machine translation with your own API key. See the [roadmap](docs/ROADMAP.md).
 
 ## Get involved
 

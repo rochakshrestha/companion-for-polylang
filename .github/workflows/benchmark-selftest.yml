@@ -3,12 +3,20 @@ name: Benchmark self-test
 # Applies each known-bad seed in tests/benchmark-seeds/ and checks the benchmark gate it targets
 # goes red for the expected reason (bin/benchmark-selftest). Runs when the benchmark, its seeds or
 # a gate's config changes, weekly (product changes can make a seed stale), and on demand.
+# Of tests/e2e/ only the shared harness the gate 6 seeds depend on triggers it: the fixture that
+# catches console errors and PHP notices, setup/teardown, and settings.spec.ts (disclaimer check).
+# Module spec files and their site helpers do not; the weekly run still covers them.
 on:
   pull_request:
     paths:
       - 'bin/**'
       - 'tests/benchmark-seeds/**'
-      - 'tests/e2e/**'
+      - 'tests/e2e/fixtures.ts'
+      - 'tests/e2e/global-setup.ts'
+      - 'tests/e2e/classic.setup.ts'
+      - 'tests/e2e/classic.teardown.ts'
+      - 'tests/e2e/wp-cli.ts'
+      - 'tests/e2e/settings.spec.ts'
       - '.github/workflows/benchmark-selftest.yml'
       - 'phpcs.xml.dist'
       - 'phpstan.neon'
