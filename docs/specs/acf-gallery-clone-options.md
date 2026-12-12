@@ -1,13 +1,18 @@
-# ACF: clone fields and options pages (ACF-16 to ACF-24)
+# ACF: clone fields and options pages (ACF-18 to ACF-24)
 
 Status: draft
 
-Owner approval: 2026-12-12. The owner approved the spec text in the task, as merged in PR #94. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+Owner approval: 2026-12-12. The owner approved the spec text in the task, as merged in PR #94, and re-approved the amended text (ACF-17 withdrawn) in the task on the same day, as changed in PR #102. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 
 Delta over free Polylang: free Polylang has no ACF integration, and it never copies or syncs options, because an options page's values are not stored on any post or term. This spec amends `docs/specs/acf.md` (implemented) for two field kinds, clone fields and options pages. It adds no new Polylang hook. Its criteria cover only what fails on `main` today, so every new test can be red-first (AGENTS.md).
 
 **Already covered, no new criteria.**
 - **Gallery.** `FieldResolver::POST_TYPES` already lists `gallery`, `MetaFilter::translate_post_meta` maps a list item by item and keeps its order and keys, and `IdMapper` keeps an untranslated ID. So `[A, B]` (with `B` untranslated) gives `["A_fr", "B"]` today. That is ACF-02 (list shape and order) with ACF-02's `pics [ "A_fr" ]` fixture and ACF-09 for gallery values inside ACF block `data`. Its tests belong to `acf.md`. The owner's "gallery" request needs no change in this module.
+- **Seamless clone (copy, live sync, ACF block `data`).** Every SCF write path stores a seamless sub-field's reference as the sub-field's *original* key, not the combined key: the clone's `update_value()` passes each sub-field through `acf/prepare_field`, which restores `__key` before `acf_update_value()`. Probed on 2026-12-12 with SCF 6.9.11 in the PHPUnit stack, on `main`:
+  - the edit form (values nested under the clone key, `acf[field_seo][field_seo_field_seo_img]`), `update_field( 'seo_img', A, S )` and ACF block data (`acf_setup_meta()`) all store `_seo_img` = `field_seo_img`; with `prefix_name` on, the form and block data store `_pseo_seo_img` = `field_seo_img` too;
+  - that key resolves, so rule 1 of ACF-13 maps the value: a copy gives `seo_img` and `pseo_seo_img` `A_fr`, and so does live sync of a new value.
+
+  So seamless clones need no change, and the former ACF-17 is withdrawn (its ID is not reused). A combined key (`<clone key>_<sub key>`) appears only in field definitions (`acf_get_fields()`), never in stored data; a hand-written one is the first edge case below.
 - **Clone group rows referenced on the source (copy).** A group clone's sub-field keeps its own key, so `_<name>` holds the original sub-field key, and rule 1 of ACF-13 already maps it (see ACF-18 for what does not work yet).
 - **Clone field itself.** Its `K` is `''` and `_K` is the clone's key. No mapping applies, and both are copied as they are today (`acf.md` edge case "Flexible content layout list … copied unchanged" and the pure-copy path of ACF-01). No criterion.
 
@@ -17,9 +22,9 @@ Read from Secure Custom Fields 6.9.11 (the copy in the wp-env dev stack, `secure
 | Fact | Where |
 |---|---|
 | Clone `update_value()` writes no value of its own. It calls `acf_update_value()` once for each sub-field under the sub-field's prepared key and name, so each sub-field has its own reference. It returns `''`, so the clone's `K` is `''` and `_K` is the clone's key. | SCF `includes/fields/class-acf-field-clone.php:566-620` |
-| Seamless clone: `acf_clone_field()` gives the sub-field the key `<clone key>_<sub key>`. Its name changes only with `prefix_name`. The clone is then replaced by its sub-fields in `acf_get_fields()` (the `acf/get_fields` filter). So `_<name>` holds the combined key, and the top-level lookup of ACF-13 finds the sub-field by name. | SCF `class-acf-field-clone.php:257-318`, `:124-180` |
+| Seamless clone: `acf_clone_field()` gives the sub-field the key `<clone key>_<sub key>` and keeps the original in `__key`. Its name changes only with `prefix_name`. The clone is then replaced by its sub-fields in `acf_get_fields()` (the `acf/get_fields` filter). On save, `acf/prepare_field` restores `__key`, so `_<name>` holds the original sub-field key (probed, see "Already covered"). | SCF `class-acf-field-clone.php:257-318`, `:124-180`, `:566-620`, `:1148-1162` |
 | Group clone: the sub-field keeps its own key. With `prefix_name` its name is `<clone name>_<sub name>`, otherwise its own name. The clone itself is **not** replaced in `acf_get_fields()`, so the top level of ACF-13 sees only the clone field (`type` `clone`), not its sub-fields. | SCF `class-acf-field-clone.php:257-318`, `:101-110` |
-| `acf_get_field()` looks a key up in the field store, then the local fields, then the database. A database key is found only by `acf_get_field_post()`, which queries `acf-field` posts by `post_name` = the key. A seamless sub-field's combined key (`<clone key>_<sub key>`) is no post, so `acf_get_raw_field()` returns false and `acf_get_field()` returns false (unless the store holds it; not seen in the source). So the reference of a seamless sub-field does not resolve (SCF `includes/acf-field-functions.php:20-50`, `:124-160`, `includes/acf-field-functions.php` `acf_get_raw_field()`). |
+| `acf_get_field()` looks a key up in the field store, then the local fields, then the database. A combined key (`<clone key>_<sub key>`) is no field, so `acf_get_field()` returns false for it (probed). No SCF write path stores one, so this matters only for a hand-written reference (first edge case). | SCF `includes/acf-field-functions.php:20-50`, `:124-160` |
 | Options page `post_id` defaults to `options`. The decoder reads a string without `_` as type `options` and then falls to `default:`, which treats an unknown format as type `option` with id = the whole string. So `options` gives `wp_options` `options_<name>` and `_options_<name>`. | SCF `includes/class-acf-options-page.php:82`, `includes/acf-wp-functions.php:122-225`, `includes/acf-meta-functions.php:299-325` |
 | **A language suffix is already native.** `options_fr` decodes to type `option`, id `options_fr`, so the value goes to `options_fr_<name>` with its reference `_options_fr_<name>`. For any option ID other than `options`, ACF reads a value only when its reference matches the field key. So with no reference, `get_field()` returns no value. | SCF `acf-wp-functions.php:200-225`, `acf-value-functions.php:111-117`, `:117-124` |
 | `acf/decode_post_id` (filter on the decoded `type` and `id`) and `acf/validate_post_id` are applied to the post ID arguments. They are the hooks the module can use to send `option` to `option_<lang>` (open question 1). | SCF `acf-wp-functions.php:225`; `includes/revisions.php:24` (the filter's name, its call site to confirm) |
@@ -49,14 +54,10 @@ Fixtures: those of `acf.md` (languages en, fr and ne; objects `A`, `A_fr`, `R`, 
 - options page `site` (`post_id` `options`, the default) with `footer_img` (image, ID) and `footer_text` (text).
 
 **Clone fields**
-- **ACF-17** Given the module is on and `S` (en) has `seo_img` `A` and `pseo_seo_img` `A`, saved with `update_field()`, so `_seo_img` holds the combined key of the seamless clone:
-  - When `S` is copied to `T` (fr), then `T`'s `seo_img` is `A_fr` and its `_seo_img` is `S`'s.
-  - When `S` and `T` exist with references, Polylang's `post_meta` sync is on, and `update_field( 'pseo_seo_img', A, S )` runs for a new value with no reference yet, then `T`'s `pseo_seo_img` is `A_fr` and `_pseo_seo_img` is set. The name carries the clone's prefix, so the top-level lookup of ACF-13 must match it against the clone's `prefix_name` setting, as `acf_clone_field()` builds it.
-  - Control: with the module off, `T`'s `seo_img` and `pseo_seo_img` are `A`.
+ACF-17 is withdrawn: seamless clones already work on `main` (see "Already covered").
 
-  Expected to fail on `main`: `_seo_img` holds the combined key, `acf_get_field()` does not find it (table above), so rule 1 of ACF-13 returns null and the value is copied unchanged. The module does not fall back to rule 2 in that case. The source reading settles this; the tests PR confirms it under red-first.
 - **ACF-18** Given the module is on and `S` has `card_img` `A` and `plain`'s `img` `A` (`_card_img` and `_img` the sub-field key `img`, from `card` and `plain`):
-  - When `S` and `T` exist with references, Polylang's `post_meta` sync is on, and `update_field( 'card_img', A, S )` runs for a row not yet referenced, then `T`'s `card_img` is `A_fr` and `_card_img` is set. The same holds for `update_field( 'img', A, S )` and `T`'s `img` (through `plain`).
+  - When `S` and `T` exist with references, Polylang's `post_meta` sync is on, and `card` is saved with `img` `A` through the clone's key, as the edit form posts it (`update_field( 'field_card', [ 'field_card_img' => A ], S )`), for a row not yet referenced, then `T`'s `card_img` is `A_fr` and `_card_img` is set. The same holds for `update_field( 'img', A, S )` and `T`'s `img` (through `plain`). `update_field( 'card_img', A, S )` by name is not the path: SCF 6.9.11 then stores an empty `_card_img` (probed).
   - The module treats a group clone as a container in rule 2 of ACF-13: with `prefix_name` on it strips the prefix `card_`, and with it off it looks at the clone's sub-field names directly. The two candidates are the same kind (image), so rule 3 does not apply.
   - Control: with the module off, `T`'s `card_img` and `img` are `A`.
 
@@ -77,16 +78,12 @@ Fixtures: those of `acf.md` (languages en, fr and ne; objects `A`, `A_fr`, `R`, 
 - **ACF-24** [performance] Given the module is on, a request that reads no ACF option and no clone field runs no database query from the module (queries attributed to Companion code, ACF-12). The language suffix of an options page is resolved once per request. Control: a fr request that reads two options (ACF-21) resolves the suffix once, which fails on `main`.
 
 ## Fixtures
-One new case in `tests/fixtures/acf/`, run by the data-provider test of `acf.md` for target language fr:
-
-| Case | Covers |
-|---|---|
-| `acf-block-clone-seamless` | ACF-17 inside ACF block `data`: `seo_img` with its combined-key reference. Expected to fail on `main` through ACF-17's rule 1 path. |
+None. The former case `acf-block-clone-seamless` went with ACF-17: ACF block `data` stores a seamless sub-field's original key, which `main` already maps.
 
 ## Edge cases
 | Input | Expected |
 |---|---|
-| A seamless clone's `_K` holds a combined key that no longer resolves (the clone or the sub-field was deleted) | Copied unchanged, no PHP notice (`acf.md`'s first edge case). |
+| A seamless clone's `_K` holds a combined key (`<clone key>_<sub key>`), written by hand or by an importer; SCF never stores one | Does not resolve, so copied unchanged, no PHP notice (`acf.md`'s first edge case). |
 | A clone field itself (`K` `''`, `_K` the clone key) | Copied unchanged (see "Already covered"). |
 | A group clone whose `prefix_name` is on and whose sub-field name matches another field of the group | Resolved only when the kind matches (ACF-13, rule 3). Otherwise copied unchanged. |
 | A seamless clone inside a repeater or flexible content layout | Outside this version. It resolves through rule 2 as any nested field does, and rule 3 applies when the name is ambiguous. |
@@ -116,7 +113,7 @@ The owner said to take the recommended option for each question. The criteria ab
    - (A) save to the default language and show a notice that names it (recommended, ACF-22).
    - (B) refuse to save until a language is chosen. Stricter, but it blocks a site admin who never uses translations.
    - Decided: (A). The notice is new UI on the options page.
-4. **Seamless clone keys (ACF-17).** Settled from source, not run: `acf_get_field()` cannot find a combined key, because it is no `acf-field` post (see the table). So rule 1 returns null and the copy path fails on `main`. The fix is (A): search the clone's sub-fields by combined key, from the field groups of the source, the same way as rule 2 (recommended). The alternative (B), registering combined keys with ACF, would change ACF's store and is not recommended. The one open check is a probe in a rolled-back transaction on a dev site with SCF active, to confirm the lookup returns false before the tests PR. Decided: (A).
+4. **Seamless clone keys (former ACF-17).** The probe this decision asked for ran on 2026-12-12 (SCF 6.9.11, PHPUnit stack, `main`). `acf_get_field()` does return false for a combined key, but no SCF write path stores one: the reference holds the original sub-field key, which `main` already resolves (see "Already covered"). The owner chose on 2026-12-12 to withdraw ACF-17 and its fixture rather than test a state SCF never writes.
 5. **Every options page, or a per-page switch (ACF-20 to ACF-24).** Options:
    - (A) every options page is per-language once the module is on (recommended). The module has one switch and no Settings UI (`acf.md`, Settings), and the default names stay as they are, so no value moves.
    - (B) a per-page choice in the options page settings. More control, but it adds a UI this spec does not describe.
