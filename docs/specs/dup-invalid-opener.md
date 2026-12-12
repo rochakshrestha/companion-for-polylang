@@ -9,7 +9,7 @@ Probed on 2026-12-12 on `main` (WordPress 7.2), with the module regex and with W
 - `<!-- wp:acf/a {"data":{"x": -->` … followed by a valid `<!-- wp:acf/b {"data":{"img":5,"_img":"field_img"}} /-->`: `BlockMapper::OPENER` makes one match, `acf/a`, that ends after `acf/b`'s attributes. `parse_blocks()` again returns one freeform block.
 - A broken `navigation-link` opener inside a navigation block, followed by a paragraph and a valid `navigation-link`: one regex match, from the broken opener to the valid link's attributes. Here `parse_blocks()` returns the navigation block, the paragraph and the valid link as a `core/navigation-link` block with its attributes.
 
-WordPress 6.8's PHP `WP_Block_Parser::next_token()` uses the same delimiter pattern as the module regex, so on 6.8 `parse_blocks()` reads the two openers as one in all three cases. The block editor's own JavaScript parser was not checked. The block editor never saves invalid JSON in an opener; such content comes from hand edits, imports or damaged data. Mapping the valid block changes only its IDs, never other bytes, so it does no harm where WordPress reads it as freeform HTML, and it is right where WordPress reads it as a block. Whether to map it is open question 1.
+WordPress 6.8's PHP `WP_Block_Parser::next_token()` uses the same delimiter pattern as the module regex, so on 6.8 `parse_blocks()` reads the two openers as one in all three cases. The block editor's own JavaScript parser was not checked. The block editor never saves invalid JSON in an opener; such content comes from hand edits, imports or damaged data. Mapping the valid block changes only its IDs, never other bytes, so it does no harm where WordPress reads it as freeform HTML, and it is right where WordPress reads it as a block. The owner chose to map it ("Owner decisions" below).
 
 ## Polylang hooks and functions used
 None beyond those in `docs/specs/dup.md` and `docs/specs/acf.md`.
@@ -42,10 +42,8 @@ None. DUP's and ACF's fixture data providers run every case in `tests/fixtures/d
 | BLK (`docs/specs/block-ids.md`) | Its edge case "Malformed attributes in one opener and valid ones in the next: only the valid one is mapped" already asks for this. The BLK code PR uses the same pattern. |
 | Content larger than 1 MB | Mapped without a fatal error or timeout in the test environment, as DUP and ACF require today. |
 
-## Open questions
-1. **Map the valid block, or match WordPress's parser?** WordPress itself does not agree with itself here: 6.8's PHP parser never reads the valid block after a broken opener, and 7.2's reads it in the navigation case only (see the probe above).
-   - (a) Map it, as DUP-15 and ACF-25 say. **Recommended:** the only change is to IDs that are otherwise left pointing at the source language, and BLK's edge case already takes this side.
-   - (b) Match the module regex to WordPress 6.8's parser and keep today's behaviour. Then DUP-15 and ACF-25 are withdrawn, nothing changes in DUP or ACF, and BLK's edge case "Malformed attributes in one opener and valid ones in the next" changes to say the valid one is copied unchanged too (a spec change to `docs/specs/block-ids.md`, and a change to the control of BLK-17's test in PR #103).
+## Owner decisions (2026-12-12)
+1. **Map the valid block, or match WordPress's parser?** WordPress itself does not agree with itself here: 6.8's PHP parser never reads the valid block after a broken opener, and 7.2's reads it in the navigation case only (see the probe above). The options were (a) map it, as DUP-15 and ACF-25 say, or (b) match the module regex to WordPress 6.8's parser, keep today's behaviour, withdraw DUP-15 and ACF-25 and change BLK's edge case instead. **The owner chose (a):** the valid block is mapped. The only change is to IDs that would otherwise keep pointing at the source language, and BLK's edge case "Malformed attributes in one opener and valid ones in the next" already asks for the same.
 
 ## Non-goals
 - Repairing or re-encoding the broken opener. It is copied as it is.
