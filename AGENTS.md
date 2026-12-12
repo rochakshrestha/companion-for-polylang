@@ -38,7 +38,8 @@ Protected paths (CODEOWNERS): `docs/specs/`, `docs/polylang-api.md`, `tests/`, `
 |---|---|
 | Install | `composer install && npm ci` |
 | Start env (needs Docker) | `npm run env:start:coverage` |
-| Everything (definition of done) | `npm run benchmark` (or `bin/benchmark`) |
+| Before every push | `bin/benchmark --quick`, plus `--gate N` for each gate your change touches |
+| Everything locally (optional; CI runs it) | `npm run benchmark` (or `bin/benchmark`) |
 | Static gates only | `bin/benchmark --quick` |
 | Lint / fix | `composer lint` / `composer lint:fix` |
 | Static analysis | `composer analyse` |
@@ -58,7 +59,9 @@ Protected paths (CODEOWNERS): `docs/specs/`, `docs/polylang-api.md`, `tests/`, `
 **Branch protection.** `main` accepts changes only through a pull request whose required checks pass. That applies to admins too, and there are no direct pushes. Required checks: `static`, `red-first`, `protected-paths`, `package`, `wp-checks`, `e2e`, `phpunit (PHP 8.3, WP 6.8, Polylang 3.9)` and `phpunit (PHP 8.3, WP latest, Polylang 3.9.1)`. A PR that renames or removes one of these jobs (for example by changing a matrix version) must tell the owner to update branch protection when it merges. Otherwise every later PR waits on a check that never reports. Never merge a PR yourself unless the owner asked you to in this task.
 
 ## Definition of done
-`bin/benchmark` passes (see `docs/PLAN.md` for the 15 gates). Paste `build/benchmark-summary.md` into the PR description along with the spec IDs covered.
+Every required CI check passes. CI runs all 15 gates (see `docs/PLAN.md`), and its `benchmark-summary` job writes the gate table to the run's summary page and to the `benchmark-summary` artifact (`gh run download <run-id> -n benchmark-summary`). Once CI finishes, paste that table into the PR description along with the spec IDs covered.
+
+Before pushing, run `bin/benchmark --quick` and the gates your change touches: `--gate 3` for PHP code or PHPUnit tests, `--gate 6` for anything the browser sees or Playwright tests. A tests PR also runs `node bin/check-red-first.mjs list origin/main` to see which pending tests the `red-first` job will run against `main`'s code, and runs those tests locally on `main`'s `src/` to see that they fail. A full local `bin/benchmark` is optional.
 
 ## Layout
 `src/Plugin.php` boot; `src/Dependency.php` pure environment check; `src/Modules/` registry + one folder per module implementing `ModuleInterface`; `src/Admin/` settings and notices; `src/Polylang/Adapter.php` the only Polylang-internals touchpoint; `uninstall.php` removes `cfpll_*` data only.

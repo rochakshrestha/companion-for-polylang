@@ -82,9 +82,9 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 2. **Tests second, own PR.** Tests tagged with the ID (`@spec SLUG-03` in PHPUnit, `test('SLUG-03 …')` in Playwright) and marked pending so CI stays green.
 3. **Code third.** Separate PR removes the pending markers and makes them pass; it may not edit specs or tests otherwise. If one looks wrong, stop and say so in the PR.
 4. **Protected paths** (CODEOWNERS = you): `docs/specs/`, `tests/`, `phpstan.neon`, `phpcs.xml.dist`, `.github/`, `bin/`. CI fails if a PR changes protected paths and `src/` together unless labelled `spec-change`. Exemption: the M0 bootstrap PR.
-5. PR description lists spec IDs covered and pastes the `bin/benchmark` summary.
+5. PR description lists spec IDs covered and pastes the benchmark summary of its CI run (job `benchmark-summary`).
 
-## The benchmark (`bin/benchmark` = definition of done)
+## The benchmark (every gate green in CI = definition of done; `bin/benchmark` runs the same gates locally)
 Outside the numbered gates, the `red-first` PR job checks test quality: every pending test a PR adds must fail against the base branch's code.
 
 Gates 7, 8, 11 and 12 are PHPUnit groups. A group with no test reports **N/A**, never PASS, and gate 5 forces every gate-tagged criterion to have a test in its group.
