@@ -1,7 +1,7 @@
 # TranslatePress import (TPI)
 
 Status: draft
-Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Open questions".
+Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Open questions". The owner also approved the changes made while pinning TranslatePress 3.4.2, Rank Math 1.0.284 and Yoast SEO 29.0 (2026-12-12); they are under "Owner decisions (2026-12-12)".
 
 <!-- Drafted from a completed migration on a live site: 7 languages, 49 posts and pages, 343
 translations, categories and tags. 358 of 376 translated and English URLs rendered identically
@@ -11,15 +11,13 @@ under "Edge cases". Open questions at the end must be answered before approval. 
 Delta over free Polylang: free Polylang has no importer from another multilingual plugin. Its `wp-importer` integration only keeps languages on a WordPress XML import. Moving a site from TranslatePress means rebuilding every translation by hand and losing the translated URLs, titles and descriptions that search engines index. This module reads TranslatePress's data (it is left untouched) and creates real Polylang translations for posts, pages, categories and tags, with TranslatePress's translated slugs, SEO titles and descriptions. It adds 301s for the few addresses Polylang cannot keep, and a `verify` command that compares the rendered pages before and after. It uses Polylang's own translation groups, languages and hreflang. Shared and translated slugs come from the SLUG module. Nothing Polylang or SLUG already does is rebuilt.
 
 ## How TranslatePress stores translations (pinned: TranslatePress 3.4.2, free)
-These facts must move to a `docs/translatepress-api.md` inventory in the spec-change PR, the same way `docs/polylang-api.md` pins Polylang. TranslatePress internals are touched only in `src/Compat/TranslatePress/Adapter.php`. TranslatePress is GPL, so reading its source is allowed. Its add-ons are out of scope.
+Every table, column, option and function the import reads is pinned, with file paths and line numbers, in `docs/translatepress-api.md`. TranslatePress internals are touched only in `src/Compat/TranslatePress/Adapter.php`. TranslatePress is GPL, so reading its source is allowed. Its add-ons are out of scope: their code is not read. The slug tables are the one piece of add-on data the import uses, read as data when they exist (owner decision 2026-12-12).
 
-| Fact | Where |
-|---|---|
-| Option `trp_settings`: `default-language` (locale), `translation-languages` (locales, in order), `url-slugs` (locale → URL slug; the slug may differ from the locale, e.g. `ja` → `jp`), `add-subdirectory-to-default-language` | `wp_options` |
-| Content translations, keyed by **rendered text nodes**, not by post: `{prefix}trp_dictionary_<default>_<lang>` (lowercase locales, e.g. `wp_trp_dictionary_en_us_de_de`). Columns `original`, `translated`, `status` (0 = none, 1 = machine, 2 = human), `block_type`, `original_id` | one table per language |
-| Theme/plugin gettext translations: `{prefix}trp_gettext_<lang>` | one table per language |
-| Slug translations: `{prefix}trp_slug_originals` (`id`, `original`, `type` ∈ `post`, `term`, `taxonomy`, `post-type-base`, `other`) and `{prefix}trp_slug_translations` (`original_id`, `translated`, `language` (locale), `status`). `translated` is URL-encoded. `other` holds words such as `page` (pagination) and archive bases. | two tables |
-| `TRP_Translation_Render::translate_page( $html )` translates a rendered HTML string for the current TranslatePress language, the way the front end does | `includes/class-translation-render.php:558` |
+In short:
+- `trp_settings` holds the default language, the translation languages and each language's URL slug, which may differ from the locale (`ja_JP` → `jp`).
+- Content translations are in one dictionary table per language, `{prefix}trp_dictionary_<default>_<lang>`, keyed by **rendered text nodes**, not by post. A row's `status` is 0 (none), 1 (machine), 2 (human) or 3 (similar); TranslatePress shows every status but 0.
+- Translated slugs are in `{prefix}trp_slug_originals` and `{prefix}trp_slug_translations`, lowercased and URL-encoded. Only TranslatePress's SEO Pack add-on creates and writes these tables; free TranslatePress only reads them. A site that never had the add-on has none.
+- `TRP_Translation_Render::translate_page( $html )` translates a rendered HTML string for the current TranslatePress language, the way the front end does.
 
 Because the dictionary is keyed by rendered text, a value is translated by rendering it the way the front end does and passing that HTML through `translate_page()`:
 - titles go through `wptexturize()` before escaping;
@@ -41,7 +39,19 @@ Matching the raw database value against the dictionary misses every string that 
 | `pll_rel_hreflang_attributes` | Optional region variants and `x-default` (TPI-17). |
 | SLUG module: `cfpll_settings[slug][bases]`, `[x_default]`, `[share_slugs]` (SLUG-01..15) | Translated bases, `x-default`, shared slugs. |
 | WordPress `parse_request` (priority 1) | Legacy and pagination 301s (TPI-12, TPI-13). |
-| WordPress `pre_get_document_title`; Rank Math `rank_math/frontend/title`, `rank_math/frontend/description`, `rank_math/opengraph/facebook/og_title`, `…/og_description`, `rank_math/opengraph/twitter/title`, `…/description`; Yoast `wpseo_title`, `wpseo_metadesc` | Literal SEO output (TPI-10). Not Polylang, so pinned with plugin versions in this spec's third-party table (spec-change PR, below), the way `compat-seo.md` pins Rank Math. |
+| WordPress `pre_get_document_title`; Rank Math `rank_math/frontend/description`, `rank_math/opengraph/facebook/og_title`, `…/og_description`, `rank_math/opengraph/twitter/twitter_title`, `…/twitter_description`; Yoast `wpseo_title`, `wpseo_metadesc`, `wpseo_opengraph_title`, `wpseo_opengraph_desc`, `wpseo_twitter_title`, `wpseo_twitter_description` | Literal SEO output (TPI-10). Not Polylang, so pinned under "Third-party code used" below, the way `compat-seo.md` pins Rank Math. |
+
+## Third-party code used
+Not Polylang, so not in `docs/polylang-api.md`. Read from the free plugins: Rank Math 1.0.284 (`seo-by-rank-math`) and Yoast SEO 29.0 (`wordpress-seo`), the versions `compat-seo.md` pins. Each filter is used only for posts with `_cfpll_tpi_run`, while `literal_seo` is on (TPI-10).
+
+| Filter | Plugin | Where | Why |
+|---|---|---|---|
+| `pre_get_document_title`, at a priority after 15 | WordPress; Rank Math and Yoast both return their title on it at priority 15 | Rank Math `includes/frontend/class-head.php:69`; Yoast `src/integrations/front-end-integration.php:259` | `<title>`. Rank Math applies "Capitalize titles" (`Str::mb_ucwords()`) **after** its own `rank_math/frontend/title` filter (`includes/frontend/paper/class-paper.php:156`, `:167-169`), so that filter cannot keep a title literal; only a later `pre_get_document_title` callback can. |
+| `rank_math/frontend/description` | Rank Math | `includes/frontend/paper/class-paper.php:193` | Meta description. Rank Math only strips tags and escapes after it (`:200-201`). |
+| `rank_math/opengraph/facebook/og_title`, `…/og_description` | Rank Math | `includes/opengraph/class-opengraph.php:181` (`opengraph/{network}/{property}`, `:` → `_`), called from `includes/opengraph/class-facebook.php:186`, `:201` | `og:title`, `og:description`. The title is already capitalized when the filter runs (`class-opengraph.php:85-92`), so the filter can replace it. |
+| `rank_math/opengraph/twitter/twitter_title`, `…/twitter_description` | Rank Math | the same `class-opengraph.php:181`, called from `includes/opengraph/class-twitter.php:177`, `:184` | `twitter:title`, `twitter:description`. |
+| `wpseo_title`, `wpseo_metadesc` | Yoast | `src/presenters/title-presenter.php:75`, `src/presenters/meta-description-presenter.php:59` | `<title>` in Yoast's head output and the meta description. |
+| `wpseo_opengraph_title`, `wpseo_opengraph_desc`, `wpseo_twitter_title`, `wpseo_twitter_description` | Yoast | `src/presenters/open-graph/title-presenter.php:41`, `src/presenters/open-graph/description-presenter.php:41`, `src/presenters/twitter/title-presenter.php:32`, `src/presenters/twitter/description-presenter.php:32` | Social titles and descriptions. |
 
 ## Settings
 Under `cfpll_settings[tpi]`, on the module's tab. The module itself is off by default.
@@ -74,7 +84,7 @@ Fixtures: free Polylang with languages en (default, no prefix), fr and ne, direc
 - **TPI-01** Given seeded TranslatePress data, when `wp cfpll tp-import plan` runs, then it prints:
   - each TranslatePress language with its locale, its URL slug and the matching Polylang language;
   - the number of posts per post type to translate;
-  - the number of slug translations per type;
+  - the number of slug translations per type, or, when the slug tables do not exist (no SEO Pack add-on was used), that there are none and every translation keeps the source's slug, listed as a URL change;
   - every blocking problem from TPI-02 and TPI-03.
 
   It exits 0, and no row in `wp_posts`, `wp_postmeta`, `wp_terms`, `wp_termmeta` or `wp_options` changes.
@@ -87,7 +97,7 @@ Fixtures: free Polylang with languages en (default, no prefix), fr and ne, direc
   - the source's post type, status, author, menu order, `post_date`, `post_modified` and page template;
   - as parent, the French translation of "Company" when it exists;
   - the source's categories and tags, mapped to their French terms by TPI-11.
-- **TPI-05** Given content whose text nodes are partly in the dictionary, when `run` completes, then every text node with a translation of status 1 or 2 is translated in `post_content` and `post_excerpt`, untranslated nodes stay English, and block comments, attributes and markup are byte-identical to the source. Covered by the Fixtures table.
+- **TPI-05** Given content whose text nodes are partly in the dictionary, when `run` completes, then every text node with a translation of status 1, 2 or 3 (every status but 0, as TranslatePress itself shows them) is translated in `post_content` and `post_excerpt`, untranslated nodes stay English, and block comments, attributes and markup are byte-identical to the source. Covered by the Fixtures table.
 - **TPI-06** Given the dictionary key `We’re knitters` (curly apostrophe, as TranslatePress stored the rendered text) and the post title `We're knitters`, when `run` completes, then the French title is the dictionary translation. A translation that keeps typographic quotes (German `„…“`) is stored unchanged.
 - **TPI-07** Given ACF is active and a post has a textarea field (`new_lines` = `br`) and a WYSIWYG field with dictionary translations, when `run` completes, then the French post holds the translated values in ACF's stored format, without `<br>` or `<p>` added. All other custom fields are copied from the source unchanged, except `_edit_lock`, `_edit_last`, `_wp_old_slug`, `_pll_*`, `_cfpll_*` and cache keys.
 - **TPI-08** [seo] Given Rank Math with title template `%title% %sep% %sitename%` and the dictionary holding the whole rendered English title `Our story » Shop` as `Notre histoire » Boutique`, when `run` completes, then the French post's `rank_math_title` is `Notre histoire » Boutique` as a literal, and `rank_math_description` comes from the rendered meta description in the same way. With Yoast, the same applies to `_yoast_wpseo_title` and `_yoast_wpseo_metadesc`.
@@ -172,6 +182,13 @@ Whoever works on this spec records each answer here, under its question, as `Ans
 5. **Roadmap.** Is this Phase 2 next to XLIFF import, or before 1.0 as a way for TranslatePress users to switch?
    Answer (owner, 2026-12-10): After 1.0, in Phase 2. `docs/ROADMAP.md` lists it there.
 
+## Owner decisions (2026-12-12)
+Made while pinning TranslatePress 3.4.2, Rank Math 1.0.284 and Yoast SEO 29.0 for the spec-change PR.
+
+1. **Slug tables come from an add-on.** `trp_slug_originals` and `trp_slug_translations` are created and written only by TranslatePress's SEO Pack add-on; free 3.4.2 just reads them in its export code. Answer (owner, 2026-12-12): read them as data when they exist, without reading the add-on's code; pin their columns from free 3.4.2's own reading code. Without them, every translation keeps the source's slug and `plan` lists the URL changes (TPI-01). TPI-11 to TPI-16 stay as written for sites that have the tables.
+2. **Rank Math's Twitter filter names.** The draft named them `rank_math/opengraph/twitter/title` and `…/description`; Rank Math 1.0.284 applies `rank_math/opengraph/twitter/twitter_title` and `…/twitter_description`. Answer (owner, 2026-12-12): use the names Rank Math applies. The hooks table and "Third-party code used" are corrected.
+3. **Dictionary status 3.** TranslatePress 3.4.2 has a fourth status, 3 (similar translated), and shows every status but 0. Answer (owner, 2026-12-12): import what the TranslatePress site showed, statuses 1, 2 and 3. TPI-05 is changed to match.
+
 ## Before the tests PR (spec-change PR, protected paths)
-- [ ] `docs/translatepress-api.md`: pin TranslatePress 3.4.2 (free) and move the table under "How TranslatePress stores translations" into it, with file paths and line numbers.
-- [ ] This spec: add a "Third-party code used" table pinning the Rank Math and Yoast filters TPI-10 uses (plugin versions, file paths and line numbers), as `compat-seo.md` does. They are not Polylang, so they stay out of `docs/polylang-api.md`. Question 1 was answered no, so `add_language()` stays test and dev only.
+- [x] `docs/translatepress-api.md`: pin TranslatePress 3.4.2 (free) and move the table under "How TranslatePress stores translations" into it, with file paths and line numbers.
+- [x] This spec: add a "Third-party code used" table pinning the Rank Math and Yoast filters TPI-10 uses (plugin versions, file paths and line numbers), as `compat-seo.md` does. They are not Polylang, so they stay out of `docs/polylang-api.md`. Question 1 was answered no, so `add_language()` stays test and dev only.
