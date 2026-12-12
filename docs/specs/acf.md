@@ -33,7 +33,7 @@ Repeater, gallery and ACF blocks need SCF and were read from source only.
 | Relational values are stored as IDs: image and file a single ID; gallery a list; post_object and page_link one ID or a list; relationship a list. post_object, page_link, relationship and gallery cast list items to strings (`strval`). taxonomy only runs `array_filter()`, so its items keep the type they were given (an integer stays an integer). page_link may also hold a URL (archives). | SCF `includes/fields/class-acf-field-{image,file,gallery,post_object,page_link,relationship,taxonomy}.php`, `update_value()` |
 | Sub-fields of a group, repeater or flexible content are stored flat: `box_inner`, `rows_0_img` with their own references `_box_inner`, `_rows_0_img`. The parent key holds `''` (group), the row count (repeater) or the list of layout names (flexible content). | SCF `includes/fields/class-acf-field-group.php:162-203`, `class-acf-field-repeater.php:598-720`, `class-acf-field-flexible-content.php:1349-1414` |
 | When a value is written, ACF writes `K` first and then `_K` (`update_metadata()` twice). When it is deleted, ACF deletes `K` first and then `_K`. Removing a repeater or flexible content row deletes that row's sub-field keys in the same way. | ACF `includes/acf-value-functions.php:251-253`; SCF `includes/acf-value-functions.php:336-352`, `class-acf-field-repeater.php:598-720` |
-| ACF resolves a sub-field such as `rows_0_row_img` from its parent field (`acf_maybe_get_sub_field()`, which uses `acf_get_sub_field()`). For flexible content, the layout comes from the row's entry in the parent's stored list of layout names. | SCF `includes/api/api-template.php:325-368`, `class-acf-field-flexible-content.php:227` |
+| A flexible content or repeater field writes its rows inside its `update_value()` filter, so every row's sub-fields (and their references) are written before the parent's layout list or row count and its reference. A row whose layout changed is deleted first. `add_row()` rewrites the whole value the same way. | SCF `class-acf-field-flexible-content.php:1349-1414`, `includes/acf-value-functions.php:225-253`, `api/api-template.php:1422-1452` |
 | ACF free 6.8.13 has no repeater, flexible content, gallery, clone, options page or ACF blocks. SCF 6.9.11 has all of them under the same `acf_*` functions and storage format. | `includes/fields/` of each plugin; no `acf_register_block_type` or `acf_add_options_page` in ACF free's `includes/` |
 | When an ACF block's content is saved, its `data` attribute is converted to the same flat format (`{"hero":"12","_hero":"field_…"}`) on `content_save_pre` priority 5. A block registered with `use_post_meta` keeps no `data` in the content and stores its values in post meta. | SCF `includes/blocks.php:1924-1978` |
 | ACF drops newly submitted IDs the current user cannot read (`acf_remove_disallowed_post_ids()`, through `acf_current_user_can_read_post()`). | ACF `includes/api/api-helpers.php:2219-2253` |
@@ -48,7 +48,7 @@ Every Polylang entry is in `docs/polylang-api.md`. The spec PR adds the facts ma
 | `pll_translate_post_meta` `( $value, string $key, string $lang, int $from, int $to )` **to add: call sites** | Maps the IDs of a relational ACF field (ACF-02 to ACF-04). Applied by `copy()` and by the live `added_post_meta`, `update_post_meta` and `delete_post_meta` sync. |
 | `pll_get_post( $id, $lang )`, `pll_get_term( $id, $lang )`, `pll_is_translated_post_type()`, `pll_is_translated_taxonomy()` | The translation of a post, attachment or term, and whether its type takes part. |
 | `cfpll_duplicate_field` (Companion's own filter, `compat.md`), priority **5**, `post_content` only | Maps block IDs in the content DUP and BULK duplicate (ACF-09, ACF-10). Both apply it (`DupModule.php`, `TranslationBuilder.php`, BULK-16). Priority 5 is before the default 10, so add-ons see the mapped content. |
-| ACF/SCF `acf_is_field_key()`, `acf_get_field()`, `acf_get_sub_field()`, `acf_has_block_type()` | Recognise a reference, read a field's type (a sub-field's through its parent, ACF-13), recognise an ACF block. Called only when the function exists. |
+| ACF/SCF `acf_is_field_key()`, `acf_get_field()`, `acf_get_field_groups()`, `acf_get_fields()`, `acf_has_block_type()` | Recognise a reference, read a field's type (a sub-field's through its parent, ACF-13), recognise an ACF block. Called only when the function exists. |
 | WordPress `current_user_can( 'read_post', $id )` | The read rule of ACF-08. |
 
 ## Settings
@@ -82,7 +82,7 @@ Fixtures used below:
   - `topics` `[C]`;
   - `box_post` `R`;
   - one `rows` row with `row_img` `A`;
-  - two `blocks` rows: a `media` row with `media_img` `A` and one `media_more` row with `more_post` `R`, then a `quote` row with `quote_text` `Hi` and `media_img` `123`. Stored: `blocks` `[ "media", "quote" ]`, `blocks_0_media_img`, `blocks_0_media_more` (`1`), `blocks_0_media_more_0_more_post`, `blocks_1_quote_text` and `blocks_1_media_img`, each with its reference.
+  - two `blocks` rows: a `media` row with `media_img` `A` and one `media_more` row with `more_post` `R`, then a `quote` row with `quote_text` `Hi` and `media_img` set to the numeric ID of `A`. Stored: `blocks` `[ "media", "quote" ]`, `blocks_0_media_img`, `blocks_0_media_more` (`1`), `blocks_0_media_more_0_more_post`, `blocks_1_quote_text` and `blocks_1_media_img`, each with its reference.
 - "Copy" means Polylang's own copy to a new translation: the "+" request (`use_block_editor_for_post` priority 5000) or BULK (`Adapter::copy_to_translation()`). Both call `PLL()->sync->post_metas->copy( $from, $to, $lang )` in copy mode.
 - An administrator unless a criterion names another user.
 
@@ -100,7 +100,7 @@ Fixtures used below:
   - `related` is `[ "R_fr" ]`, `featured` and `target` are `R_fr`, and `box_box_post` is `R_fr`;
   - `topics` is `[ C_fr ]`, and `rows_0_row_img` is `A_fr`;
   - `blocks_0_media_img` is `A_fr` and `blocks_0_media_more_0_more_post` is `R_fr`;
-  - `subtitle` is `Hello`, `blocks_1_quote_text` is `Hi`, and `blocks_1_media_img` is `123` (a text field in the `quote` layout, so it is not mapped even if `123` is a post ID);
+  - `subtitle` is `Hello`, `blocks_1_quote_text` is `Hi`, and `blocks_1_media_img` is still `A`'s ID (a text field in the `quote` layout, resolved through its reference, so it is not mapped although `A` has a translation);
   - `rows` is `1`, `blocks_0_media_more` is `1`, and `blocks` is `[ "media", "quote" ]`.
 
   Every value keeps its shape: a single ID stays a numeric string, a list keeps its order and keys, and each list item keeps the PHP type it has on the source (`related` holds strings, `topics` holds whatever `update_field()` was given). This matters beyond tidiness: Polylang's live `update_meta()` updates a translation only where its stored value equals the mapped previous value (`update_metadata()` with `$prev_value`, `sync-metas.php:250-253`), so a changed type would make later syncs silently do nothing. Copied to `T_ne` (ne), every ID keeps its source value (`A`, `R`, `C`), because none of them has an ne translation.
@@ -108,18 +108,22 @@ Fixtures used below:
 
 **Live sync**
 - **ACF-04** Given Polylang's `post_meta` sync is on, `S` and its fr translation `T` both exist with references, and the module is on, when `update_field( 'related', [ R, R2 ], S )` runs, then `T`'s `related` becomes `[ "R_fr", "R2_fr" ]`. When `update_field( 'related', [ R2_fr ], T )` then runs, `S`'s `related` becomes `[ "R2" ]`. Both writes change the stored value, so each one fires `update_post_meta`. Control: with the module off, the first write gives `T` `[ "R", "R2" ]`.
-- **ACF-13** Repeater and flexible content rows under live sync. ACF writes a new row's value before its reference. So when Polylang syncs the value, `_K` is not yet on the source. For such a key, the module finds the field through the parent's reference, as `acf_maybe_get_sub_field()` does:
-  - a group sub-field is `P_<sub>`;
-  - a repeater row is `P_<n>_<sub>`;
-  - a flexible content row is `P_<n>_<sub>`, where `<sub>` is looked up in the layout named at index `n` of `P`'s stored value.
+- **ACF-13** Repeater and flexible content rows under live sync. ACF writes a sub-field's value before its reference, and a whole row before the parent's row count or layout list (SCF `update_value()` writes the rows, then `acf_update_value()` stores the parent). So when Polylang syncs a new row's value, neither `_K` nor the row's entry in the parent's value is on the source yet. The module resolves the field of a key `K` in this order, the same way every time it is asked:
+  1. `_K` on the source holds a field key: that field.
+  2. Otherwise, the nearest parent whose reference is on the source. It can also be the top-level field of that name in the field groups that apply to the source (`acf_get_field_groups( [ 'post_id' => $from ] )`). From that parent, the rest of the name is followed through sub-field names: `P_<sub>` for a group, and `P_<n>_<sub>` for a repeater or flexible content row. For flexible content, `<sub>` is searched in **every** layout of `P`, never in the stored layout list, because that list is not written yet.
+  3. If the name gives no field, or matches several fields of different kinds (for example a text field and an image field with the same name in two layouts), the value is copied unchanged.
 
-  This works at any depth. Given Polylang's `post_meta` sync is on, `S` and its fr translation `T` both exist with references, and the module is on:
-  - when `update_field( 'rows', [ [ 'row_img' => A ], [ 'row_img' => A ] ], S )` runs, then `T` has `rows` `2`, `rows_1_row_img` `A_fr` and `_rows_1_row_img` holding `row_img`'s field key;
-  - when `add_row( 'blocks', [ 'acf_fc_layout' => 'media', 'media_img' => A ], S )` runs, then `T` has `blocks` `[ "media", "quote", "media" ]`, `blocks_2_media_img` `A_fr` and its reference;
-  - when `add_row( 'blocks', [ 'acf_fc_layout' => 'quote', 'media_img' => R ], S )` runs, then `T`'s `blocks_3_media_img` is `R` (a text field in that layout, not mapped);
-  - when `delete_row( 'rows', 2, S )` runs, then `T` has `rows` `1` and neither `rows_1_row_img` nor `_rows_1_row_img`.
+  This works at any depth, including sub-field names that contain `_` or digits. Given Polylang's `post_meta` sync is on, `S` and its fr translation `T` both exist with references, and the module is on:
+  - `update_field( 'rows', [ [ 'row_img' => A ], [ 'row_img' => A ] ], S )` runs. Then `T` has `rows` `2`, `rows_1_row_img` `A_fr`, and `_rows_1_row_img` holding `row_img`'s field key.
+  - `add_row( 'blocks', [ 'acf_fc_layout' => 'media', 'media_img' => A, 'media_more' => [ [ 'more_post' => R ] ] ], S )` runs. Then `T` has:
+    - `blocks` `[ "media", "quote", "media" ]`;
+    - `blocks_2_media_more_0_more_post` `R_fr`, with its reference;
+    - `blocks_2_media_img` `A` unchanged, because `media_img` is ambiguous at the moment of the write (rule 3).
+  - `add_sub_row( [ 'blocks', 1, 'media_more' ], [ 'more_post' => R2 ], S )` runs (ACF row selectors start at 1). Then `T`'s `blocks_0_media_more_1_more_post` is `R2_fr`.
+  - `update_field( 'blocks', [ <quote row with quote_text Hi>, <media row with media_more [ [ more_post R ] ]> ], S )` swaps the two rows. Then `T` has `blocks` `[ "quote", "media" ]`, `blocks_0_quote_text` `Hi` and `blocks_1_media_more_0_more_post` `R_fr`, each with its reference.
+  - `delete_row( 'rows', 2, S )` runs. Then `T` has `rows` `1` and neither `rows_1_row_img` nor `_rows_1_row_img`.
 
-  Because ACF deletes `K` before `_K`, `K` is on neither post when `_K` is deleted. In sync mode the module therefore also lists `_K` when `_K` on the source holds a field key and `K` is on neither post, so the reference is deleted with its value. Control: with the module off, the first write gives `T` `rows_1_row_img` `A` and no `_rows_1_row_img`.
+  ACF deletes `K` before `_K`, so `K` is on neither post when `_K` is deleted. In sync mode the module therefore also lists `_K` when `_K` on the source holds a field key and `K` is on neither post, so the reference is deleted with its value. Control: with the module off, the first write gives `T` `rows_1_row_img` `A` and no `_rows_1_row_img`.
 
 **Coexistence**
 - **ACF-05** [coexistence] The module adds `_K` only when `_K` on the source holds a field key (`acf_is_field_key()`) and `K` is still in the key list at priority 200. The one exception is the deletion case of ACF-13: in sync mode, while `K` is on neither post.
@@ -147,7 +151,7 @@ Fixtures used below:
 - **ACF-11** Given content in which nothing can be mapped, the filter returns it byte for byte (no re-serialized block, no changed escaping or whitespace, as DUP-12). Only a block opener whose attributes change is re-encoded. A `cfpll_duplicate_field` callback at priority 10 receives the content with the IDs already mapped. Control: the `query-legacy` fixture is changed by the same filter.
 
 **Cost**
-- **ACF-12** [performance] Given the module is on, then neither a front-end request nor an admin request that copies no meta and duplicates no content runs a database query from the module (queries attributed to Companion code as in SYNC-10). During one copy, the module's queries do not grow with the number of values of one field: a repeater with 1 row and one with 20 rows cost the same number of module queries, and so do a flexible content field with 1 row and one with 20. It reads references from meta `copy()` has already loaded, and looks up each distinct field key at most once per request. Control: the query recorder sees the copy's own queries.
+- **ACF-12** [performance] Given the module is on, then neither a front-end request nor an admin request that copies no meta and duplicates no content runs a database query from the module (queries attributed to Companion code as in SYNC-10). During one copy, the module's queries do not grow with the number of values of one field: a repeater with 1 row and one with 20 rows cost the same number of module queries, and so do a flexible content field with 1 row and one with 20. It reads references from meta `copy()` has already loaded, looks up each distinct field key at most once per request, and reads the field groups of a post (ACF-13, rule 2) at most once per request. Control: the query recorder sees the copy's own queries.
 
 ## Fixtures
 `tests/fixtures/acf/<case>.input.html` and `.expected.html`, with the placeholders DUP uses (`{{media:a}}`, `{{post:r}}`, `{{post:r:fr}}`), plus `{{term:c}}` and `{{term:c:fr}}`. One data-provider test runs them for the target language fr.
@@ -171,9 +175,9 @@ Fixtures used below:
 |---|---|
 | `_K` on the source holds something that is not a field key, or a field key that `acf_get_field()` no longer finds (a deleted field group, a seamless clone key) | `_K` is copied only if it is a field key. A value whose field is not found is copied unchanged. No PHP notice. |
 | The source has `K` but no `_K` (written with plain `update_post_meta()`), and the target has `_K` | `_K` is not added to the list, so Polylang's `copy()` leaves the target's `_K` alone. (A listed key that is absent on the source would be deleted on the target, `sync-metas.php:336-340`.) |
-| Live sync of a top-level value written before its reference exists (the first `update_field()` of a field on a post that never had it) | There is no parent to resolve it from, so that write copies the value unchanged. Polylang does not copy meta again when a post is saved (its `pll_save_post` syncs post fields only, `sync.php:157`), so the value stays unmapped until it next changes or the translation is saved through ACF's form. Sub-fields are resolved through their parent (ACF-13). |
-| Two flexible content layouts have a sub-field with the same name and different types | The layout named at the row's index decides the type (ACF-13). |
-| A flexible content row index with no entry in the parent's layout list, or a layout name the field no longer has | Copied unchanged, no PHP notice. |
+| Live sync of a value whose field cannot be resolved at the moment of the write: no reference and no resolvable name (rule 3 of ACF-13), for example an ambiguous flexible content sub-field name, or a field from a group whose location rules do not match the post | Copied unchanged. **Known limit:** once the reference exists, a later change maps the previous value. Polylang's `update_meta()` then finds no row on `T` equal to that mapped previous value (`sync-metas.php:245-252`; `update_metadata()` with `$prev_value` changes no row). So that key stops syncing to `T` until `T` is saved through ACF's form or edited by hand. Polylang does not copy meta again when a post is saved (`pll_save_post` syncs post fields only, `sync.php:157`). |
+| Two flexible content layouts have a sub-field with the same name and different kinds | Copy and duplication resolve it through its reference (ACF-02). Live sync of a new row cannot (ACF-13, rule 3, and the known limit above). |
+| A flexible content layout that a field no longer has, or a row of a deleted field | Copied unchanged, no PHP notice. |
 | A translation `T` made by an administrator holds `[ "R_fr" ]`; later an author who cannot read `R_fr` edits `S` | Live sync maps without the read check (ACF-08), so the mapped previous value `[ "R_fr" ]` matches `T` and `T` is updated. |
 | Polylang's `add_meta` and `update_meta` pass the value already mapped for one translation to the filter call for the next one (`sync-metas.php:193,251-252`) | Mapping goes through the translation group, so mapping `R_fr` to ne gives the same result as mapping `R`. |
 | Taxonomy field with `save_terms` on | The term relations belong to Polylang's taxonomy copy. The module maps only the stored value. |
