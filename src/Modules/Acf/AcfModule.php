@@ -50,16 +50,36 @@ final class AcfModule implements ModuleInterface {
 
 	/**
 	 * Adds the block mapping, and the meta filters when ACF or Secure Custom Fields is active (ACF-07).
+	 * ACF included by a theme loads after `pll_init`: the module then attaches on `acf/init`, which
+	 * ACF fires on WordPress `init` (ACF-26).
 	 *
 	 * @param Adapter $polylang Polylang adapter.
 	 */
 	public function register( Adapter $polylang ): void {
-		$ids      = new IdMapper( $polylang );
-		$resolver = function_exists( 'acf_get_field' ) ? new FieldResolver() : null;
+		$ids    = new IdMapper( $polylang );
+		$blocks = new BlockMapper( $ids, null );
+		$blocks->register();
 
-		( new BlockMapper( $ids, $resolver ) )->register();
-		if ( null !== $resolver ) {
+		$attach = static function () use ( $ids, $blocks ): void {
+			$resolver = new FieldResolver();
+			$blocks->use_resolver( $resolver );
 			( new MetaFilter( $resolver, $ids ) )->register();
+			( new ValueCache() )->register();
+		};
+
+		if ( function_exists( 'acf_get_field' ) ) {
+			$attach();
+			return;
 		}
+		$attached = false;
+		add_action(
+			'acf/init',
+			static function () use ( $attach, &$attached ): void {
+				if ( ! $attached && function_exists( 'acf_get_field' ) ) {
+					$attached = true;
+					$attach();
+				}
+			}
+		);
 	}
 }
