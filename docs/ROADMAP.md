@@ -18,6 +18,10 @@ Done in 1.1.0:
 Done in 1.2.0:
 - **ACF** Advanced Custom Fields and Secure Custom Fields: field references and relational IDs survive Polylang's copy and sync, and IDs in ACF and core query blocks are mapped when content is duplicated.
 
+Done in 1.3.0:
+- **ACF** An option to keep each translation's own ACF text out of Polylang's live sync; ACF bundled in a theme is supported.
+- **SLUG** Shared slugs for posts and other non-hierarchical post types open in the language of their URL.
+
 Still planned: import from TranslatePress (`docs/specs/tp-import.md`, WP-CLI), string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder compatibility, ACF clone fields and options pages (`docs/specs/acf-gallery-clone-options.md`), block IDs in duplicated content (`docs/specs/block-ids.md`), optional machine translation with your own API key.
 
 ## Phase 3

@@ -67,6 +67,15 @@ final class BlockMapper {
 	}
 
 	/**
+	 * Sets the field resolver once ACF has loaded after the module booted (ACF-26).
+	 *
+	 * @param FieldResolver $resolver Field resolver.
+	 */
+	public function use_resolver( FieldResolver $resolver ): void {
+		$this->resolver = $resolver;
+	}
+
+	/**
 	 * Priority 5: before the default 10, so add-ons receive the mapped content (ACF-11).
 	 */
 	public function register(): void {
