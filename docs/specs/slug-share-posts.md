@@ -41,7 +41,8 @@ language X, not a redirect and not a 404.
 - **SLUG-16** [seo] Given `P` and `P_fr` as above, with `hide_default` on, then `/shared-post/` answers 200
   with `P`, and `/fr/shared-post/` answers 200 with `P_fr`. With `hide_default` off, `/en/shared-post/`
   answers 200 with `P`, and `/fr/shared-post/` with `P_fr`. In each case, the language switcher, hreflang
-  and canonical point to that language's own URL.
+  and canonical point to that language's own URL. The test runs with permalinks `/%postname%/` and again
+  with `/%year%/%monthnum%/%postname%/` (URLs then carry the posts' date).
 - **SLUG-17** [seo] Given a translated, non-hierarchical, public custom post type `book` with rewrite slug
   `book`, an English book and its French translation both saved as `shared-book`, and `hide_default` on,
   then `/book/shared-book/` answers 200 with the English book, and `/fr/book/shared-book/` with the French
@@ -58,17 +59,18 @@ language X, not a redirect and not a 404.
 | A post slug used only in one language (no sharing) | Unchanged: WordPress and Polylang resolve it as today. |
 | `/fr/shared-post/` when no French post has that slug, but the English one does | Unchanged: Polylang's own behaviour (today a redirect to the English post). |
 | A page and a post in the same language with the same slug | Unchanged: WordPress's own order (`/%postname%/` tries the page first). |
-| Date-based permalinks (`/%year%/%monthnum%/%postname%/`) | The post of the URL's language with that slug and date opens. (Open question 1.) |
+| Date-based permalinks (`/%year%/%monthnum%/%postname%/`) | The post of the URL's language with that slug and date opens. (Tested in SLUG-16.) |
 | A paged post (`/fr/shared-post/2/`), its feed or its embed | Opens the French post's page 2, feed or embed. |
 | A draft or private French post, visitor logged out | Same as for any draft or private post: 404, not the English post. |
 | Attachments and hierarchical custom post types | Out of scope, as in `docs/specs/slug-share.md` (they never share a slug). |
 
-## Open questions
-Answer these before approval:
-1. Which permalink structures must SLUG-16 cover: only `/%postname%/`, or also date-based structures and
-   `/%category%/%postname%/`? Proposed: `/%postname%/` and one date-based structure in the tests; the
-   resolution works on the `name` query var, so any structure that ends in `%postname%` should work.
-2. Should the readme also mention that shared slugs need directory URL mode, as the module itself does?
+## Owner decisions (2026-12-13)
+The owner chose the proposed answers to both open questions:
+1. **Permalink structures.** SLUG-16 is tested with `/%postname%/` and with `/%year%/%monthnum%/%postname%/`.
+   The post is resolved from the `name` query var, so other structures that end in `%postname%` are
+   expected to work, but they are not tested.
+2. **Readme.** The readme's shared-slugs FAQ also says that shared slugs work only in Polylang's directory
+   URL mode (`/fr/`). The code PR makes that change, along with the fix.
 
 ## Non-goals
 - Sharing slugs across post types, or between a post and a page.
