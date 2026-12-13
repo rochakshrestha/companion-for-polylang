@@ -211,13 +211,12 @@ final class Command {
 
 		$posts     = get_posts(
 			array(
-				'post_type'        => 'any',
-				'post_status'      => 'any',
-				'posts_per_page'   => -1,
-				'fields'           => 'ids',
-				'meta_key'         => Writer::RUN_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'suppress_filters' => true,
-				'lang'             => '',
+				'post_type'      => 'any',
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'meta_key'       => Writer::RUN_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'lang'           => '',
 			)
 		);
 		$deleted   = 0;
@@ -267,14 +266,11 @@ final class Command {
 			}
 		}
 
-		\WP_CLI::success(
-			sprintf(
-				/* translators: 1: number of posts, 2: number of terms. */
-				$dry ? __( 'Dry run: %1$d posts and %2$d terms would be deleted.', 'companion-for-polylang' ) : __( 'Deleted %1$d posts and %2$d terms.', 'companion-for-polylang' ),
-				$deleted,
-				$terms_deleted
-			)
-		);
+		/* translators: 1: number of posts, 2: number of terms. */
+		$would = __( 'Dry run: %1$d posts and %2$d terms would be deleted.', 'companion-for-polylang' );
+		/* translators: 1: number of posts, 2: number of terms. */
+		$done = __( 'Deleted %1$d posts and %2$d terms.', 'companion-for-polylang' );
+		\WP_CLI::success( sprintf( $dry ? $would : $done, $deleted, $terms_deleted ) );
 	}
 
 	/**

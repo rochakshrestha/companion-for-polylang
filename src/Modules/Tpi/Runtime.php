@@ -136,15 +136,14 @@ final class Runtime {
 	private function redirect_legacy( string $slug, string $lang, bool $strict = false ): void {
 		$ids = get_posts(
 			array(
-				'post_type'        => array_values( get_post_types( array( 'public' => true ) ) ),
-				'post_status'      => 'publish',
-				'posts_per_page'   => 10,
-				'fields'           => 'ids',
-				'meta_key'         => Writer::LEGACY_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'       => $slug, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'suppress_filters' => true,
-				'lang'             => '',
-				'no_found_rows'    => true,
+				'post_type'      => array_values( get_post_types( array( 'public' => true ) ) ),
+				'post_status'    => 'publish',
+				'posts_per_page' => 10,
+				'fields'         => 'ids',
+				'meta_key'       => Writer::LEGACY_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'     => $slug, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'lang'           => '',
+				'no_found_rows'  => true,
 			)
 		);
 		if ( array() === $ids ) {

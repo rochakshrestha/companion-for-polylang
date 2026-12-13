@@ -187,6 +187,8 @@ final class Plan {
 				continue;
 			}
 			if ( null === $pll || $pll !== $slug ) {
+				/* translators: %s: language slug. */
+				$under            = __( 'Polylang has it under the slug %s.', 'companion-for-polylang' );
 				$this->problems[] = sprintf(
 					/* translators: 1: locale, 2: URL slug, 3: language name, 4: locale, 5: slug, 6: what Polylang has now. */
 					__( 'TranslatePress language %1$s (URL slug %2$s) has no matching Polylang language. Create it in Polylang with name "%3$s", locale %4$s and slug %5$s. %6$s', 'companion-for-polylang' ),
@@ -197,8 +199,7 @@ final class Plan {
 					$slug,
 					null === $pll
 						? __( 'Polylang has no language with this locale.', 'companion-for-polylang' )
-						/* translators: %s: language slug. */
-						: sprintf( __( 'Polylang has it under the slug %s.', 'companion-for-polylang' ), $pll )
+						: sprintf( $under, $pll )
 				);
 				continue;
 			}
@@ -278,15 +279,14 @@ final class Plan {
 			: self::STATUSES;
 
 		$query = array(
-			'post_type'        => $types,
-			'post_status'      => $statuses,
-			'posts_per_page'   => -1,
-			'fields'           => 'ids',
-			'orderby'          => 'ID',
-			'order'            => 'ASC',
-			'suppress_filters' => true,
-			'lang'             => '',
-			'no_found_rows'    => true,
+			'post_type'      => $types,
+			'post_status'    => $statuses,
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'orderby'        => 'ID',
+			'order'          => 'ASC',
+			'lang'           => '',
+			'no_found_rows'  => true,
 		);
 		if ( isset( $args['ids'] ) && '' !== (string) $args['ids'] ) {
 			$query['post__in'] = array_map( 'intval', explode( ',', (string) $args['ids'] ) );

@@ -11,6 +11,9 @@
  * @package CompanionForPolylang
  */
 
+// Direct access: exit. WP-CLI loads a --require file before WordPress defines ABSPATH, so WP-CLI is let through.
+( defined( 'WP_CLI' ) && WP_CLI ) || defined( 'ABSPATH' ) || exit;
+
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! class_exists( 'WP_CLI', false ) ) {
 	return;
 }
