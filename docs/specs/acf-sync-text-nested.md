@@ -1,6 +1,6 @@
 # ACF: keep-text sync follows the field's own path (ACF-35 to ACF-37)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-13. The owner approved the spec text in the task, as opened in PR #126, and chose answer A to the open question (recorded under "Owner decision (2026-12-13)"). The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 
