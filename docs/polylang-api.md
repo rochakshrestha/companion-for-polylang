@@ -15,6 +15,7 @@ Rule for agents: before you rely on a hook, function or behaviour, check that it
 | Pro defines `POLYLANG_PRO`; free checks it with `defined( 'POLYLANG_PRO' )` | `src/admin/admin-notices.php`, `src/settings/view-about.php` |
 | Main init on `plugins_loaded` priority **1** | `src/class-polylang.php:42` |
 | `do_action_ref_array( 'pll_init', [ &$polylang ] )` at the end of `init_context()`. Not fired when no context is built: front end with no language, a failed upgrade, or a PHPUnit run (not admin, cron or WP-CLI) unless `PLL_ADMIN` is defined first | `src/class-polylang.php:200-289` |
+| `PLL_ADMIN` is defined on `plugins_loaded` only when not defined yet: true for cron, WP-CLI and admin requests. A WP-CLI process that defines it as false before Polylang loads (WP-CLI's `--require`) gets the front-end context `PLL_Frontend`, which takes the language from the request URL (WP-CLI's `--url`). Used only by TP-IMPORT's `verify` (TPI-20), in a child process of its own, to render a translated page as a visitor sees it | `src/class-polylang.php:141-143`, `:203-211` |
 | `PLL()` returns the context object (`PLL_Admin`, `PLL_Frontend`, `PLL_REST_Request`, `PLL_Settings`) | `src/api.php:754` |
 | `PLL()->model`, `PLL()->links_model`, `PLL()->links`, `PLL()->options` | `src/base.php` |
 | Admin menu parent slug is **`mlang`** (tabs are `mlang_<tab>`) | `src/admin/admin-base.php:694` |
