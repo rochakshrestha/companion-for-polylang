@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-13. The owner approved the spec text in the task, as amended in PR #127. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Open questions".
+
 <!-- An amendment to docs/specs/tp-import.md, whose tests are in PR #101 and whose code is not written
 yet. It is a separate file so that spec and its tests stay as they are while this part goes through its
 own spec, tests and code PRs (the dup-password.md and acf-late-load.md precedent). No text in
