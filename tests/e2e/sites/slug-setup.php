@@ -23,8 +23,9 @@
  *   shared_posts        Creates the shared-slug content of docs/specs/slug-share-posts.md: posts
  *                       `shared-post` (en "Shared post", fr "Article partagé") and books
  *                       `shared-book` (en "Shared book", fr "Livre partagé"), dated 2026-01-15,
- *                       each pair linked as translations, and stores the French book base `livre`.
- *                       Same rules as `shared`: run it after `share 1`, in its own process.
+ *                       each pair linked as translations. Same rules as `shared`: run it after
+ *                       `share 1`, in its own process.
+ *   book_base <0|1>     Stores (1) or removes (0) the French `book` base `livre`.
  *   permalinks <value>  Sets the permalink structure (teardown restores it).
  * Every command clears the stored rewrite rules, so the next page request rebuilds them from the
  * new state (this process booted with the old one).
@@ -365,10 +366,16 @@ switch ( $cfpll_e2e_cmd ) {
 				);
 			}
 		}
+		break;
 
-		$cfpll_e2e_settings                                    = get_option( 'cfpll_settings', array() );
-		$cfpll_e2e_settings                                    = is_array( $cfpll_e2e_settings ) ? $cfpll_e2e_settings : array();
-		$cfpll_e2e_settings['slug']['bases']['post_type:book'] = array( 'fr' => 'livre' );
+	case 'book_base':
+		$cfpll_e2e_settings = get_option( 'cfpll_settings', array() );
+		$cfpll_e2e_settings = is_array( $cfpll_e2e_settings ) ? $cfpll_e2e_settings : array();
+		if ( '1' === $cfpll_e2e_value ) {
+			$cfpll_e2e_settings['slug']['bases']['post_type:book'] = array( 'fr' => 'livre' );
+		} else {
+			unset( $cfpll_e2e_settings['slug']['bases']['post_type:book'] );
+		}
 		update_option( 'cfpll_settings', $cfpll_e2e_settings );
 		break;
 

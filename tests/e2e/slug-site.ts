@@ -11,7 +11,7 @@ export type { APIRequestContext, Page };
 
 const SETUP = '/var/www/html/wp-content/plugins/companion-for-polylang/tests/e2e/sites/slug-setup.php';
 
-/** Runs a slug-setup.php command (setup, teardown, x_default, hide_default, module, share, shared, shared_posts, permalinks). */
+/** Runs a slug-setup.php command (setup, teardown, x_default, hide_default, module, share, shared, shared_posts, book_base, permalinks). */
 export function slugSite( command: string, value?: string ): void {
 	const out = wpCli( 'eval-file', SETUP, command, ...( value === undefined ? [] : [ value ] ) );
 	if ( out !== 'ok' ) {
@@ -49,7 +49,10 @@ export const SHARED_POSTS = {
 		shown: { en: '/en/2026/01/shared-post/', fr: '/fr/2026/01/shared-post/' },
 		hidden: { en: '/2026/01/shared-post/', fr: '/fr/2026/01/shared-post/' },
 	},
-	book: { en: '/book/shared-book/', fr: '/fr/livre/shared-book/' },
+	book: {
+		plain: { en: '/book/shared-book/', fr: '/fr/book/shared-book/' },
+		based: { en: '/book/shared-book/', fr: '/fr/livre/shared-book/' },
+	},
 } as const;
 
 /** Permalink structures SLUG-16 runs with (owner decision 1 of docs/specs/slug-share-posts.md). */

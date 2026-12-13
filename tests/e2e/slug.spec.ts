@@ -305,13 +305,18 @@ test.describe( 'SLUG shared slugs: posts and other non-hierarchical types', () =
 		}
 	} );
 
-	test.fixme( 'SLUG-17 @seo a book and its translation share the slug shared-book, the French one under the translated base livre', async ( { page, request } ) => {
+	test.fixme( 'SLUG-17 @seo a book and its translation share the slug shared-book, without and with the French base livre', async ( { page, request } ) => {
 		try {
 			slugSite( 'hide_default', '1' );
-			await answersIn( request, SHARED_POSTS.book.en, 'en', 'Shared book' );
-			await answersIn( request, SHARED_POSTS.book.fr, 'fr', 'Livre partagé' );
-			await seoPointsToEachLanguage( page, SHARED_POSTS.book );
+			for ( const based of [ false, true ] ) {
+				slugSite( 'book_base', based ? '1' : '0' );
+				const pair = SHARED_POSTS.book[ based ? 'based' : 'plain' ];
+				await answersIn( request, pair.en, 'en', 'Shared book' );
+				await answersIn( request, pair.fr, 'fr', 'Livre partagé' );
+				await seoPointsToEachLanguage( page, pair );
+			}
 		} finally {
+			slugSite( 'book_base', '0' );
 			slugSite( 'hide_default', '0' );
 		}
 	} );
