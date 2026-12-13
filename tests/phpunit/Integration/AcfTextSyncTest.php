@@ -224,7 +224,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 * syncs.
 	 *
 	 * @spec ACF-28
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_live_sync_keeps_the_translation_text_in_both_directions(): void {
@@ -260,7 +259,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 * image mapped and both references. A copy to a new translation copies every text field.
 	 *
 	 * @spec ACF-29
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_text_reaches_a_translation_that_has_none(): void {
@@ -315,7 +313,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 * T, whose rows are its own. A field without text (`rows`) still syncs in place.
 	 *
 	 * @spec ACF-30
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_existing_rows_of_a_field_with_text_stay_the_translation_s_own(): void {
@@ -355,7 +352,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 * the row it was translated in.
 	 *
 	 * @spec ACF-30
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_a_reorder_of_a_field_with_text_does_not_reach_the_translation(): void {
@@ -378,7 +374,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 * Deleting a text field on S leaves T's text and reference; deleting a media field deletes both.
 	 *
 	 * @spec ACF-31
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_a_deleted_text_value_is_not_deleted_on_the_translation(): void {
@@ -402,7 +397,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-33
 	 * @group coexistence
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_text_sync_polylang_syncs_text_as_before(): void {
@@ -429,7 +423,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-33
 	 * @group coexistence
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_module_off_ignores_text_sync(): void {
@@ -454,7 +447,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-33
 	 * @group coexistence
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_non_acf_meta_still_syncs_with_keep(): void {
@@ -476,7 +468,6 @@ class AcfTextSyncTest extends WP_UnitTestCase {
 	 *
 	 * @spec ACF-34
 	 * @group performance
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_keep_costs_nothing_when_idle_and_does_not_grow_with_rows(): void {

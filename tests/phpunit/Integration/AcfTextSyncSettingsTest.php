@@ -90,7 +90,6 @@ class AcfTextSyncSettingsTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec ACF-32
-	 * @group pending
 	 * @group security
 	 */
 	public function test_default_is_polylang(): void {
@@ -100,7 +99,6 @@ class AcfTextSyncSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider inputs
 	 * @spec ACF-32
-	 * @group pending
 	 * @group security
 	 *
 	 * @param mixed                    $input    Raw input.
@@ -120,7 +118,6 @@ class AcfTextSyncSettingsTest extends WP_UnitTestCase {
 	 * sees it.
 	 *
 	 * @spec ACF-32
-	 * @group pending
 	 * @group security
 	 */
 	public function test_saving_the_tab_stores_the_sanitized_setting_and_stays_admin_only(): void {
@@ -162,7 +159,6 @@ class AcfTextSyncSettingsTest extends WP_UnitTestCase {
 	 * Runs in the default pass; `@group no-scf` keeps it out of any pass that loads SCF.
 	 *
 	 * @spec ACF-33
-	 * @group pending
 	 * @group coexistence
 	 * @group no-scf
 	 */
