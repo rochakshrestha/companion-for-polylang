@@ -186,7 +186,7 @@ export function getOption< T >( name: string ): { value: T; autoload: string; by
 }
 
 /** Installs or removes one of tpi-setup.php's must-use plugins. */
-export function mu( name: 'tp_active' | 'pro' | 'rewrites' | 'acf', on: boolean ): void {
+export function mu( name: 'tp_active' | 'pro' | 'rewrites' | 'acf' | 'acf_nested' | 'no_unfiltered_html' | 'book' | 'title_var', on: boolean ): void {
 	tpiDo( 'mu', name, on ? '1' : '0' );
 }
 
@@ -202,7 +202,7 @@ export function wp( ...args: string[] ): { code: number; out: string } {
 }
 
 /** Runs `wp cfpll tp-import <command>`. */
-export function tpImport( command: 'plan' | 'run' | 'undo' | 'verify', ...flags: string[] ): { code: number; out: string } {
+export function tpImport( command: 'plan' | 'run' | 'undo' | 'verify' | 'export' | 'apply' | 'export-strings', ...flags: string[] ): { code: number; out: string } {
 	return wp( 'cfpll', 'tp-import', command, ...flags );
 }
 
@@ -220,4 +220,34 @@ export function fixture( name: string ): { input: string; dictionary: DictRow[];
 export function mergeOption( name: string, changes: Record< string, unknown > ): void {
 	const current = getOption< Record< string, unknown > >( name );
 	setOption( name, { ...( current && typeof current.value === 'object' && current.value !== null ? current.value : {} ), ...changes } );
+}
+
+/** Adds gettext rows for a translation locale (fr_FR, ne_NP). Needs the tables tp_state creates. */
+export function gettext( locale: string, rows: { original: string; translated: string; domain?: string; status?: number }[] ): void {
+	tpiDo( 'gettext', { locale, rows } );
+}
+
+/** A file in the WordPress container: whether it exists, its mode (octal, e.g. "600") and its content. */
+export function containerFile( path: string ): { exists: boolean; mode: string; content: string } {
+	return tpiJson( 'file_get', path );
+}
+
+/** Writes a file in the WordPress container. */
+export function putContainerFile( path: string, content: string ): void {
+	tpiDo( 'file_put', { path, content } );
+}
+
+/** Removes a file, or a folder and its files, in the WordPress container. */
+export function removeContainerFile( path: string ): void {
+	tpiDo( 'file_rm', path );
+}
+
+/** Creates a user with a role; teardown deletes it. */
+export function makeUser( role: string ): { id: number; login: string; password: string } {
+	return tpiJson( 'user', role );
+}
+
+/** Drops TranslatePress's tables and options: the site then looks like one that never had TranslatePress data. */
+export function dropTranslatePress(): void {
+	tpiDo( 'drop_trp' );
 }

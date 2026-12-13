@@ -49,8 +49,22 @@
  *   mu <name> <0|1>  Installs or removes a must-use plugin: tp_active (TranslatePress listed as active
  *                    next to Polylang), pro (defines POLYLANG_PRO), rewrites (counts rewrite rule
  *                    generations in the option cfpll_e2e_tpi_rewrites), acf (SCF's field group: textarea
- *                    `notes` with new_lines br, WYSIWYG `story`).
+ *                    `notes` with new_lines br, WYSIWYG `story`), acf_nested (SCF's field group for
+ *                    tp-import-bundle.md: repeater `sections` > text `quote`; flexible content `blocks`,
+ *                    layout `text_block` > textarea `body` with new_lines wpautop; group `extra` > WYSIWYG
+ *                    `note` and repeater `items` > text `label`; image `hero`, gallery `photos`, post
+ *                    object `related`), no_unfiltered_html (no user has `unfiltered_html`, as on multisite),
+ *                    book (post type `cfpll_e2e_book`), title_var (a post's `_cfpll_e2e_title` meta is printed
+ *                    as its document title, after the SEO plugins).
+ *   drop_trp         Drops every `trp_*` table and deletes every `trp_*` option: a site without TranslatePress data.
  *   module_files     Paths, relative to the plugin, of the PHP files in the folder that holds tp-context.php.
+ *   gettext <json>   {locale, rows: [{original, translated, domain = 'default', status = 2}]}: rows of the
+ *                    gettext table of a locale (`trp_gettext_<locale>`, TranslatePress 3.4.2's layout,
+ *                    created by tp_state).
+ *   file_get <path>  {exists, mode, content} of a file in the container, as JSON (mode as octal, e.g. "600").
+ *   file_put <json>  {path, content}: writes a file in the container.
+ *   file_rm <path>   Removes a file or an empty folder in the container, if it exists.
+ *   user <role>      Creates a user with that role and prints {id, login, password} as JSON.
  *
  * @package CompanionForPolylang
  */
@@ -187,10 +201,14 @@ function cfpll_tpi_trp_tables(): array {
  */
 function cfpll_tpi_mu_plugins(): array {
 	return array(
-		'tp_active' => "<?php\n// TP-IMPORT e2e: TranslatePress listed as active next to Polylang (TPI-22).\nadd_filter( 'option_active_plugins', static function ( \$plugins ) { \$plugins = (array) \$plugins; \$plugins[] = 'translatepress-multilingual/index.php'; return array_values( array_unique( \$plugins ) ); } );\n",
-		'pro'       => "<?php\n// TP-IMPORT e2e: Polylang Pro's constant (TPI-23).\nif ( ! defined( 'POLYLANG_PRO' ) ) { define( 'POLYLANG_PRO', true ); }\n",
-		'rewrites'  => "<?php\n// TP-IMPORT e2e: counts rewrite rule generations (TPI-15).\nadd_action( 'generate_rewrite_rules', static function () { update_option( 'cfpll_e2e_tpi_rewrites', (int) get_option( 'cfpll_e2e_tpi_rewrites', 0 ) + 1, false ); } );\n",
-		'acf'       => "<?php\n// TP-IMPORT e2e: SCF field group for TPI-07.\nadd_action( 'acf/init', static function () { acf_add_local_field_group( array( 'key' => 'group_cfpll_tpi', 'title' => 'TPI', 'fields' => array( array( 'key' => 'field_cfpll_tpi_notes', 'name' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'new_lines' => 'br' ), array( 'key' => 'field_cfpll_tpi_story', 'name' => 'story', 'label' => 'Story', 'type' => 'wysiwyg' ) ), 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ) ) ); } );\n",
+		'tp_active'          => "<?php\n// TP-IMPORT e2e: TranslatePress listed as active next to Polylang (TPI-22).\nadd_filter( 'option_active_plugins', static function ( \$plugins ) { \$plugins = (array) \$plugins; \$plugins[] = 'translatepress-multilingual/index.php'; return array_values( array_unique( \$plugins ) ); } );\n",
+		'pro'                => "<?php\n// TP-IMPORT e2e: Polylang Pro's constant (TPI-23).\nif ( ! defined( 'POLYLANG_PRO' ) ) { define( 'POLYLANG_PRO', true ); }\n",
+		'rewrites'           => "<?php\n// TP-IMPORT e2e: counts rewrite rule generations (TPI-15).\nadd_action( 'generate_rewrite_rules', static function () { update_option( 'cfpll_e2e_tpi_rewrites', (int) get_option( 'cfpll_e2e_tpi_rewrites', 0 ) + 1, false ); } );\n",
+		'acf'                => "<?php\n// TP-IMPORT e2e: SCF field group for TPI-07.\nadd_action( 'acf/init', static function () { acf_add_local_field_group( array( 'key' => 'group_cfpll_tpi', 'title' => 'TPI', 'fields' => array( array( 'key' => 'field_cfpll_tpi_notes', 'name' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'new_lines' => 'br' ), array( 'key' => 'field_cfpll_tpi_story', 'name' => 'story', 'label' => 'Story', 'type' => 'wysiwyg' ) ), 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ) ) ); } );\n",
+		'acf_nested'         => "<?php\n// TP-IMPORT e2e: SCF field group for TPI-33 and TPI-34.\nadd_action( 'acf/init', static function () { acf_add_local_field_group( array( 'key' => 'group_cfpll_tpi_nested', 'title' => 'TPI nested', 'fields' => array( array( 'key' => 'field_cfpll_tpi_sections', 'name' => 'sections', 'label' => 'Sections', 'type' => 'repeater', 'sub_fields' => array( array( 'key' => 'field_cfpll_tpi_quote', 'name' => 'quote', 'label' => 'Quote', 'type' => 'text' ) ) ), array( 'key' => 'field_cfpll_tpi_blocks', 'name' => 'blocks', 'label' => 'Blocks', 'type' => 'flexible_content', 'layouts' => array( 'layout_cfpll_tpi_text' => array( 'key' => 'layout_cfpll_tpi_text', 'name' => 'text_block', 'label' => 'Text', 'display' => 'block', 'sub_fields' => array( array( 'key' => 'field_cfpll_tpi_body', 'name' => 'body', 'label' => 'Body', 'type' => 'textarea', 'new_lines' => 'wpautop' ) ) ) ) ), array( 'key' => 'field_cfpll_tpi_extra', 'name' => 'extra', 'label' => 'Extra', 'type' => 'group', 'sub_fields' => array( array( 'key' => 'field_cfpll_tpi_note', 'name' => 'note', 'label' => 'Note', 'type' => 'wysiwyg' ), array( 'key' => 'field_cfpll_tpi_items', 'name' => 'items', 'label' => 'Items', 'type' => 'repeater', 'sub_fields' => array( array( 'key' => 'field_cfpll_tpi_label', 'name' => 'label', 'label' => 'Label', 'type' => 'text' ) ) ) ) ), array( 'key' => 'field_cfpll_tpi_hero', 'name' => 'hero', 'label' => 'Hero', 'type' => 'image', 'return_format' => 'id' ), array( 'key' => 'field_cfpll_tpi_photos', 'name' => 'photos', 'label' => 'Photos', 'type' => 'gallery', 'return_format' => 'id' ), array( 'key' => 'field_cfpll_tpi_related', 'name' => 'related', 'label' => 'Related', 'type' => 'post_object', 'return_format' => 'id' ) ), 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ) ) ); } );\n",
+		'book'               => "<?php\n// TP-IMPORT e2e: a public post type, translated only when Polylang's post_types option lists it (TPI-28).\nadd_action( 'init', static function () { register_post_type( 'cfpll_e2e_book', array( 'public' => true, 'label' => 'Books', 'rewrite' => array( 'slug' => 'book' ) ) ); } );\n",
+		'title_var'          => "<?php\n// TP-IMPORT e2e: prints a post's `_cfpll_e2e_title` as its document title, after every SEO plugin, as a theme printing a literal value would (TPI-38).\nadd_filter( 'pre_get_document_title', static function ( \$title ) { \$value = is_singular() ? (string) get_post_meta( (int) get_queried_object_id(), '_cfpll_e2e_title', true ) : ''; return '' !== \$value ? \$value : \$title; }, PHP_INT_MAX );\n",
+		'no_unfiltered_html' => "<?php\n// TP-IMPORT e2e: no user may post unfiltered HTML (TPI-30).\nadd_filter( 'map_meta_cap', static function ( \$caps, \$cap ) { return 'unfiltered_html' === \$cap ? array( 'do_not_allow' ) : \$caps; }, 10, 2 );\n",
 	);
 }
 
@@ -461,6 +479,16 @@ switch ( $cfpll_tpi_cmd ) {
 			$wpdb->query( "DROP TABLE IF EXISTS `{$cfpll_tpi_table}`" );
 		}
 		$cfpll_tpi_names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'trp_' ) . '%' ) );
+		$cfpll_tpi_names = array_merge( $cfpll_tpi_names, $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'cfpll_tpi_bundle' ) . '%' ) ) );
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		foreach ( get_users(
+			array(
+				'meta_key' => '_cfpll_e2e_tpi',
+				'fields'   => 'ID',
+			)
+		) as $cfpll_tpi_user ) {
+			wp_delete_user( (int) $cfpll_tpi_user );
+		}
 		foreach ( array_merge( $cfpll_tpi_names, array( 'cfpll_tpi_pagination', 'cfpll_tpi_runs', 'cfpll_e2e_tpi_rewrites' ) ) as $cfpll_tpi_name ) {
 			delete_option( $cfpll_tpi_name );
 		}
@@ -505,10 +533,10 @@ switch ( $cfpll_tpi_cmd ) {
 				cfpll_tpi_dictionary_table( (string) $cfpll_tpi_data['locale'] ),
 				array(
 					'original_id' => null === $cfpll_tpi_original_id ? null : (int) $cfpll_tpi_original_id,
-					'original'   => (string) $cfpll_tpi_row['original'],
-					'translated' => (string) $cfpll_tpi_row['translated'],
-					'status'     => (int) ( $cfpll_tpi_row['status'] ?? 2 ),
-					'block_type' => (int) ( $cfpll_tpi_row['block_type'] ?? 0 ),
+					'original'    => (string) $cfpll_tpi_row['original'],
+					'translated'  => (string) $cfpll_tpi_row['translated'],
+					'status'      => (int) ( $cfpll_tpi_row['status'] ?? 2 ),
+					'block_type'  => (int) ( $cfpll_tpi_row['block_type'] ?? 0 ),
 				)
 			);
 		}
@@ -708,6 +736,95 @@ switch ( $cfpll_tpi_cmd ) {
 		}
 		sort( $cfpll_tpi_files );
 		cfpll_tpi_print( $cfpll_tpi_files );
+		break;
+
+	case 'drop_trp':
+		foreach ( cfpll_tpi_trp_tables() as $cfpll_tpi_table ) {
+			$wpdb->query( "DROP TABLE IF EXISTS `{$cfpll_tpi_table}`" );
+		}
+		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'trp_' ) . '%' ) ) as $cfpll_tpi_name ) {
+			delete_option( $cfpll_tpi_name );
+		}
+		echo "ok\n";
+		break;
+
+	case 'gettext':
+		$cfpll_tpi_data  = cfpll_tpi_json( $cfpll_tpi_raw );
+		$cfpll_tpi_table = $wpdb->prefix . 'trp_gettext_' . strtolower( (string) $cfpll_tpi_data['locale'] );
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $cfpll_tpi_table ) ) !== $cfpll_tpi_table ) {
+			WP_CLI::error( "No gettext table {$cfpll_tpi_table}: run tp_state first." );
+		}
+		foreach ( (array) $cfpll_tpi_data['rows'] as $cfpll_tpi_row ) {
+			$wpdb->insert(
+				$cfpll_tpi_table,
+				array(
+					'original'    => (string) $cfpll_tpi_row['original'],
+					'translated'  => (string) $cfpll_tpi_row['translated'],
+					'domain'      => (string) ( $cfpll_tpi_row['domain'] ?? 'default' ),
+					'status'      => (int) ( $cfpll_tpi_row['status'] ?? 2 ),
+					'plural_form' => 0,
+				)
+			);
+		}
+		echo "ok\n";
+		break;
+
+	case 'file_get':
+		clearstatcache();
+		cfpll_tpi_print(
+			file_exists( $cfpll_tpi_raw ) ? array(
+				'exists'  => true,
+				'mode'    => substr( sprintf( '%o', fileperms( $cfpll_tpi_raw ) ), -3 ),
+				'content' => is_file( $cfpll_tpi_raw ) ? (string) file_get_contents( $cfpll_tpi_raw ) : '',
+			) : array(
+				'exists'  => false,
+				'mode'    => '',
+				'content' => '',
+			)
+		);
+		break;
+
+	case 'file_put':
+		$cfpll_tpi_data = cfpll_tpi_json( $cfpll_tpi_raw );
+		wp_mkdir_p( dirname( (string) $cfpll_tpi_data['path'] ) );
+		file_put_contents( (string) $cfpll_tpi_data['path'], (string) $cfpll_tpi_data['content'] );
+		echo "ok\n";
+		break;
+
+	case 'file_rm':
+		if ( is_file( $cfpll_tpi_raw ) ) {
+			unlink( $cfpll_tpi_raw );
+		} elseif ( is_dir( $cfpll_tpi_raw ) ) {
+			foreach ( (array) glob( $cfpll_tpi_raw . '/*' ) as $cfpll_tpi_file ) {
+				unlink( (string) $cfpll_tpi_file );
+			}
+			rmdir( $cfpll_tpi_raw );
+		}
+		echo "ok\n";
+		break;
+
+	case 'user':
+		$cfpll_tpi_login = 'cfpll_e2e_tpi_' . $cfpll_tpi_raw . '_' . wp_generate_password( 6, false );
+		$cfpll_tpi_pass  = wp_generate_password( 24, false );
+		$cfpll_tpi_id    = wp_insert_user(
+			array(
+				'user_login' => $cfpll_tpi_login,
+				'user_pass'  => $cfpll_tpi_pass,
+				'user_email' => $cfpll_tpi_login . '@example.test',
+				'role'       => $cfpll_tpi_raw,
+			)
+		);
+		if ( is_wp_error( $cfpll_tpi_id ) ) {
+			WP_CLI::error( $cfpll_tpi_id->get_error_message() );
+		}
+		update_user_meta( $cfpll_tpi_id, '_cfpll_e2e_tpi', '1' );
+		cfpll_tpi_print(
+			array(
+				'id'       => (int) $cfpll_tpi_id,
+				'login'    => $cfpll_tpi_login,
+				'password' => $cfpll_tpi_pass,
+			)
+		);
 		break;
 
 	default:
