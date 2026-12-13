@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,6 +76,12 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
 
 == Changelog ==
+
+= 1.3.0 =
+* New: ACF fields and blocks has its own tab with one setting, "Text fields in live sync". With "Keep each translation's own text", Polylang's custom field sync no longer replaces the text a translation already has in ACF text, text area, WYSIWYG and link fields; text reaches a translation only where it has none yet, and images, files, related posts and new rows keep syncing. In a repeater or flexible content field that contains text, the rows a translation already has stay its own. The default leaves sync as it was.
+* Fix: ACF fields and blocks now also works when ACF or Secure Custom Fields is bundled in a theme and loads after Polylang.
+* Fix: After Polylang syncs an ACF field, `get_field()` on the translation returns the new value in the same request.
+* Fix: With shared slugs, a post (or an item of another non-hierarchical post type) that shares its slug with a translation opens in the language of its URL instead of redirecting to the other language.
 
 = 1.2.0 =
 * New: ACF fields and blocks module, off by default, for Advanced Custom Fields and Secure Custom Fields. Fields that Polylang copies or syncs to a translation get their field reference too, so `get_field()` returns formatted values there. Image, file, gallery, post object, page link, relationship and taxonomy fields point to the translated items where they exist, including inside groups, repeaters and flexible content; flexible content layout settings follow their field. When content duplication or bulk translations fill a new translation, IDs in ACF blocks and in Query Loop, Latest Posts and Page List blocks are mapped the same way. A new translation only points to translations you may read. It stays off while Polylang Pro is active.
