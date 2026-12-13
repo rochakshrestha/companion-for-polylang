@@ -62,7 +62,6 @@ class AcfFreshReadTest extends WP_UnitTestCase {
 	 * Under live sync, the rows of S are reordered after T's rows were read.
 	 *
 	 * @spec ACF-27
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_a_read_after_live_sync_returns_the_new_rows(): void {
@@ -103,7 +102,6 @@ class AcfFreshReadTest extends WP_UnitTestCase {
 	 * T's `subtitle` with the new value of S.
 	 *
 	 * @spec ACF-27
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_a_read_after_a_copy_returns_the_copied_value(): void {
