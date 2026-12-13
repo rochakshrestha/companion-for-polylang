@@ -106,7 +106,9 @@ class AcfLayoutMetaTest extends WP_UnitTestCase {
 		$blocks = get_field( 'blocks', $t );
 		$this->assertIsArray( $blocks );
 		$this->assertSame( array( 'media' ), array_column( $blocks, 'acf_fc_layout' ) );
-		$this->assertFalse( get_field( 'blocks_1_quote_text', $t ) );
+		// A direct read of the disabled row's sub-field gives `false` in SCF but the stored value in
+		// ACF PRO, on the source too (issue #109). Either way, the translation reads like its source.
+		$this->assertSame( get_field( 'blocks_1_quote_text', $s ), get_field( 'blocks_1_quote_text', $t ) );
 	}
 
 	/**
