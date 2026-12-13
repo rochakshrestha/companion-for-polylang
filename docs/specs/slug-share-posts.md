@@ -1,6 +1,6 @@
 # Shared slugs: posts and other non-hierarchical post types (SLUG-SHARE-POSTS)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-13. The owner approved the spec text in the task, with the answers recorded under "Owner decisions (2026-12-13)". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 

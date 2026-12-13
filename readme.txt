@@ -57,7 +57,7 @@ Yes, with "Shared slugs" in the Translated URL slugs tab. A page and its transla
 * It applies to posts, pages and terms saved from then on. Slugs that were already made unique, such as `contact-2`, are not renamed.
 * Posts, pages and other non-hierarchical post types can share slugs, but not media. Other hierarchical post types keep WordPress's usual `-2`.
 * Two posts in the same language still get different slugs.
-* Switching it off renames nothing, so a page that shares its slug with a translation may then open in only one of the languages until you give it a slug of its own.
+* Switching it off renames nothing, so a page or post that shares its slug with a translation may then open in only one of the languages until you give it a slug of its own.
 
 = What happens when I switch a module off? =
 It stops working from that moment. What it already did stays: a translation it filled keeps its content, and a synced field keeps its value. With Translated URL slugs off, links and URLs go back to Polylang's, and translated URLs stop working. Deleting the plugin removes Companion's own settings and data and leaves your content alone.
