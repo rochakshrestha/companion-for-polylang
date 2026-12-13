@@ -11,7 +11,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Registers `product` (rewrite slug `products`, archive on) and `product_cat` (`product-category`).
+ * Registers `product` (rewrite slug `products`, archive on), `product_cat` (`product-category`) and
+ * `book` (rewrite slug `book`, docs/specs/slug-share-posts.md).
  */
 function cfpll_e2e_slug_register(): void {
 	if ( ! post_type_exists( 'product' ) ) {
@@ -22,6 +23,16 @@ function cfpll_e2e_slug_register(): void {
 				'public'      => true,
 				'has_archive' => true,
 				'rewrite'     => array( 'slug' => 'products' ),
+			)
+		);
+	}
+	if ( ! post_type_exists( 'book' ) ) {
+		register_post_type(
+			'book',
+			array(
+				'label'   => 'Books',
+				'public'  => true,
+				'rewrite' => array( 'slug' => 'book' ),
 			)
 		);
 	}
@@ -43,7 +54,13 @@ add_action( 'init', 'cfpll_e2e_slug_register', 0 );
 add_filter(
 	'pll_get_post_types',
 	static function ( $types ) {
-		return array_merge( (array) $types, array( 'product' => 'product' ) );
+		return array_merge(
+			(array) $types,
+			array(
+				'product' => 'product',
+				'book'    => 'book',
+			)
+		);
 	}
 );
 add_filter(
