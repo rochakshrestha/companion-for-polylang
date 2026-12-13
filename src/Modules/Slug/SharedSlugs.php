@@ -72,6 +72,7 @@ final class SharedSlugs {
 		add_filter( 'terms_pre_query', array( $this, 'duplicate_slug_lookup' ), 10, 2 );
 		add_action( 'edit_terms', array( $this, 'forget_updated_term' ), 10, 0 );
 		add_action( 'parse_query', array( $this, 'page_in_language' ), 1 ); // Before Polylang's query filter (6).
+		add_action( 'parse_query', array( $this, 'post_in_language' ), 1 );
 	}
 
 	/**
@@ -396,6 +397,57 @@ final class SharedSlugs {
 		if ( null !== $page ) {
 			$query->queried_object    = $page;
 			$query->queried_object_id = $page->ID;
+		}
+	}
+
+	/**
+	 * Opens a shared post slug in the language of the request (`parse_query` 1), for posts and other
+	 * translated, non-hierarchical post types. WordPress looks the post up by its `name`, which ignores
+	 * languages, and Polylang does not limit that lookup, so `/fr/shared-post/` found the English post
+	 * and Polylang redirected to it (SLUG-16, SLUG-17). When posts of that type in more than one
+	 * language use the slug, the main query asks for the one in the request language by its ID. When
+	 * no post in that language uses it, the query is left as it is.
+	 *
+	 * @param mixed $query Query.
+	 */
+	public function post_in_language( mixed $query ): void {
+		if ( ! $query instanceof \WP_Query || ! $query->is_main_query() || is_admin() ) {
+			return;
+		}
+		$name = $query->get( 'name' );
+		if ( ! is_string( $name ) || '' === $name || '' !== (string) $query->get( 'pagename' ) || 0 !== (int) $query->get( 'p' ) ) {
+			return;
+		}
+		$type = $query->get( 'post_type' );
+		$type = '' === $type ? 'post' : $type;
+		if ( ! is_string( $type ) || 'attachment' === $type || is_post_type_hierarchical( $type ) || ! $this->polylang->is_translated_post_type( $type ) ) {
+			return;
+		}
+		$lang = $this->query_language( $query );
+		if ( null === $lang ) {
+			return;
+		}
+
+		global $wpdb;
+		$ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Like WP_Query's own lookup by name, before Polylang's language filter.
+			$wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_type = %s ORDER BY ID", sanitize_title_for_query( $name ), $type )
+		);
+		$ids = array_map( 'intval', is_array( $ids ) ? $ids : array() );
+		if ( count( $ids ) < 2 ) {
+			return; // Not shared: WordPress and Polylang resolve it as before.
+		}
+		foreach ( $ids as $id ) {
+			if ( $this->polylang->post_language( $id ) === $lang ) {
+				$query->set( 'name', '' );
+				if ( 'post' !== $type ) {
+					$object = get_post_type_object( $type );
+					if ( null !== $object && is_string( $object->query_var ) && '' !== $object->query_var ) {
+						$query->set( $object->query_var, '' );
+					}
+				}
+				$query->set( 'p', $id );
+				return;
+			}
 		}
 	}
 
