@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-13. The owner approved the spec text in the task, as opened in PR #113. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 <!-- An amendment to docs/specs/acf.md and docs/specs/acf-layout-meta.md, both implemented. It is a separate
 file so they stay `implemented` while this part goes through its own spec, tests and code PRs (the
 dup-password.md precedent). Issue #111. -->
