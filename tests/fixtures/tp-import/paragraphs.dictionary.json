@@ -1,0 +1,22 @@
+[
+	{
+		"original": "We knit every sweater by hand.",
+		"translated": "Nous tricotons chaque pull à la main.",
+		"status": 2
+	},
+	{
+		"original": "Our wool comes from local farms.",
+		"translated": "Notre laine vient de fermes locales.",
+		"status": 1
+	},
+	{
+		"original": "Each skein is dyed in small batches.",
+		"translated": "Chaque écheveau est teint en petites séries.",
+		"status": 3
+	},
+	{
+		"original": "Shipping takes three days.",
+		"translated": "La livraison prend trois jours.",
+		"status": 0
+	}
+]

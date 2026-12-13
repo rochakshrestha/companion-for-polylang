@@ -1,6 +1,6 @@
 # TranslatePress import (TPI)
 
-Status: draft
+Status: approved
 Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Open questions". The owner also approved the changes made while pinning TranslatePress 3.4.2, Rank Math 1.0.284 and Yoast SEO 29.0 (2026-12-12); they are under "Owner decisions (2026-12-12)".
 
 <!-- Drafted from a completed migration on a live site: 7 languages, 49 posts and pages, 343

@@ -7,7 +7,8 @@
 	],
 	"mappings": {
 		"wp-content/plugins/companion-for-polylang": ".",
-		"wp-content/plugins/secure-custom-fields": "https://downloads.wordpress.org/plugin/secure-custom-fields.6.9.11.zip"
+		"wp-content/plugins/secure-custom-fields": "https://downloads.wordpress.org/plugin/secure-custom-fields.6.9.11.zip",
+		"wp-content/plugins/translatepress-multilingual": "https://downloads.wordpress.org/plugin/translatepress-multilingual.3.4.2.zip"
 	},
 	"config": {
 		"WP_DEBUG": true,

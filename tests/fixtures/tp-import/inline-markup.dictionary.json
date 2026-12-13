@@ -1,0 +1,23 @@
+[
+	{
+		"original": "Read <strong>our story</strong> and <a href=\"/about-us/\">meet the team</a>.",
+		"translated": "Lisez <strong>notre histoire</strong> et <a href=\"/about-us/\">rencontrez l’équipe</a>.",
+		"status": 2,
+		"block_type": 1
+	},
+	{
+		"original": "Made by",
+		"translated": "Fait à la",
+		"status": 2
+	},
+	{
+		"original": "hand",
+		"translated": "main",
+		"status": 2
+	},
+	{
+		"original": "every day.",
+		"translated": "chaque jour.",
+		"status": 2
+	}
+]

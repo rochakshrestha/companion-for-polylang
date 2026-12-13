@@ -16,7 +16,7 @@ export const PREVIOUS_THEME_FILE = 'build/e2e/previous-theme';
  * The installed wp-env script, run with this Node instead of through npx: npx adds about half a
  * second to every call, and the e2e suite makes many of them.
  */
-const WP_ENV_BIN = join( dirname( require.resolve( '@wordpress/env/package.json' ) ), 'bin', 'wp-env' );
+export const WP_ENV_BIN = join( dirname( require.resolve( '@wordpress/env/package.json' ) ), 'bin', 'wp-env' );
 
 /**
  * Runs WP-CLI on the wp-env development site and returns the last non-empty line of its output
