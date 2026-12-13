@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { SHARED, URLS, abs, hreflangs, sitemapUrls, slugSite, switcherLinks, type PageKind, type SharedKind } from './slug-site';
+import { PERMALINKS, SHARED, SHARED_POSTS, URLS, abs, hreflangs, sitemapUrls, slugSite, switcherLinks, type APIRequestContext, type Page, type PageKind, type SharedKind } from './slug-site';
 
 /**
  * SLUG (docs/specs/slug.md) on the development site: languages en (default), fr and ne,
@@ -246,6 +246,99 @@ test.describe( 'SLUG shared slugs', () => {
 			await expect( page.locator( 'link[rel="canonical"]' ) ).toHaveAttribute( 'href', abs( baseURL(), '/contact/' ) );
 		} finally {
 			slugSite( 'hide_default', '0' );
+		}
+	} );
+} );
+
+test.describe( 'SLUG shared slugs: posts and other non-hierarchical types', () => {
+	// docs/specs/slug-share-posts.md: the fixture site plus posts `shared-post` and books `shared-book`
+	// in en and fr, the French ones saved with the English slug while `share_slugs` is on.
+	test.beforeAll( () => {
+		slugSite( 'setup' );
+		slugSite( 'share', '1' );
+		slugSite( 'shared_posts' );
+	} );
+	test.afterAll( () => slugSite( 'teardown' ) );
+
+	/** Asserts a path answers 200, not redirected, in a language, showing a title. */
+	async function answersIn( request: APIRequestContext, path: string, lang: string, title: string ): Promise< void > {
+		const response = await request.get( path, { maxRedirects: 0 } );
+		expect( response.status(), `${ path } answers 200, no redirect` ).toBe( 200 );
+		const html = await response.text();
+		expect( html, `${ path } is in ${ lang }` ).toMatch( new RegExp( `<html[^>]*\\slang="${ lang }` ) );
+		expect( html, `${ path } shows its own post` ).toContain( title );
+	}
+
+	/** Asserts the hreflang set, switcher and canonical of each URL of a pair point to that pair. */
+	async function seoPointsToEachLanguage( page: Page, pair: Record< string, string > ): Promise< void > {
+		const expected = Object.fromEntries( Object.entries( pair ).map( ( [ lang, path ] ) => [ lang, abs( baseURL(), path ) ] ) );
+		for ( const path of Object.values( pair ) ) {
+			await page.goto( path );
+			expect( page.url(), `${ path } is not redirected` ).toBe( abs( baseURL(), path ) );
+			const set = await hreflangs( page );
+			for ( const lang of [ 'en', 'fr' ] ) {
+				expect( set[ lang ], `${ path }: hreflang ${ lang }` ).toEqual( [ expected[ lang ] ] );
+			}
+			const switcher = await switcherLinks( page );
+			for ( const url of Object.values( expected ) ) {
+				expect( switcher, `${ path }: switcher` ).toContain( url );
+			}
+			await expect( page.locator( 'link[rel="canonical"]' ), `${ path }: canonical` ).toHaveAttribute( 'href', abs( baseURL(), path ) );
+		}
+	}
+
+	test.fixme( 'SLUG-16 @seo a post and its translation share the slug shared-post and each answers 200 in its own language, with both permalink structures and hide_default on and off', async ( { page, request } ) => {
+		try {
+			for ( const structure of [ 'postname', 'date' ] as const ) {
+				slugSite( 'permalinks', PERMALINKS[ structure ] );
+				for ( const hidden of [ true, false ] ) {
+					slugSite( 'hide_default', hidden ? '1' : '0' );
+					const pair = SHARED_POSTS[ structure ][ hidden ? 'hidden' : 'shown' ];
+					await answersIn( request, pair.en, 'en', 'Shared post' );
+					await answersIn( request, pair.fr, 'fr', 'Article partagé' );
+					await seoPointsToEachLanguage( page, pair );
+				}
+			}
+		} finally {
+			slugSite( 'permalinks', PERMALINKS.postname );
+			slugSite( 'hide_default', '0' );
+		}
+	} );
+
+	test.fixme( 'SLUG-17 @seo a book and its translation share the slug shared-book, the French one under the translated base livre', async ( { page, request } ) => {
+		try {
+			slugSite( 'hide_default', '1' );
+			await answersIn( request, SHARED_POSTS.book.en, 'en', 'Shared book' );
+			await answersIn( request, SHARED_POSTS.book.fr, 'fr', 'Livre partagé' );
+			await seoPointsToEachLanguage( page, SHARED_POSTS.book );
+		} finally {
+			slugSite( 'hide_default', '0' );
+		}
+	} );
+
+	test.fixme( 'SLUG-18 @coexistence with share_slugs off, a shared post slug answers as with the module off', async ( { request } ) => {
+		const paths = Object.values( SHARED_POSTS.postname.shown );
+		const answers = async (): Promise< string[] > => {
+			const out: string[] = [];
+			for ( const path of paths ) {
+				const response = await request.get( path, { maxRedirects: 0 } );
+				out.push( `${ path } ${ response.status() } ${ response.headers().location ?? '' }` );
+			}
+			return out;
+		};
+
+		// Control: with sharing on, the French post opens in French.
+		await answersIn( request, SHARED_POSTS.postname.shown.fr, 'fr', 'Article partagé' );
+
+		try {
+			slugSite( 'share', '0' );
+			const shareOff = await answers();
+			slugSite( 'module', '0' );
+			const moduleOff = await answers();
+			expect( shareOff, 'share_slugs off answers as the module off' ).toEqual( moduleOff );
+		} finally {
+			slugSite( 'module', '1' );
+			slugSite( 'share', '1' );
 		}
 	} );
 } );

@@ -20,6 +20,12 @@
  *                       French object is saved with the shared slug once it has its language, so
  *                       its slug is `contact` / `tables` only when sharing works. Run it after
  *                       `share 1`, in its own process, so the module boots with sharing on.
+ *   shared_posts        Creates the shared-slug content of docs/specs/slug-share-posts.md: posts
+ *                       `shared-post` (en "Shared post", fr "Article partagé") and books
+ *                       `shared-book` (en "Shared book", fr "Livre partagé"), dated 2026-01-15,
+ *                       each pair linked as translations, and stores the French book base `livre`.
+ *                       Same rules as `shared`: run it after `share 1`, in its own process.
+ *   permalinks <value>  Sets the permalink structure (teardown restores it).
  * Every command clears the stored rewrite rules, so the next page request rebuilds them from the
  * new state (this process booted with the old one).
  *
@@ -101,13 +107,14 @@ function cfpll_e2e_slug_objects(): array {
 }
 
 /**
- * Deletes every product and product category, and the pages created by `shared`.
+ * Deletes every product and product category, and the pages, posts and books created by `shared`
+ * and `shared_posts`.
  */
 function cfpll_e2e_slug_delete_objects(): void {
 	$objects = cfpll_e2e_slug_objects();
 	$pages   = get_posts(
 		array(
-			'post_type'   => 'page',
+			'post_type'   => array( 'page', 'post', 'book' ),
 			'post_status' => 'any',
 			'numberposts' => -1,
 			'fields'      => 'ids',
@@ -311,6 +318,62 @@ switch ( $cfpll_e2e_cmd ) {
 			wp_set_object_terms( (int) $cfpll_e2e_product[0], array( $cfpll_e2e_terms[ $cfpll_e2e_lang ] ), 'product_cat', true );
 		}
 		pll_save_term_translations( $cfpll_e2e_terms );
+		break;
+
+	case 'shared_posts':
+		foreach ( array(
+			'post' => array(
+				'shared-post',
+				array(
+					'en' => 'Shared post',
+					'fr' => 'Article partagé',
+				),
+			),
+			'book' => array(
+				'shared-book',
+				array(
+					'en' => 'Shared book',
+					'fr' => 'Livre partagé',
+				),
+			),
+		) as $cfpll_e2e_type => $cfpll_e2e_pair ) {
+			$cfpll_e2e_ids = array();
+			foreach ( $cfpll_e2e_pair[1] as $cfpll_e2e_lang => $cfpll_e2e_title ) {
+				$cfpll_e2e_id = wp_insert_post(
+					array(
+						'post_type'    => $cfpll_e2e_type,
+						'post_name'    => 'cfpll-e2e-placeholder-' . $cfpll_e2e_type . '-' . $cfpll_e2e_lang,
+						'post_title'   => $cfpll_e2e_title,
+						'post_content' => $cfpll_e2e_title,
+						'post_status'  => 'publish',
+						'post_date'    => '2026-01-15 10:00:00',
+						'meta_input'   => array( '_cfpll_e2e_slug' => '1' ),
+					),
+					true
+				);
+				if ( is_wp_error( $cfpll_e2e_id ) ) {
+					WP_CLI::error( $cfpll_e2e_id->get_error_message() );
+				}
+				pll_set_post_language( $cfpll_e2e_id, $cfpll_e2e_lang );
+				$cfpll_e2e_ids[ $cfpll_e2e_lang ] = $cfpll_e2e_id;
+				pll_save_post_translations( $cfpll_e2e_ids );
+				wp_update_post(
+					array(
+						'ID'        => $cfpll_e2e_id,
+						'post_name' => $cfpll_e2e_pair[0],
+					)
+				);
+			}
+		}
+
+		$cfpll_e2e_settings                                    = get_option( 'cfpll_settings', array() );
+		$cfpll_e2e_settings                                    = is_array( $cfpll_e2e_settings ) ? $cfpll_e2e_settings : array();
+		$cfpll_e2e_settings['slug']['bases']['post_type:book'] = array( 'fr' => 'livre' );
+		update_option( 'cfpll_settings', $cfpll_e2e_settings );
+		break;
+
+	case 'permalinks':
+		update_option( 'permalink_structure', $cfpll_e2e_value );
 		break;
 
 	default:
