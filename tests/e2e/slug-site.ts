@@ -2,6 +2,8 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { wpCli } from './wp-cli';
 
+export type { APIRequestContext, Page };
+
 /**
  * Helpers for tests/e2e/slug.spec.ts: the SLUG fixture site of docs/specs/slug.md on the wp-env
  * development site, built by tests/e2e/sites/slug-setup.php through WP-CLI.
@@ -9,7 +11,7 @@ import { wpCli } from './wp-cli';
 
 const SETUP = '/var/www/html/wp-content/plugins/companion-for-polylang/tests/e2e/sites/slug-setup.php';
 
-/** Runs a slug-setup.php command (setup, teardown, x_default, hide_default, module, share, shared). */
+/** Runs a slug-setup.php command (setup, teardown, x_default, hide_default, module, share, shared, shared_posts, book_base, permalinks). */
 export function slugSite( command: string, value?: string ): void {
 	const out = wpCli( 'eval-file', SETUP, command, ...( value === undefined ? [] : [ value ] ) );
 	if ( out !== 'ok' ) {
@@ -33,6 +35,28 @@ export const SHARED = {
 } as const;
 
 export type SharedKind = keyof typeof SHARED;
+
+/**
+ * URLs of the shared-slug posts and books of docs/specs/slug-share-posts.md, created by
+ * `shared_posts` (dated 2026-01-15), per permalink structure and `hide_default`.
+ */
+export const SHARED_POSTS = {
+	postname: {
+		shown: { en: '/en/shared-post/', fr: '/fr/shared-post/' },
+		hidden: { en: '/shared-post/', fr: '/fr/shared-post/' },
+	},
+	date: {
+		shown: { en: '/en/2026/01/shared-post/', fr: '/fr/2026/01/shared-post/' },
+		hidden: { en: '/2026/01/shared-post/', fr: '/fr/2026/01/shared-post/' },
+	},
+	book: {
+		plain: { en: '/book/shared-book/', fr: '/fr/book/shared-book/' },
+		based: { en: '/book/shared-book/', fr: '/fr/livre/shared-book/' },
+	},
+} as const;
+
+/** Permalink structures SLUG-16 runs with (owner decision 1 of docs/specs/slug-share-posts.md). */
+export const PERMALINKS = { postname: '/%postname%/', date: '/%year%/%monthnum%/%postname%/' } as const;
 
 /** Absolute URL of a site path. */
 export function abs( baseURL: string, path: string ): string {
