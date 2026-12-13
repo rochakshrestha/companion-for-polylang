@@ -47,10 +47,12 @@ HEALTH-14 still holds: these checks read only responses the run has already fetc
 - Following redirects or fetching the redirect's target. The run makes no extra fetch.
 - Checking that the page's content is in the right language beyond `<html lang>` (HEALTH-08).
 - Fixing anything; HEALTH only reports.
-- A third Site Health test. The check belongs to `cfpll_canonical`, whose good label already promises that page languages match (Open question 1).
+- A third Site Health test. The check belongs to `cfpll_canonical`, whose good label already promises that page languages match (Open question 1, answered).
 
 ## Open questions (answer before approval)
 Whoever works on this spec records each answer here, under its question, as `Answer (owner, YYYY-MM-DD): …`, changes the criteria the answer affects in the same PR, and ticks the matching box in the PR description. The owner approves only once every question has an answer.
 
 1. **Which test reports it.** In `cfpll_canonical` (drafted), or in a third test, such as `cfpll_language_urls` with the good label "Translated pages open in their own language"? A third test runs its own sample, so up to 30 more self-requests per run and per weekly check. Recommendation: `cfpll_canonical`. It adds no fetch, and its good label, "Canonical links and page languages match", already covers it.
+   Answer (owner, 2026-12-13): `cfpll_canonical`, the recommendation. HEALTH-18 stays as written; no third test.
 2. **Sampling shared slugs (HEALTH-19).** Give one of the three places per language to a shared-slug post, or leave HEALTH-02's sample as it is? Recommendation: give it the place. Shared slugs are where the field report's redirect came from, and three most-recent posts on a busy site will rarely include one.
+   Answer (owner, 2026-12-13): Give it the place, the recommendation. HEALTH-19 stays as written.
