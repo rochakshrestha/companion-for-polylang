@@ -27,16 +27,21 @@ export const GROUP_GATES = [
  * Per group: how many tests ran and how many did not pass. Testdox status 0 = passed; any other
  * status (skipped, incomplete, failure, error, risky, warning) fails the run, because
  * phpunit.xml.dist sets every failOn* option, so it counts as not passing here too.
+ *
+ * Status -1 (unknown) is what PHPUnit 9 records for every `@runInSeparateProcess` test: the parent
+ * process never copies the child's status back (AbstractPhpProcess::processChildResult()). A failing
+ * isolated test still fails the run, so -1 counts as passed only when `runPassed` says the PHPUnit run
+ * that wrote the testdox succeeded.
  */
-export function groupCounts( testdoxXml ) {
+export function groupCounts( testdoxXml, runPassed = false ) {
 	const counts = {};
 	for ( const m of testdoxXml.matchAll( /<test\b[^>]*>/g ) ) {
 		const groups = /\bgroups="([^"]*)"/.exec( m[ 0 ] )?.[ 1 ] ?? '';
-		const status = /\bstatus="(\d+)"/.exec( m[ 0 ] )?.[ 1 ];
+		const status = /\bstatus="(-?\d+)"/.exec( m[ 0 ] )?.[ 1 ];
 		for ( const g of groups.split( ',' ).map( ( s ) => s.trim() ).filter( Boolean ) ) {
 			counts[ g ] ??= { tests: 0, notPassed: 0 };
 			counts[ g ].tests++;
-			if ( status !== '0' ) {
+			if ( status !== '0' && ! ( status === '-1' && runPassed ) ) {
 				counts[ g ].notPassed++;
 			}
 		}
@@ -65,7 +70,7 @@ export function rows( needs, gates, event ) {
 	add( 5, 'Spec traceability', ...notRun( result( step( 'specs' ) ), staticNote ) );
 	add( 6, 'End-to-end (+axe)', result( job( 'e2e' ) ) );
 
-	const counts = gates.testdox === null ? null : groupCounts( gates.testdox );
+	const counts = gates.testdox === null ? null : groupCounts( gates.testdox, leg?.phpunit === 'success' );
 	for ( const [ num, name, group ] of GROUP_GATES ) {
 		const c = counts?.[ group ];
 		if ( counts === null ) {

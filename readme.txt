@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,7 @@ There are eight modules, each with its own switch under Languages > Companion. T
 * **Multilingual health check.** Adds two tests to Tools > Site Health. They fetch a small sample of your pages as a visitor would, and report in plain words, with the URL, when a page has more than one set of hreflang links, when a translation does not link back, when a link leads nowhere, or when the canonical link or page language contradicts the page's language. The Companion page shows the same result, with a "Check now" button. It only reads your pages and never changes them.
 * **Bulk translations.** Adds "Create missing translations" to the bulk actions of every translated post list. For each selected post, it creates a draft translation in every language the post is missing, filled with the original's title, content and excerpt the same way content duplication does, and linked to the original. Up to 100 posts per action. It never publishes anything and never translates text.
 * **Translation status.** Adds a "Translation status" screen under Languages. A table shows, for each translated post type and language, how many posts still have no translation. Open a number to see those posts, each with Polylang's own link to add the translation. It only reads your content and changes nothing.
-* **ACF fields and blocks.** For sites using Advanced Custom Fields or Secure Custom Fields. When Polylang copies or syncs custom fields to a translation, the fields keep working there: their field references come along, and image, file, gallery, post, page and term fields point to the translated items where those exist. Repeater and flexible content rows are included. When content duplication or bulk translations fill a new translation, the same goes for the IDs inside ACF blocks and inside Query Loop, Latest Posts and Page List blocks. It only adjusts what Polylang already copies and never copies a field Polylang would not.
+* **ACF fields and blocks.** For sites using Advanced Custom Fields or Secure Custom Fields. When Polylang copies or syncs custom fields to a translation, the fields keep working there: their field references come along, and image, file, gallery, post, page and term fields point to the translated items where those exist. Repeater and flexible content rows are included. When content duplication or bulk translations fill a new translation, the same goes for the IDs inside ACF blocks and inside Query Loop, Latest Posts and Page List blocks. It only adjusts what Polylang already copies and never copies a field Polylang would not. When Polylang syncs custom fields, a change to an ACF text field is written to every translation, replacing its text. If your translations have their own text, choose "Keep each translation's own text" on the module's tab. Text then reaches a translation only where it has none yet, while images, files, related posts and new rows keep syncing. In a repeater or flexible content field that contains text, the rows a translation already has stay as they are, so reordering or deleting rows, or changing an image inside an existing row, has to be done on each translation too. This covers ACF fields at any depth, such as a repeater inside a group, and the fields of inactive field groups or of groups whose location rules no longer match the post.
 
 == Installation ==
 
@@ -57,7 +57,7 @@ Yes, with "Shared slugs" in the Translated URL slugs tab. A page and its transla
 * It applies to posts, pages and terms saved from then on. Slugs that were already made unique, such as `contact-2`, are not renamed.
 * Posts, pages and other non-hierarchical post types can share slugs, but not media. Other hierarchical post types keep WordPress's usual `-2`.
 * Two posts in the same language still get different slugs.
-* Switching it off renames nothing, so a page that shares its slug with a translation may then open in only one of the languages until you give it a slug of its own.
+* Switching it off renames nothing, so a page or post that shares its slug with a translation may then open in only one of the languages until you give it a slug of its own.
 
 = What happens when I switch a module off? =
 It stops working from that moment. What it already did stays: a translation it filled keeps its content, and a synced field keeps its value. With Translated URL slugs off, links and URLs go back to Polylang's, and translated URLs stop working. Deleting the plugin removes Companion's own settings and data and leaves your content alone.
@@ -76,6 +76,12 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
 
 == Changelog ==
+
+= 1.3.0 =
+* New: ACF fields and blocks has its own tab with one setting, "Text fields in live sync". With "Keep each translation's own text", Polylang's custom field sync no longer replaces the text a translation already has in ACF text, text area, WYSIWYG and link fields; text reaches a translation only where it has none yet, and images, files, related posts and new rows keep syncing. In a repeater or flexible content field that contains text, the rows a translation already has stay its own. The default leaves sync as it was.
+* Fix: ACF fields and blocks now also works when ACF or Secure Custom Fields is bundled in a theme and loads after Polylang.
+* Fix: After Polylang syncs an ACF field, `get_field()` on the translation returns the new value in the same request.
+* Fix: With shared slugs, a post (or an item of another non-hierarchical post type) that shares its slug with a translation opens in the language of its URL instead of redirecting to the other language.
 
 = 1.2.0 =
 * New: ACF fields and blocks module, off by default, for Advanced Custom Fields and Secure Custom Fields. Fields that Polylang copies or syncs to a translation get their field reference too, so `get_field()` returns formatted values there. Image, file, gallery, post object, page link, relationship and taxonomy fields point to the translated items where they exist, including inside groups, repeaters and flexible content; flexible content layout settings follow their field. When content duplication or bulk translations fill a new translation, IDs in ACF blocks and in Query Loop, Latest Posts and Page List blocks are mapped the same way. A new translation only points to translations you may read. It stays off while Polylang Pro is active.

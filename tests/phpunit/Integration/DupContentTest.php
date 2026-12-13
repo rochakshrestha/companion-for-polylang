@@ -113,6 +113,41 @@ class DupContentTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A broken `core/image` opener (invalid JSON, no `}` before its own `-->`) does not stop the valid
+	 * image block after it from being mapped. The broken block, which refers to another translated
+	 * attachment `B`, is copied byte for byte. Control: the valid block alone maps the same way.
+	 *
+	 * @spec DUP-15
+	 * @group pending
+	 */
+	public function test_an_image_after_a_broken_opener_is_mapped(): void {
+		$this->boot_dup();
+		$this->assert_dup_booted();
+		$this->login();
+		$a    = $this->make_attachment( 'en' );
+		$a_fr = $this->make_attachment( 'fr' );
+		$b    = $this->make_attachment( 'en' );
+		$b_fr = $this->make_attachment( 'fr' );
+		$this->link_pair( $a, $a_fr );
+		$this->link_pair( $b, $b_fr );
+		$broken = '<!-- wp:image {"id":' . $b . ',"sizeSlug": -->' . "\n"
+			. '<figure class="wp-block-image"><img src="http://example.org/wp-content/uploads/b.jpg" alt="" class="wp-image-' . $b . '"/></figure>' . "\n"
+			. "<!-- /wp:image -->\n\n";
+		$image  = static function ( int $id ): string {
+			return '<!-- wp:image {"id":' . $id . ',"sizeSlug":"large","linkDestination":"none"} -->' . "\n"
+				. '<figure class="wp-block-image size-large"><img src="http://example.org/wp-content/uploads/a.jpg" alt="" class="wp-image-' . $id . '"/></figure>' . "\n"
+				. '<!-- /wp:image -->';
+		};
+
+		$alone = $this->new_translation( $this->source( array( 'post_content' => $image( $a ) ) ) );
+		$this->assertSame( $image( $a_fr ), $alone->post_content, 'Control: the valid block alone is mapped.' );
+
+		$post = $this->new_translation( $this->source( array( 'post_content' => $broken . $image( $a ) ) ) );
+
+		$this->assertSame( $broken . $image( $a_fr ), $post->post_content );
+	}
+
+	/**
 	 * Cases of the Fixtures table of docs/specs/dup.md.
 	 *
 	 * @return array<string, array{0: string}>

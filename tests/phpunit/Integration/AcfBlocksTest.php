@@ -111,6 +111,46 @@ class AcfBlocksTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A broken ACF block opener does not stop the valid ACF block after it from being mapped, nor a broken
+	 * `core/query` opener the valid query block after it. The broken openers are copied byte for byte.
+	 * Control: the valid blocks alone map the same way.
+	 *
+	 * @spec ACF-25
+	 * @group pending
+	 * @group scf
+	 */
+	public function test_blocks_after_a_broken_opener_are_mapped(): void {
+		$this->register_field_group();
+		$this->register_probe_block();
+		$this->boot_acf( true, array( 'dup' => true ) );
+		$this->assert_acf_booted();
+		$map = $this->resolve_placeholders( '{{media:a}} {{media:a:fr}} {{term:c}} {{term:c:fr}}' );
+
+		$broken_probe = '<!-- wp:acf/probe {"name":"acf/probe","data":{"hero":' . $map['{{media:a}}'] . ',"_hero": -->' . "\n"
+			. "<p>Broken</p>\n<!-- /wp:acf/probe -->\n\n";
+		$broken_query = '<!-- wp:query {"queryId":2,"query":{"taxQuery":{"category":[' . $map['{{term:c}}'] . '] -->' . "\n"
+			. "<div class=\"wp-block-query\"></div>\n<!-- /wp:query -->\n\n";
+		$probe        = static function ( string $media ): string {
+			return '<!-- wp:acf/probe {"name":"acf/probe","data":{"hero":' . $media . ',"_hero":"field_hero"},"mode":"preview"} /-->' . "\n\n";
+		};
+		$query        = static function ( string $term ): string {
+			return '<!-- wp:query {"queryId":1,"query":{"perPage":3,"postType":"post","taxQuery":{"category":[' . $term . ']}}} -->' . "\n"
+				. '<div class="wp-block-query"></div>' . "\n" . '<!-- /wp:query -->';
+		};
+		$a            = $map['{{media:a}}'];
+		$a_fr         = $map['{{media:a:fr}}'];
+		$c            = $map['{{term:c}}'];
+		$c_fr         = $map['{{term:c:fr}}'];
+
+		$alone = $this->new_translation( $this->source_with_content( $probe( $a ) . $query( $c ) ) );
+		$this->assertSame( $probe( $a_fr ) . $query( $c_fr ), $alone->post_content, 'Control: the valid blocks alone are mapped.' );
+
+		$post = $this->new_translation( $this->source_with_content( $broken_probe . $probe( $a ) . $broken_query . $query( $c ) ) );
+
+		$this->assertSame( $broken_probe . $probe( $a_fr ) . $broken_query . $query( $c_fr ), $post->post_content );
+	}
+
+	/**
 	 * The ACF block of the fixtures, rendered as nothing.
 	 */
 	private function register_probe_block(): void {
