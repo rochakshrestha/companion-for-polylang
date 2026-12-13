@@ -287,7 +287,7 @@ test.describe( 'SLUG shared slugs: posts and other non-hierarchical types', () =
 		}
 	}
 
-	test.fixme( 'SLUG-16 @seo a post and its translation share the slug shared-post and each answers 200 in its own language, with both permalink structures and hide_default on and off', async ( { page, request } ) => {
+	test( 'SLUG-16 @seo a post and its translation share the slug shared-post and each answers 200 in its own language, with both permalink structures and hide_default on and off', async ( { page, request } ) => {
 		try {
 			for ( const structure of [ 'postname', 'date' ] as const ) {
 				slugSite( 'permalinks', PERMALINKS[ structure ] );
@@ -305,7 +305,7 @@ test.describe( 'SLUG shared slugs: posts and other non-hierarchical types', () =
 		}
 	} );
 
-	test.fixme( 'SLUG-17 @seo a book and its translation share the slug shared-book, without and with the French base livre', async ( { page, request } ) => {
+	test( 'SLUG-17 @seo a book and its translation share the slug shared-book, without and with the French base livre', async ( { page, request } ) => {
 		try {
 			slugSite( 'hide_default', '1' );
 			for ( const based of [ false, true ] ) {
@@ -321,7 +321,7 @@ test.describe( 'SLUG shared slugs: posts and other non-hierarchical types', () =
 		}
 	} );
 
-	test.fixme( 'SLUG-18 @coexistence with share_slugs off, a shared post slug answers as with the module off', async ( { request } ) => {
+	test( 'SLUG-18 @coexistence with share_slugs off, a shared post slug answers as with the module off', async ( { request } ) => {
 		const paths = Object.values( SHARED_POSTS.postname.shown );
 		const answers = async (): Promise< string[] > => {
 			const out: string[] = [];
