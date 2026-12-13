@@ -41,7 +41,6 @@ class AcfLateLoadTest extends WP_UnitTestCase {
 	 * `acf/init`): a copy then keeps the reference and maps the image, as in ACF-01 and ACF-02.
 	 *
 	 * @spec ACF-26
-	 * @group pending
 	 * @group coexistence
 	 * @group no-scf
 	 * @runInSeparateProcess
