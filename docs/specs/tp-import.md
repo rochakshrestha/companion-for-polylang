@@ -1,7 +1,7 @@
 # TranslatePress import (TPI)
 
 Status: approved
-Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Open questions". The owner also approved the changes made while pinning TranslatePress 3.4.2, Rank Math 1.0.284 and Yoast SEO 29.0 (2026-12-12); they are under "Owner decisions (2026-12-12)".
+Owner approval: 2026-12-10. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. The owner's answers to the open questions are under "Open questions". The owner also approved the changes made while pinning TranslatePress 3.4.2, Rank Math 1.0.284 and Yoast SEO 29.0 (2026-12-12); they are under "Owner decisions (2026-12-12)". The owner approved the Fixtures rows `nbsp-trailing`, `classic`, `multibyte` and `typographic-quotes` on 2026-12-13.
 
 <!-- Drafted from a completed migration on a live site: 7 languages, 49 posts and pages, 343
 translations, categories and tags. 358 of 376 translated and English URLs rendered identically
@@ -145,6 +145,10 @@ Under `tests/fixtures/tp-import/`, each `<case>.input.html` (source `post_conten
 | `blocks` | Block comments with JSON attributes, headings, buttons, image `alt` stay byte-identical except the translated text. |
 | `inline-markup` | `<strong>`, `<a href>` inside a sentence: TranslatePress's node grouping is kept. |
 | `untranslated` | No dictionary entries: output equals input. |
+| `nbsp-trailing` | A text node ending in a non-breaking space (`&nbsp;`) matches its dictionary row; the space is kept. |
+| `classic` | Content without block markup: each paragraph is translated, and none of the `<p>` or `<br />` that `wpautop` adds at render is written back. |
+| `multibyte` | Japanese and Devanagari translations are written byte for byte; the markup around them is byte-identical. |
+| `typographic-quotes` | A translation using „…“ and « … » quotes is stored unchanged (TPI-06). |
 
 ## Edge cases
 | Input | Expected |
