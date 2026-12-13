@@ -194,7 +194,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( story.terms.category[ 0 ] ).not.toBe( ids.raw );
 		} );
 
-		for ( const name of [ 'paragraphs', 'texturized', 'blocks', 'inline-markup', 'untranslated' ] ) {
+		for ( const name of [ 'paragraphs', 'texturized', 'blocks', 'inline-markup', 'untranslated', 'nbsp-trailing', 'classic', 'multibyte', 'typographic-quotes' ] ) {
 			test.fixme( `TPI-05 fixture ${ name }: translated text nodes, markup byte-identical`, () => {
 				const f = fixture( name );
 				const id = makePost( { post_name: `tpi-fixture-${ name }`, post_title: `Fixture ${ name }`, post_content: f.input } );
