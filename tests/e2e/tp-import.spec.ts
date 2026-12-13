@@ -277,7 +277,8 @@ test.describe( 'TP-IMPORT', () => {
 		test.fixme( 'TPI-08 @seo Rank Math title and description are imported as literals', () => {
 			seoActivate( 'rankmath' );
 			try {
-				mergeOption( 'rank-math-options-titles', { title_separator: '»', pt_post_title: '%title% %sep% %sitename%' } );
+				// Rank Math keeps its options when uninstalled: TPI-10 leaves "Capitalize titles" on.
+				mergeOption( 'rank-math-options-titles', { capitalize_titles: 'off', title_separator: '»', pt_post_title: '%title% %sep% %sitename%' } );
 				setOption( 'blogname', 'Shop' );
 				const id = makePost( { post_name: 'yarn-guide', post_title: 'Yarn guide', meta: { rank_math_description: 'Hand-made wool.' } } );
 				dict( FR, [
@@ -331,6 +332,8 @@ test.describe( 'TP-IMPORT', () => {
 		} );
 
 		test.fixme( 'TPI-10 @seo imported Rank Math titles and descriptions print literally', async ( { page } ) => {
+			// Installs Rank Math from wordpress.org, then renders seven pages: longer than the default 30 s.
+			test.slow();
 			seoActivate( 'rankmath' );
 			try {
 				mergeOption( 'rank-math-options-titles', { capitalize_titles: 'on', title_separator: '|', pt_post_title: '%title% %sep% %sitename%' } );
@@ -463,9 +466,12 @@ test.describe( 'TP-IMPORT', () => {
 			expect( await response.text() ).toContain( 'Bienvenue' );
 
 			polylang( { redirect_lang: 0 } );
+			// Polylang's options object stores it as false: compare with what is stored before plan.
+			const off = getOption< Record< string, unknown > >( 'polylang' )?.value.redirect_lang;
+			expect( off, 'fixture: redirect_lang is off' ).toBeFalsy();
 			const plan = cmd( 'plan' );
 			expect( plan.out ).toContain( 'redirect_lang' );
-			expect( getOption< Record< string, unknown > >( 'polylang' )?.value.redirect_lang, 'Polylang options are never changed' ).toBe( 0 );
+			expect( getOption< Record< string, unknown > >( 'polylang' )?.value.redirect_lang, 'Polylang options are never changed' ).toBe( off );
 		} );
 
 		test.fixme( 'TPI-15 translated bases go to SLUG, existing entries are kept, rules are flushed once', async ( { request } ) => {
@@ -479,7 +485,8 @@ test.describe( 'TP-IMPORT', () => {
 			const bases = getOption< { slug: { bases: Record< string, Record< string, string > > } } >( 'cfpll_settings' )?.value.slug.bases;
 			expect( bases?.[ 'taxonomy:category' ] ).toEqual( { fr: 'categorie' } );
 			expect( bases?.[ 'taxonomy:post_tag' ], 'existing entries are kept' ).toEqual( { fr: 'etiquette' } );
-			expect( getOption< number >( 'cfpll_e2e_tpi_rewrites' )?.value, 'rewrite rules generated once' ).toBe( 1 );
+			// Options come back as strings ("1").
+			expect( Number( getOption< number | string >( 'cfpll_e2e_tpi_rewrites' )?.value ), 'rewrite rules generated once' ).toBe( 1 );
 		} );
 
 		test.fixme( 'TPI-15 with SLUG off, plan lists the translated bases as URL changes', () => {
@@ -625,7 +632,7 @@ test.describe( 'TP-IMPORT', () => {
 			}
 
 			expect( checksum( 'wp' ), 'no side effects' ).toBe( before );
-			const swapped = wp( `--require=${ PLUGIN_DIR }/${ context }`, 'option', 'get', 'active_plugins', '--format=json' );
+			const swapped = wp( `--require=${ PLUGIN_DIR }/${ context }`, 'option', 'get', 'active_plugins', '--format=var_export' ); // JSON would escape the slashes.
 			expect( swapped.out, 'Control: run through WP-CLI, it swaps the plugins' ).toContain( 'translatepress-multilingual/index.php' );
 			expect( swapped.out ).not.toContain( 'polylang/polylang.php' );
 		} );
