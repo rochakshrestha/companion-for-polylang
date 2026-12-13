@@ -54,7 +54,6 @@ class TpImportContentTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider fixtures
 	 * @spec TPI-05
-	 * @group pending
 	 *
 	 * @param string $name Fixture.
 	 */
@@ -88,7 +87,6 @@ class TpImportContentTest extends WP_UnitTestCase {
 	 * names are translated as text.
 	 *
 	 * @spec TPI-06
-	 * @group pending
 	 */
 	public function test_a_straight_apostrophe_title_matches_the_rendered_key(): void {
 		TpImportFakes::dict(

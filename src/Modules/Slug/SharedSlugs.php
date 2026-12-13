@@ -332,6 +332,9 @@ final class SharedSlugs {
 		$vars     = $query->query_vars;
 		$taxonomy = $this->updating_term['taxonomy'];
 		$slug     = $vars['slug'] ?? '';
+		if ( is_array( $slug ) && 1 === count( $slug ) ) {
+			$slug = reset( $slug ); // WP_Term_Query has made `slug` a list by the time this filter runs.
+		}
 		if ( array( $taxonomy ) !== array_values( (array) ( $vars['taxonomy'] ?? array() ) ) || ! is_string( $slug ) || '' === $slug || 1 !== (int) ( $vars['number'] ?? 0 ) ) {
 			return $terms;
 		}

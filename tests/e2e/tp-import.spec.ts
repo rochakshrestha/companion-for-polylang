@@ -99,7 +99,7 @@ test.describe( 'TP-IMPORT', () => {
 	} );
 
 	test.describe( 'Preflight', () => {
-		test.fixme( 'TPI-01 plan lists languages, counts and blocking problems, and writes nothing', () => {
+		test( 'TPI-01 plan lists languages, counts and blocking problems, and writes nothing', () => {
 			dict( FR, [ { original: 'About us', translated: 'À propos' } ] );
 			polylang( { sync: [ 'taxonomies', 'post_meta' ] } );
 			const before = checksum( 'wp' );
@@ -117,7 +117,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( checksum( 'wp' ), 'no row written' ).toBe( before );
 		} );
 
-		test.fixme( 'TPI-01 plan counts the slug translations per type when the slug tables exist', () => {
+		test( 'TPI-01 plan counts the slug translations per type when the slug tables exist', () => {
 			slugs( [
 				{ original: 'about-us', type: 'post', language: FR, translated: 'a-propos' },
 				{ original: 'our-story', type: 'post', language: FR, translated: 'notre-histoire' },
@@ -133,7 +133,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( checksum( 'wp' ) ).toBe( before );
 		} );
 
-		test.fixme( 'TPI-02 run stops when a TranslatePress language has no matching Polylang language', () => {
+		test( 'TPI-02 run stops when a TranslatePress language has no matching Polylang language', () => {
 			trpSettings( { 'url-slugs': { ne_NP: 'np' } } );
 			const before = checksum( 'wp' );
 
@@ -148,7 +148,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( cmd( 'run' ).code, 'Control: with matching slugs, run succeeds' ).toBe( 0 );
 		} );
 
-		test.fixme( 'TPI-03 run stops while Polylang syncs custom fields, unless --no-meta', () => {
+		test( 'TPI-03 run stops while Polylang syncs custom fields, unless --no-meta', () => {
 			dict( FR, [ { original: 'About us', translated: 'À propos' } ] );
 			polylang( { sync: [ 'taxonomies', 'post_meta' ] } );
 			const before = checksum( 'wp' );
@@ -165,7 +165,7 @@ test.describe( 'TP-IMPORT', () => {
 	} );
 
 	test.describe( 'Posts and pages', () => {
-		test.fixme( 'TPI-04 a translated page keeps the source fields, its parent and its terms', () => {
+		test( 'TPI-04 a translated page keeps the source fields, its parent and its terms', () => {
 			dict( FR, [
 				{ original: 'About us', translated: 'À propos' },
 				{ original: 'Company', translated: 'Entreprise' },
@@ -195,7 +195,7 @@ test.describe( 'TP-IMPORT', () => {
 		} );
 
 		for ( const name of [ 'paragraphs', 'texturized', 'blocks', 'inline-markup', 'untranslated', 'nbsp-trailing', 'classic', 'multibyte', 'typographic-quotes' ] ) {
-			test.fixme( `TPI-05 fixture ${ name }: translated text nodes, markup byte-identical`, () => {
+			test( `TPI-05 fixture ${ name }: translated text nodes, markup byte-identical`, () => {
 				const f = fixture( name );
 				const id = makePost( { post_name: `tpi-fixture-${ name }`, post_title: `Fixture ${ name }`, post_content: f.input } );
 				dict( FR, [ ...f.dictionary, { original: `Fixture ${ name }`, translated: `Fixture ${ name } FR` } ] );
@@ -206,7 +206,7 @@ test.describe( 'TP-IMPORT', () => {
 			} );
 		}
 
-		test.fixme( 'TPI-05 post_excerpt is translated like the content', () => {
+		test( 'TPI-05 post_excerpt is translated like the content', () => {
 			const id = makePost( { post_name: 'tpi-excerpt', post_title: 'Excerpt', post_excerpt: 'Soft wool, spun by hand.' } );
 			dict( FR, [
 				{ original: 'Excerpt', translated: 'Extrait' },
@@ -218,7 +218,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( getPost( frPost( id ) ).post_excerpt ).toBe( 'Laine douce, filée à la main.' );
 		} );
 
-		test.fixme( 'TPI-06 titles match the dictionary through wptexturize, and typographic quotes are kept', () => {
+		test( 'TPI-06 titles match the dictionary through wptexturize, and typographic quotes are kept', () => {
 			const knitters = makePost( { post_name: 'knitters', post_title: "We're knitters" } );
 			const yarn = makePost( { post_name: 'yarn', post_title: 'Our yarn' } );
 			dict( FR, [
@@ -233,7 +233,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( getPost( frPost( yarn ) ).post_title ).toBe( '„Notre fil“' );
 		} );
 
-		test.fixme( 'TPI-07 ACF values are imported in their stored format; other custom fields are copied', () => {
+		test( 'TPI-07 ACF values are imported in their stored format; other custom fields are copied', () => {
 			wpCli( 'plugin', 'activate', 'secure-custom-fields' );
 			mu( 'acf', true );
 			try {
@@ -274,7 +274,7 @@ test.describe( 'TP-IMPORT', () => {
 			}
 		} );
 
-		test.fixme( 'TPI-08 @seo Rank Math title and description are imported as literals', () => {
+		test( 'TPI-08 @seo Rank Math title and description are imported as literals', () => {
 			seoActivate( 'rankmath' );
 			try {
 				// Rank Math keeps its options when uninstalled: TPI-10 leaves "Capitalize titles" on.
@@ -297,7 +297,7 @@ test.describe( 'TP-IMPORT', () => {
 			}
 		} );
 
-		test.fixme( 'TPI-08 @seo Yoast SEO title and description are imported as literals', () => {
+		test( 'TPI-08 @seo Yoast SEO title and description are imported as literals', () => {
 			seoActivate( 'yoast' );
 			try {
 				mergeOption( 'wpseo_titles', { separator: 'sc-raquo', 'title-post': '%%title%% %%sep%% %%sitename%%' } );
@@ -319,7 +319,7 @@ test.describe( 'TP-IMPORT', () => {
 			}
 		} );
 
-		test.fixme( 'TPI-09 a field without a translation keeps the English value and is counted as a miss', () => {
+		test( 'TPI-09 a field without a translation keeps the English value and is counted as a miss', () => {
 			dict( FR, [ { original: 'Our story', translated: 'Notre histoire' } ] );
 
 			const out = run( `--ids=${ ids.story }` );
@@ -331,7 +331,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( out ).toContain( String( ids.story ) );
 		} );
 
-		test.fixme( 'TPI-10 @seo imported Rank Math titles and descriptions print literally', async ( { page } ) => {
+		test( 'TPI-10 @seo imported Rank Math titles and descriptions print literally', async ( { page } ) => {
 			// Installs Rank Math from wordpress.org, then renders seven pages: longer than the default 30 s.
 			test.slow();
 			seoActivate( 'rankmath' );
@@ -373,7 +373,7 @@ test.describe( 'TP-IMPORT', () => {
 	} );
 
 	test.describe( 'Terms', () => {
-		test.fixme( 'TPI-11 a category gets its TranslatePress slug, name and French parent', () => {
+		test( 'TPI-11 a category gets its TranslatePress slug, name and French parent', () => {
 			slugs( [
 				{ original: 'raw-materials', type: 'term', language: FR, translated: 'matieres-premieres' },
 				{ original: 'materials', type: 'term', language: FR, translated: 'materiaux' },
@@ -393,7 +393,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( fr.parent, 'the French parent' ).toBe( translationOf( 'term', ids.materials, 'fr' ) );
 		} );
 
-		test.fixme( 'TPI-11 a term Polylang already created is reused and renamed', () => {
+		test( 'TPI-11 a term Polylang already created is reused and renamed', () => {
 			const existing = makeTerm( { taxonomy: 'category', name: 'Raw materials', slug: 'raw-materials-fr', lang: 'fr' } );
 			link( 'term', { en: ids.raw, fr: existing } );
 			slugs( [ { original: 'raw-materials', type: 'term', language: FR, translated: 'matieres-premieres' } ] );
@@ -407,7 +407,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( fr.name ).toBe( 'Matières premières' );
 		} );
 
-		test.fixme( 'TPI-11 without a TranslatePress slug and with share_slugs off, the term gets the -fr slug, listed by plan', () => {
+		test( 'TPI-11 without a TranslatePress slug and with share_slugs off, the term gets the -fr slug, listed by plan', () => {
 			settings( { slug: { share_slugs: false } } );
 			dict( FR, [ { original: 'Raw materials', translated: 'Matières premières' } ] );
 
@@ -422,7 +422,7 @@ test.describe( 'TP-IMPORT', () => {
 	} );
 
 	test.describe( 'Slugs and URLs', () => {
-		test.fixme( 'TPI-12 @seo a slug over 200 bytes keeps the source slug and its old address answers 301', async ( { request } ) => {
+		test( 'TPI-12 @seo a slug over 200 bytes keeps the source slug and its old address answers 301', async ( { request } ) => {
 			const long = `${ 'é'.repeat( 30 ) }-chaise-longue-en-laine`;
 			const encoded = encodeURIComponent( long ).toLowerCase();
 			expect( encoded.length, 'fixture: over 200 bytes' ).toBeGreaterThan( 200 );
@@ -439,7 +439,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( response.headers().location ).toBe( fr.permalink );
 		} );
 
-		test.fixme( 'TPI-13 @seo the translated pagination word is stored and answers 301', async ( { request } ) => {
+		test( 'TPI-13 @seo the translated pagination word is stored and answers 301', async ( { request } ) => {
 			slugs( [
 				{ original: 'page', type: 'other', language: FR, translated: 'pagina' },
 				{ original: 'page', type: 'other', language: NE, translated: 'prishtha' },
@@ -453,7 +453,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( path( response.headers().location ?? '' ) ).toBe( '/fr/blog/page/2/?x=1' );
 		} );
 
-		test.fixme( 'TPI-14 @seo the French front page answers at /fr/, and plan blocks while redirect_lang is off', async ( { request } ) => {
+		test( 'TPI-14 @seo the French front page answers at /fr/, and plan blocks while redirect_lang is off', async ( { request } ) => {
 			dict( FR, [
 				{ original: 'Home', translated: 'Accueil' },
 				{ original: 'Welcome', translated: 'Bienvenue' },
@@ -474,7 +474,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( getOption< Record< string, unknown > >( 'polylang' )?.value.redirect_lang, 'Polylang options are never changed' ).toBe( off );
 		} );
 
-		test.fixme( 'TPI-15 translated bases go to SLUG, existing entries are kept, rules are flushed once', async ( { request } ) => {
+		test( 'TPI-15 translated bases go to SLUG, existing entries are kept, rules are flushed once', async ( { request } ) => {
 			settings( { slug: { bases: { 'taxonomy:post_tag': { fr: 'etiquette' } } } } );
 			slugs( [ { original: 'category', type: 'taxonomy', language: FR, translated: 'categorie' } ] );
 			await request.get( '/' ); // Builds the rewrite rules before counting.
@@ -489,7 +489,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( Number( getOption< number | string >( 'cfpll_e2e_tpi_rewrites' )?.value ), 'rewrite rules generated once' ).toBe( 1 );
 		} );
 
-		test.fixme( 'TPI-15 with SLUG off, plan lists the translated bases as URL changes', () => {
+		test( 'TPI-15 with SLUG off, plan lists the translated bases as URL changes', () => {
 			settings( { modules: { slug: false } } );
 			slugs( [ { original: 'category', type: 'taxonomy', language: FR, translated: 'categorie' } ] );
 
@@ -499,7 +499,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( plan.out ).toContain( 'categorie' );
 		} );
 
-		test.fixme( 'TPI-16 a slug used by another language is shared with share_slugs on', () => {
+		test( 'TPI-16 a slug used by another language is shared with share_slugs on', () => {
 			const english = makePost( { post_name: 'laine', post_title: 'Laine yarn' } );
 			slugs( [ { original: 'our-story', type: 'post', language: FR, translated: 'laine' } ] );
 			dict( FR, [ { original: 'Our story', translated: 'Notre histoire' } ] );
@@ -510,7 +510,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( getPost( english ).post_name ).toBe( 'laine' );
 		} );
 
-		test.fixme( 'TPI-16 with share_slugs off, the slug is made unique and the old address answers 301', async ( { request } ) => {
+		test( 'TPI-16 with share_slugs off, the slug is made unique and the old address answers 301', async ( { request } ) => {
 			settings( { slug: { share_slugs: false } } );
 			makePost( { post_name: 'laine', post_title: 'Laine yarn' } );
 			slugs( [ { original: 'our-story', type: 'post', language: FR, translated: 'laine' } ] );
@@ -526,7 +526,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( response.headers().location ).toBe( fr.permalink );
 		} );
 
-		test.fixme( 'TPI-17 @seo hreflang_regions adds the region variants to the one hreflang set', async ( { page } ) => {
+		test( 'TPI-17 @seo hreflang_regions adds the region variants to the one hreflang set', async ( { page } ) => {
 			settings( { tpi: { hreflang_regions: true }, slug: { x_default: 'default_language' } } );
 			dict( FR, [ { original: 'About us', translated: 'À propos' }, { original: 'Company', translated: 'Entreprise' } ] );
 			dict( NE, [ { original: 'About us', translated: 'हाम्रो बारेमा' }, { original: 'Company', translated: 'कम्पनी' } ] );
@@ -553,7 +553,7 @@ test.describe( 'TP-IMPORT', () => {
 	} );
 
 	test.describe( 'Re-runs, undo, verify', () => {
-		test.fixme( 'TPI-18 a second run updates in place and skips translations edited since', async () => {
+		test( 'TPI-18 a second run updates in place and skips translations edited since', async () => {
 			dict( FR, [ { original: 'About us', translated: 'À propos' } ] );
 			run();
 			const fr = frPost( ids.about );
@@ -577,7 +577,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( getPost( fr ).post_title ).toBe( 'Qui sommes-nous' );
 		} );
 
-		test.fixme( 'TPI-19 undo removes only what the run created', () => {
+		test( 'TPI-19 undo removes only what the run created', () => {
 			const manual = makePost( { post_name: 'notre-histoire-manuelle', post_title: 'Notre histoire (manuelle)', lang: 'fr' } );
 			link( 'post', { en: ids.story, fr: manual } );
 			dict( FR, [
@@ -602,7 +602,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( checksum( 'trp' ), "TranslatePress's data is unchanged" ).toBe( trp );
 		} );
 
-		test.fixme( 'TPI-20 @seo verify passes when the pages match and prints each difference', () => {
+		test( 'TPI-20 @seo verify passes when the pages match and prints each difference', () => {
 			dict( FR, [ { original: 'About us', translated: 'À propos' }, { original: 'Company', translated: 'Entreprise' } ] );
 			run();
 
@@ -620,7 +620,7 @@ test.describe( 'TP-IMPORT', () => {
 	} );
 
 	test.describe( 'Safety, coexistence, cost', () => {
-		test.fixme( 'TPI-21 @security a direct request for a module file ends without output or side effects', async ( { request } ) => {
+		test( 'TPI-21 @security a direct request for a module file ends without output or side effects', async ( { request } ) => {
 			const files = moduleFiles();
 			const context = files.find( ( f ) => f.endsWith( '/tp-context.php' ) );
 			expect( context, 'tp-context.php exists' ).toBeDefined();
@@ -637,7 +637,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( swapped.out ).not.toContain( 'polylang/polylang.php' );
 		} );
 
-		test.fixme( 'TPI-22 @coexistence write commands stop while TranslatePress is active next to Polylang', () => {
+		test( 'TPI-22 @coexistence write commands stop while TranslatePress is active next to Polylang', () => {
 			dict( FR, [ { original: 'About us', translated: 'À propos' } ] );
 			mu( 'tp_active', true );
 			try {
@@ -654,7 +654,7 @@ test.describe( 'TP-IMPORT', () => {
 			frPost( ids.about );
 		} );
 
-		test.fixme( "TPI-22 @coexistence a run leaves TranslatePress's tables and settings byte-identical", () => {
+		test( "TPI-22 @coexistence a run leaves TranslatePress's tables and settings byte-identical", () => {
 			dict( FR, [ { original: 'About us', translated: 'À propos' }, { original: 'Raw materials', translated: 'Matières premières' } ] );
 			slugs( [ { original: 'about-us', type: 'post', language: FR, translated: 'a-propos' }, { original: 'page', type: 'other', language: FR, translated: 'pagina' } ] );
 			const before = checksum( 'trp' );
@@ -665,7 +665,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( checksum( 'trp' ) ).toBe( before );
 		} );
 
-		test.fixme( 'TPI-23 @coexistence with POLYLANG_PRO defined the import runs and plan lists what SLUG cannot keep', () => {
+		test( 'TPI-23 @coexistence with POLYLANG_PRO defined the import runs and plan lists what SLUG cannot keep', () => {
 			slugs( [ { original: 'category', type: 'taxonomy', language: FR, translated: 'categorie' } ] );
 			dict( FR, [ { original: 'Our story', translated: 'Notre histoire' } ] );
 			mu( 'pro', true );
@@ -682,7 +682,7 @@ test.describe( 'TP-IMPORT', () => {
 			}
 		} );
 
-		test.fixme( 'TPI-24 @performance the pagination option is autoloaded and under 1 KB', () => {
+		test( 'TPI-24 @performance the pagination option is autoloaded and under 1 KB', () => {
 			slugs( [
 				{ original: 'page', type: 'other', language: FR, translated: 'pagina' },
 				{ original: 'page', type: 'other', language: NE, translated: 'prishtha' },

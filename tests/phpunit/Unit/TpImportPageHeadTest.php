@@ -22,7 +22,6 @@ class TpImportPageHeadTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-20
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_verify_reads_the_printed_head_fields(): void {
 		$html = <<<'HTML'
@@ -68,7 +67,6 @@ HTML;
 	 *
 	 * @spec TPI-20
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_a_page_without_head_fields_reads_empty(): void {
 		$head = Renderer::head( '<html><body><p>Nothing</p></body></html>' );
