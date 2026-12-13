@@ -1,4 +1,4 @@
-# TranslatePress import: bundles, ACF sub-fields, misses, page chrome, verify (TPI-25 to TPI-38)
+# TranslatePress import: bundles, ACF sub-fields, misses, page chrome, verify (TPI-25 to TPI-39)
 
 Status: draft
 
@@ -62,7 +62,7 @@ Added to `wp cfpll tp-import`:
 
 - `export --file=<path> [--post_type=…] [--ids=…] [--status=…]`: on a site that has TranslatePress's data, computes everything `run` would write and writes it to a bundle file. Writes nothing to the database.
 - `apply <file> [--overwrite-edited] [--dry-run]`: on any site with Companion and Polylang, applies a bundle. TranslatePress need not be installed.
-- `export-strings --dir=<path>`: see Open question 3.
+- `export-strings --dir=<path>`: on a site that has TranslatePress's data, writes the page-chrome strings of TPI-36 as plain pairs (TPI-39). Writes nothing to the database.
 - `run`, `export` and `apply` take `--misses=<file.csv>` (TPI-35). `verify` takes `--strict` (TPI-37).
 
 ## Acceptance criteria
@@ -121,6 +121,8 @@ Fixtures: those of `tp-import.md`. Where ACF is needed: SCF active with the fiel
 **Page chrome**
 - **TPI-36** Given dictionary rows of status 1, 2 or 3 whose original text appears in no rendered field of any post in the run's scope (a footer line, a menu label), and translated gettext rows, when `plan` runs, then it prints per language the number of such dictionary rows and of gettext rows, under "page chrome and theme strings, not imported". The import still writes none of them; menus, template parts, patterns and theme strings stay a non-goal (`tp-import.md`).
 
+- **TPI-39** [security] Given the dictionary and gettext rows of TPI-36 for fr and ne, when `export-strings --dir=out` runs, then it exits 0 and writes `out/fr_FR.php` and `out/ne_NP.php`, mode `0600`, each a PHP file that only returns an array of original → translation, holding exactly the rows `plan` counts for that language. Strings are written with `var_export()`, so a translation containing `'`, `\`, `?>` or `<?php` reads back unchanged with `include` and runs no code. No row in the database and no `trp_*` table changes. Given `--dir` does not exist or is not writable, it exits 1 and writes nothing. Numbered strings are written as they are, not folded into patterns. The import never reads these files.
+
 **verify**
 - **TPI-37** Given a translated URL whose TranslatePress and Polylang titles differ only in typography (`'` and `’`, `"` and `“”` or `„“`, `-` and `–` or `—`, `...` and `…`, a space and a non-breaking space), when `verify` runs, then the difference is printed under "typography" and not counted. `verify` exits 0 when only typography differs. With `--strict` it counts them and exits 1. Any other difference in the same value is counted as before (TPI-20).
 - **TPI-38** [seo] Given an imported post whose rendered `<title>`, meta description, `og:title` or `og:description` contains an unreplaced variable (`%date%`, `%sep%` or Yoast's `%%sitename%%`), when `verify` runs, then it prints a difference naming the URL, the value and the variable, and exits 1. It does so even when the TranslatePress version printed the same text. A literal percent sign (`5% mérinos`) is not a variable. Control: the same post with the variable replaced passes.
@@ -145,7 +147,8 @@ None beyond `tp-import.md`'s. TPI-33 uses one ACF field group, created in the te
 - Matching posts between two sites by slug or GUID when their IDs differ.
 - Importing the page-chrome strings of TPI-36 (a separate string-translation feature, Phase 2).
 - `verify` on production without a shell. Run it on the copy after `apply`-ing the bundle there too, or use HEALTH.
-- A pairing fallback that recovers misses from rendered pages, unless Open question 2 adds it.
+- A pairing fallback that recovers misses from rendered pages (Open question 2).
+- Folding numbered strings into printf patterns (`Step 1`, `Step 2` → `Step %d`) in `export-strings` (Open question 3).
 
 ## Open questions (answer before approval)
 Whoever works on this spec records each answer here, under its question, as `Answer (owner, YYYY-MM-DD): …`, changes the criteria the answer affects in the same PR, and ticks the matching box in the PR description. The owner approves only once every question has an answer.
@@ -155,12 +158,16 @@ Whoever works on this spec records each answer here, under its question, as `Ans
    - (b) **Change TPI-21 and the non-goal in `tp-import.md`**, and the TPI-21 test in #101 (a protected-path change), and put the screen in the `tpi` module.
 
    Recommendation: (a). It changes no approved text and no test, and keeps the web entry point off unless asked for.
+   Answer (owner, 2026-12-13): (a), the recommendation. A separate `tpi_bundle` module, off by default; TPI-21, its test in #101 and `tp-import.md`'s non-goal stay as written. TPI-29 to TPI-32 stay as drafted.
 2. **Recovering misses from rendered pages.** On the live site, one multi-paragraph field was missed by `translate_page()` and recovered by pairing the rendered English page with TranslatePress's `/fr/` page. Should `run` try that pairing for each miss (rendering every page twice in the TranslatePress context, and matching text nodes by position)? Or should it only list misses (TPI-35)? Recommendation: only list them in this version. Pairing by position is a heuristic that can put the wrong text into a field silently; the miss list makes each one a small hand fix.
+   Answer (owner, 2026-12-13): Only list them, the recommendation. TPI-35 stays as written; no pairing fallback in this version (Non-goals).
 3. **Exporting page-chrome strings.** TPI-36 only counts them. Should a command `export-strings --dir=<path>` also write them, one `<locale>.php` file per language returning `original => translation`, for a theme or plugin to use until the Phase 2 string import exists? Should it fold numbered variants into printf patterns (`Step 1`, `Step 2` → `Step %d`)? Recommendation: export the plain pairs, without folding. Folding is a guess about the theme's code. If the answer is no, drop the command from "Commands".
+   Answer (owner, 2026-12-13): Export the plain pairs, without folding, the recommendation. Added as TPI-39; the command is in "Commands".
 4. **IDs in imported content.** TPI-34 maps IDs in `post_content` by applying Companion's `cfpll_duplicate_field` filter once, so ACF and BLK map their blocks when they are on. TPI-05's fixtures run with both off, so they are unaffected. Two choices:
    - Keep that, or map only ACF meta? Recommendation: keep it. A translated page whose navigation and ACF blocks point at English posts is the same bug as an English image in a French field.
    - DUP's own replacements (`core/block` refs to translated synced patterns, `wp-image-N` classes) happen in DUP before that filter, so the final pass would not do them. Add them, or leave them to a later spec? Recommendation: leave them out of this version. They change markup TPI-05 pins as byte-identical, and the live site's synced patterns are page chrome (TPI-36).
+   Answer (owner, 2026-12-13): Both recommendations: keep the `cfpll_duplicate_field` pass, and leave DUP's own replacements out of this version. TPI-34 stays as written.
 
 ## Before approval
 - [ ] Pin the SCF functions and filter in "Third-party code used" with file paths and line numbers, as `tp-import.md` does for Rank Math and Yoast.
-- [ ] Answer the open questions.
+- [x] Answer the open questions.
