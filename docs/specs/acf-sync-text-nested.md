@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-13. The owner approved the spec text in the task, as opened in PR #126, and chose answer A to the open question (recorded under "Owner decision (2026-12-13)"). The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 <!-- An amendment to docs/specs/acf-sync-text.md, which is implemented. It is a separate file so that
 spec stays `implemented` while this part goes through its own spec, tests and code PRs (the
 acf-layout-meta.md precedent). Issues #124 and #125. -->
@@ -63,7 +65,7 @@ group are unchanged.
    the groups that apply to the source, followed through sub-field names. New: when this finds nothing
    and `_K` on the target holds a field key, that field.
 2. **ACF key.** `K` is an ACF key when rule 1 finds a field; or when `_K` on the source or the target
-   holds a field key that ACF cannot find (owner question 1); or, as in 1.3.0, when its name is, or
+   holds a field key that ACF cannot find (owner decision 1); or, as in 1.3.0, when its name is, or
    starts with `<name>_` of, a top-level field of the groups that apply to the source (the longest such
    name), even though rule 1 found no field (an ambiguous name, ACF-13 rule 3). Any other key is not ACF
    and is unchanged (ACF-33).
@@ -146,7 +148,7 @@ reference resolves needs no field group lookup.
 | A seamless clone of a group that holds a repeater with text | Rule 1 finds the original sub-field through the stored reference, and rule 3 follows the original's path, so ACF-35 applies. No test. |
 | A group-display clone with `prefix_name` on, value without a reference on either post | Resolved only once ACF-18 (`acf-gallery-clone-options.md`) is implemented; until then not ACF by rule 2, unchanged. |
 | `_K` holds a field key on the target only (the source value was written with `update_post_meta()`) | ACF by rule 1, resolved through the target's reference. |
-| `_K` holds a field key of a deleted field on either post | See owner question 1. |
+| `_K` holds a field key of a deleted field on either post | ACF of unknown type: treated as text and kept (rule 5, owner decision 1). |
 | A key under a top-level field of an applying group that rule 1 cannot resolve (no reference on either post, or an ambiguous name) | As in 1.3.0: ACF by name (rule 2), kept as text, or as a row position when that top-level field is a rows field with text. |
 | The field group is deleted, and no reference is on either post | Not ACF (rule 2): unchanged, as in 1.3.0. |
 | `text_sync` `'polylang'`, module off, or neither ACF nor SCF active | Unchanged (ACF-33). |
@@ -156,11 +158,11 @@ reference resolves needs no field group lookup.
 - Protecting term meta, options pages or user meta (out of scope, as in `acf.md`).
 - Changing how ACF-13 maps IDs: rule 1's new target-reference step is used only to decide what is kept.
 
-## Open questions
+## Owner decision (2026-12-13)
 1. **A reference to a field ACF cannot find.** `_K` holds a field key, but the field was deleted (or
    its local group is no longer registered). (A) The key is ACF of unknown type, treated as text and
    kept, as the existing edge case "A text field whose type cannot be resolved" does for a field that
-   cannot be resolved. (B) Not ACF: it syncs. **Recommendation: A.** A
+   cannot be resolved. (B) Not ACF: it syncs. **Recommendation (chosen): A.** A
    reference is the only sign ACF leaves that a value is a field, and the spec's rule is that an ACF key
    of unknown type never overwrites a translation. The data of a deleted field is no longer shown, so
    keeping it costs nothing on the site.
