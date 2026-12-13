@@ -52,3 +52,16 @@ The tables below are **created and written by TranslatePress's SEO Pack add-on**
 | Fact | Where (3.4.2) |
 |---|---|
 | `TRP_Translation_Render::translate_page( $output )` translates a rendered HTML string for the current TranslatePress language, the way the front end does. It returns the input unchanged when the filter `trp_stop_translating_page` returns true. | `includes/class-translation-render.php:558-561` |
+| `trp_translate( $content, $language = null, $prevent_over_translation = true )`: TranslatePress's helper for third parties. It sets `$TRP_LANGUAGE` to `$language` (a locale), runs `translate_page()`, and restores the language. With `$prevent_over_translation` false the result is not wrapped. The import calls it with `false` for each piece of content it translates. | `includes/functions.php:923-943` |
+| `translate_page()` adds every string it sees without a translation to the dictionary, through `process_strings()`, unless the filter `trp_allow_string_saving` returns false. The import returns false on that filter and also runs in a database transaction it rolls back, so TranslatePress's tables stay byte-identical (TPI-22). | `includes/class-translation-render.php:2069`, `:2293-2297` |
+
+## Front end in a WP-CLI process
+
+`verify` (TPI-20) renders a translated URL in the TranslatePress context with WP-CLI's `--url`, which sets the request URI the way a front-end request would.
+
+| Fact | Where (3.4.2) |
+|---|---|
+| Class `TRP_Translate_Press`: defined only when TranslatePress is loaded. The import treats `class_exists( 'TRP_Translate_Press', false )` in a Polylang process as "TranslatePress is active next to Polylang" (TPI-22). | `class-translate-press.php:12` |
+| The language of a request comes from its URL: `TRP_Language_Switcher` sets `$TRP_LANGUAGE` from `get_lang_from_url_string()` in its constructor | `includes/class-language-switcher.php:28-35`, `:49-67`; `includes/class-url-converter.php:867` |
+| TranslatePress starts its output buffer on `init` at priority 0, so in a WP-CLI process it also wraps the command's own output. The TranslatePress context therefore writes its results to a file, never to standard output. The buffer's callback is `translate_page()` for a translation language and `render_default_language()` for the default one. | `class-translate-press.php:465`; `includes/class-translation-render.php:38-57` |
+| `<html lang>` and the hreflang links come from TranslatePress's URL converter: the `language_attributes` filter and `wp_head` | `class-translate-press.php:518-519` |
