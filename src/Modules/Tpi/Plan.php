@@ -1,0 +1,568 @@
+<?php
+/**
+ * What an import would do: languages, scope, blocking problems and URL changes.
+ *
+ * @package CompanionForPolylang
+ */
+
+namespace CompanionForPolylang\Modules\Tpi;
+
+use CompanionForPolylang\Compat\TranslatePress\Adapter as TranslatePress;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Polylang\Adapter;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Reads the site, Polylang and TranslatePress's settings and slug tables, and writes nothing. `plan`
+ * prints it (TPI-01); `run` stops on its blocking problems (TPI-02, TPI-03, TPI-14, TPI-22).
+ */
+final class Plan {
+
+	/**
+	 * Statuses imported by default.
+	 */
+	private const STATUSES = array( 'publish', 'private', 'future' );
+
+	/**
+	 * Polylang.
+	 *
+	 * @var Adapter
+	 */
+	public Adapter $polylang;
+
+	/**
+	 * TranslatePress default locale.
+	 *
+	 * @var string
+	 */
+	public string $default = '';
+
+	/**
+	 * Translation locale => Polylang language slug, for every locale that matches.
+	 *
+	 * @var array<string, string>
+	 */
+	public array $locales = array();
+
+	/**
+	 * TranslatePress locale => its URL slug.
+	 *
+	 * @var array<string, string>
+	 */
+	public array $tp_slugs = array();
+
+	/**
+	 * Whether TranslatePress's default language also has a URL prefix.
+	 *
+	 * @var bool
+	 */
+	public bool $default_subdirectory = false;
+
+	/**
+	 * Problems that stop `run`.
+	 *
+	 * @var list<string>
+	 */
+	public array $problems = array();
+
+	/**
+	 * Addresses that will change.
+	 *
+	 * @var list<string>
+	 */
+	public array $url_changes = array();
+
+	/**
+	 * Settings worth changing.
+	 *
+	 * @var list<string>
+	 */
+	public array $recommendations = array();
+
+	/**
+	 * Source post IDs, in the default language.
+	 *
+	 * @var list<int>
+	 */
+	public array $posts = array();
+
+	/**
+	 * Source term IDs, in the default language, parents first.
+	 *
+	 * @var list<int>
+	 */
+	public array $terms = array();
+
+	/**
+	 * Whether the slug tables exist.
+	 *
+	 * @var bool
+	 */
+	public bool $has_slug_tables = false;
+
+	/**
+	 * Slug translations: type => original => locale => translated.
+	 *
+	 * @var array<string, array<string, array<string, string>>>
+	 */
+	public array $slugs = array();
+
+	/**
+	 * Translated bases to write to SLUG: `taxonomy:category` => language slug => base.
+	 *
+	 * @var array<string, array<string, string>>
+	 */
+	public array $bases = array();
+
+	/**
+	 * Language slug => TranslatePress's word for `page`.
+	 *
+	 * @var array<string, string>
+	 */
+	public array $pagination = array();
+
+	/**
+	 * Whether translations may share a slug with another language (SLUG-12).
+	 *
+	 * @var bool
+	 */
+	public bool $shared_slugs = false;
+
+	/**
+	 * Whether the SLUG module is on and booted (not switched off by Polylang Pro).
+	 *
+	 * @var bool
+	 */
+	public bool $slug_module = false;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param Adapter              $polylang Polylang.
+	 * @param array<string, mixed> $args     Command arguments.
+	 */
+	public function __construct( Adapter $polylang, array $args ) {
+		$this->polylang = $polylang;
+
+		if ( TranslatePress::loaded() ) {
+			$this->problems[] = __( 'TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first; the import reads its data without it.', 'companion-for-polylang' );
+		}
+
+		$settings = TranslatePress::settings();
+		if ( null === $settings ) {
+			$this->problems[] = __( 'No TranslatePress settings (trp_settings) found: there is nothing to import.', 'companion-for-polylang' );
+			return;
+		}
+		$this->default              = $settings['default'];
+		$this->tp_slugs             = $settings['slugs'];
+		$this->default_subdirectory = $settings['default_subdirectory'];
+
+		$this->check_languages();
+		$this->check_polylang( ! empty( $args['no-meta'] ) || ( array_key_exists( 'meta', $args ) && false === $args['meta'] ) );
+		$this->read_slugs();
+		$this->scope( $args );
+		$this->list_url_changes();
+		$this->recommend();
+	}
+
+	/**
+	 * TPI-02: every TranslatePress language needs a Polylang language with the same locale and slug.
+	 */
+	private function check_languages(): void {
+		$pll_locales = $this->polylang->language_wp_locales();
+		$by_locale   = array_flip( $pll_locales );
+		$default     = $this->polylang->default_language();
+
+		foreach ( $this->tp_slugs as $locale => $slug ) {
+			$pll = $by_locale[ $locale ] ?? null;
+			if ( $locale === $this->default ) {
+				if ( null === $pll || $pll !== $default ) {
+					$this->problems[] = sprintf(
+						/* translators: %s: locale. */
+						__( 'TranslatePress\'s default language %s is not Polylang\'s default language. Make it Polylang\'s default language first.', 'companion-for-polylang' ),
+						$locale
+					);
+				}
+				continue;
+			}
+			if ( null === $pll || $pll !== $slug ) {
+				$this->problems[] = sprintf(
+					/* translators: 1: locale, 2: URL slug, 3: language name, 4: locale, 5: slug, 6: what Polylang has now. */
+					__( 'TranslatePress language %1$s (URL slug %2$s) has no matching Polylang language. Create it in Polylang with name "%3$s", locale %4$s and slug %5$s. %6$s', 'companion-for-polylang' ),
+					$locale,
+					$slug,
+					self::language_name( $locale ),
+					$locale,
+					$slug,
+					null === $pll
+						? __( 'Polylang has no language with this locale.', 'companion-for-polylang' )
+						/* translators: %s: language slug. */
+						: sprintf( __( 'Polylang has it under the slug %s.', 'companion-for-polylang' ), $pll )
+				);
+				continue;
+			}
+			$this->locales[ $locale ] = $pll;
+		}
+	}
+
+	/**
+	 * TPI-03 and TPI-14: Polylang options the import needs. They are only read.
+	 *
+	 * @param bool $no_meta Whether custom fields are left out.
+	 */
+	private function check_polylang( bool $no_meta ): void {
+		if ( ! $no_meta && in_array( 'post_meta', $this->polylang->polylang_sync_keys(), true ) ) {
+			$this->problems[] = __( 'Polylang synchronizes custom fields (the post_meta entry of its "sync" option): it would copy every translated custom field back to all languages. Turn that off in Languages > Settings > Synchronization, or run with --no-meta.', 'companion-for-polylang' );
+		}
+		if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) > 0 && ! $this->polylang->option( 'redirect_lang' ) ) {
+			$this->problems[] = __( 'Polylang\'s redirect_lang option is off ("The front page URL contains the language code instead of the page name"): Polylang would serve the translated front pages at /<language>/<slug>/ while TranslatePress served them at /<language>/. Turn it on in Languages > Settings > URL modifications.', 'companion-for-polylang' );
+		}
+
+		$this->slug_module  = Options::is_module_enabled( 'slug' ) && ! $this->polylang->is_pro();
+		$raw                = Options::raw();
+		$slug               = isset( $raw['slug'] ) && is_array( $raw['slug'] ) ? $raw['slug'] : array();
+		$this->shared_slugs = $this->slug_module && ! empty( $slug['share_slugs'] ) && 1 === (int) $this->polylang->option( 'force_lang' );
+	}
+
+	/**
+	 * Slug translations, by type.
+	 */
+	private function read_slugs(): void {
+		$this->has_slug_tables = TranslatePress::has_slug_tables();
+		foreach ( TranslatePress::slug_translations() as $row ) {
+			$this->slugs[ $row['type'] ][ $row['original'] ][ $row['locale'] ] = strtolower( $row['translated'] );
+		}
+
+		foreach ( $this->slugs['other']['page'] ?? array() as $locale => $word ) {
+			if ( isset( $this->locales[ $locale ] ) && 'page' !== $word && '' !== $word ) {
+				$this->pagination[ $this->locales[ $locale ] ] = $word;
+			}
+		}
+
+		$registered = ( new \CompanionForPolylang\Modules\Slug\Types( $this->polylang ) )->registered_bases();
+		foreach ( array( 'taxonomy', 'post-type-base' ) as $type ) {
+			foreach ( $this->slugs[ $type ] ?? array() as $original => $per_locale ) {
+				$key = $registered[ trim( (string) $original, '/' ) ] ?? null;
+				if ( null === $key ) {
+					continue;
+				}
+				foreach ( $per_locale as $locale => $base ) {
+					if ( isset( $this->locales[ $locale ] ) && $base !== $original ) {
+						$this->bases[ $key ][ $this->locales[ $locale ] ] = sanitize_title( rawurldecode( $base ) );
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Posts and terms to translate.
+	 *
+	 * @param array<string, mixed> $args Command arguments.
+	 */
+	private function scope( array $args ): void {
+		$default = $this->polylang->default_language();
+		if ( null === $default ) {
+			$this->problems[] = __( 'Polylang has no default language.', 'companion-for-polylang' );
+			return;
+		}
+
+		$types = isset( $args['post_type'] ) && is_string( $args['post_type'] ) && '' !== $args['post_type']
+			? array_map( 'trim', explode( ',', $args['post_type'] ) )
+			: array_values( get_post_types( array( 'public' => true ) ) );
+		$types = array_values( array_filter( $types, fn( string $type ): bool => 'attachment' !== $type && post_type_exists( $type ) && $this->polylang->is_translated_post_type( $type ) ) );
+
+		$statuses = isset( $args['status'] ) && is_string( $args['status'] ) && '' !== $args['status']
+			? array_map( 'trim', explode( ',', $args['status'] ) )
+			: self::STATUSES;
+
+		$query = array(
+			'post_type'        => $types,
+			'post_status'      => $statuses,
+			'posts_per_page'   => -1,
+			'fields'           => 'ids',
+			'orderby'          => 'ID',
+			'order'            => 'ASC',
+			'suppress_filters' => true,
+			'lang'             => '',
+			'no_found_rows'    => true,
+		);
+		if ( isset( $args['ids'] ) && '' !== (string) $args['ids'] ) {
+			$query['post__in'] = array_map( 'intval', explode( ',', (string) $args['ids'] ) );
+		}
+		$posts = array() === $types ? array() : get_posts( $query );
+		foreach ( $posts as $id ) {
+			if ( $this->polylang->post_language( (int) $id ) === $default ) {
+				$this->posts[] = (int) $id;
+			}
+		}
+
+		$taxonomies = array_values(
+			array_filter(
+				get_taxonomies( array( 'public' => true ) ),
+				fn( string $taxonomy ): bool => 'post_format' !== $taxonomy && $this->polylang->is_translated_taxonomy( $taxonomy )
+			)
+		);
+		$terms      = array();
+		if ( isset( $query['post__in'] ) ) {
+			foreach ( $this->posts as $id ) {
+				$attached = wp_get_object_terms( $id, $taxonomies, array( 'fields' => 'ids' ) );
+				foreach ( is_array( $attached ) ? $attached : array() as $term_id ) {
+					$term = get_term( (int) $term_id );
+					if ( ! $term instanceof \WP_Term ) {
+						continue;
+					}
+					$terms[ (int) $term_id ] = true;
+					foreach ( get_ancestors( (int) $term_id, $term->taxonomy, 'taxonomy' ) as $ancestor ) {
+						$terms[ (int) $ancestor ] = true;
+					}
+				}
+			}
+		} elseif ( array() !== $taxonomies ) {
+			$all = get_terms(
+				array(
+					'taxonomy'   => $taxonomies,
+					'hide_empty' => false,
+					'fields'     => 'ids',
+					'lang'       => '',
+				)
+			);
+			foreach ( is_array( $all ) ? $all : array() as $term_id ) {
+				$terms[ (int) $term_id ] = true;
+			}
+		}
+		$depth = array();
+		foreach ( array_keys( $terms ) as $term_id ) {
+			$term = get_term( $term_id );
+			if ( $term instanceof \WP_Term && $this->polylang->term_language( $term_id ) === $default ) {
+				$depth[ $term_id ] = count( get_ancestors( $term_id, $term->taxonomy, 'taxonomy' ) );
+			}
+		}
+		asort( $depth );
+		$this->terms = array_map( 'intval', array_keys( $depth ) );
+	}
+
+	/**
+	 * Addresses Polylang will not serve as TranslatePress did (TPI-01, TPI-11, TPI-12, TPI-15, TPI-16, TPI-23).
+	 */
+	private function list_url_changes(): void {
+		if ( ! $this->has_slug_tables && array() !== $this->posts ) {
+			$this->url_changes[] = __( 'No slug translations: TranslatePress\'s slug tables (from its SEO Pack add-on) do not exist, so every translation keeps its source\'s slug:', 'companion-for-polylang' );
+			foreach ( $this->posts as $id ) {
+				$this->url_changes[] = sprintf( '  %s %d %s', get_post_type( $id ), $id, get_post_field( 'post_name', $id ) );
+			}
+		}
+
+		if ( ! $this->slug_module ) {
+			foreach ( $this->bases as $key => $per_lang ) {
+				foreach ( $per_lang as $lang => $base ) {
+					$this->url_changes[] = sprintf(
+						/* translators: 1: language slug, 2: translated base, 3: type key. */
+						__( '/%1$s/%2$s/ (translated base of %3$s): the SLUG module is off, so the registered base is used.', 'companion-for-polylang' ),
+						$lang,
+						$base,
+						$key
+					);
+				}
+			}
+		}
+
+		foreach ( $this->posts as $id ) {
+			$post = get_post( $id );
+			if ( ! $post instanceof \WP_Post ) {
+				continue;
+			}
+			foreach ( $this->locales as $locale => $lang ) {
+				$target = $this->post_slug( $post, $locale );
+				if ( strlen( $target ) > 200 ) {
+					$this->url_changes[] = sprintf(
+						/* translators: 1: post type, 2: post ID, 3: language slug, 4: slug. */
+						__( '%1$s %2$d (%3$s): the TranslatePress slug is over 200 bytes; the translation keeps the source slug %4$s and the old address redirects (301).', 'companion-for-polylang' ),
+						$post->post_type,
+						$id,
+						$lang,
+						$post->post_name
+					);
+					$target = $post->post_name;
+				}
+				if ( ! $this->shared_slugs && $this->post_slug_taken( $target, $post, $lang ) ) {
+					$this->url_changes[] = sprintf(
+						/* translators: 1: post type, 2: post ID, 3: language slug, 4: slug. */
+						__( '%1$s %2$d (%3$s): /%3$s/…/%4$s/ is used in another language and shared slugs are off, so the translation gets another slug and the old address redirects (301).', 'companion-for-polylang' ),
+						$post->post_type,
+						$id,
+						$lang,
+						$target
+					);
+				}
+			}
+		}
+
+		if ( ! $this->shared_slugs ) {
+			foreach ( $this->terms as $id ) {
+				$term = get_term( $id );
+				if ( ! $term instanceof \WP_Term ) {
+					continue;
+				}
+				foreach ( $this->locales as $locale => $lang ) {
+					if ( null !== $this->polylang_term( $id, $lang ) ) {
+						continue;
+					}
+					$target = $this->term_slug( $term, $locale );
+					$found  = get_terms(
+						array(
+							'taxonomy'   => $term->taxonomy,
+							'slug'       => $target,
+							'hide_empty' => false,
+							'fields'     => 'ids',
+							'lang'       => '',
+						)
+					);
+					if ( array() !== $found ) {
+						$this->url_changes[] = sprintf(
+							/* translators: 1: taxonomy, 2: term slug, 3: language slug, 4: new slug. */
+							__( '%1$s %2$s (%3$s): shared slugs are off, so the translation gets the slug %4$s.', 'companion-for-polylang' ),
+							$term->taxonomy,
+							$target,
+							$lang,
+							$target . '-' . $lang
+						);
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Settings that make Polylang print what TranslatePress printed (TPI-17).
+	 */
+	private function recommend(): void {
+		$raw = Options::raw();
+		$tpi = isset( $raw['tpi'] ) && is_array( $raw['tpi'] ) ? $raw['tpi'] : array();
+		if ( empty( $tpi['hreflang_regions'] ) ) {
+			$this->recommendations[] = __( 'TranslatePress printed region variants in hreflang (en-US next to en): turn on "hreflang_regions" in this module\'s settings to keep them.', 'companion-for-polylang' );
+		}
+		$slug = isset( $raw['slug'] ) && is_array( $raw['slug'] ) ? $raw['slug'] : array();
+		if ( ( $slug['x_default'] ?? 'polylang' ) !== 'default_language' ) {
+			$this->recommendations[] = __( 'TranslatePress pointed x-default at the default language on every page: set the SLUG module\'s x-default to "default language" to keep it.', 'companion-for-polylang' );
+		}
+	}
+
+	/**
+	 * The slug a post's translation gets from TranslatePress, before any limit: its translated slug,
+	 * else the source's.
+	 *
+	 * @param \WP_Post $post   Source.
+	 * @param string   $locale Locale.
+	 */
+	public function post_slug( \WP_Post $post, string $locale ): string {
+		$translated = $this->slugs['post'][ $post->post_name ][ $locale ] ?? '';
+		return '' !== $translated ? $translated : $post->post_name;
+	}
+
+	/**
+	 * The slug a term's translation gets: its translated slug, else the source's.
+	 *
+	 * @param \WP_Term $term   Source.
+	 * @param string   $locale Locale.
+	 */
+	public function term_slug( \WP_Term $term, string $locale ): string {
+		$translated = $this->slugs['term'][ $term->slug ][ $locale ] ?? '';
+		return '' !== $translated ? $translated : $term->slug;
+	}
+
+	/**
+	 * A term's translation in Polylang, if any.
+	 *
+	 * @param int    $term_id Term.
+	 * @param string $lang    Language slug.
+	 */
+	public function polylang_term( int $term_id, string $lang ): ?int {
+		$id = function_exists( 'pll_get_term' ) ? pll_get_term( $term_id, $lang ) : 0;
+		return is_int( $id ) && $id > 0 ? $id : null;
+	}
+
+	/**
+	 * Whether a post of the same type, other than the translation itself, uses a slug.
+	 *
+	 * @param string   $slug Slug.
+	 * @param \WP_Post $post Source.
+	 * @param string   $lang Language of the translation.
+	 */
+	private function post_slug_taken( string $slug, \WP_Post $post, string $lang ): bool {
+		global $wpdb;
+		$translation = $this->polylang->post_translations( $post->ID )[ $lang ] ?? 0;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_type = %s", $slug, $post->post_type ) );
+		foreach ( $ids as $id ) {
+			if ( (int) $id !== $translation ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A language's name for the TPI-02 message.
+	 *
+	 * @param string $locale Locale.
+	 */
+	private static function language_name( string $locale ): string {
+		if ( class_exists( '\Locale' ) ) {
+			$name = \Locale::getDisplayLanguage( $locale, $locale );
+			if ( is_string( $name ) && '' !== $name && $name !== $locale ) {
+				return function_exists( 'mb_convert_case' ) ? mb_convert_case( mb_substr( $name, 0, 1 ), MB_CASE_UPPER ) . mb_substr( $name, 1 ) : ucfirst( $name );
+			}
+		}
+		return $locale;
+	}
+
+	/**
+	 * Number of posts per post type in scope.
+	 *
+	 * @return array<string, int>
+	 */
+	public function post_counts(): array {
+		$out = array();
+		foreach ( $this->posts as $id ) {
+			$type         = (string) get_post_type( $id );
+			$out[ $type ] = ( $out[ $type ] ?? 0 ) + 1;
+		}
+		ksort( $out );
+		return $out;
+	}
+
+	/**
+	 * Number of terms per taxonomy in scope.
+	 *
+	 * @return array<string, int>
+	 */
+	public function term_counts(): array {
+		$out = array();
+		foreach ( $this->terms as $id ) {
+			$term = get_term( $id );
+			if ( $term instanceof \WP_Term ) {
+				$out[ $term->taxonomy ] = ( $out[ $term->taxonomy ] ?? 0 ) + 1;
+			}
+		}
+		ksort( $out );
+		return $out;
+	}
+
+	/**
+	 * Number of slug translations per type.
+	 *
+	 * @return array<string, int>
+	 */
+	public function slug_counts(): array {
+		$out = array();
+		foreach ( $this->slugs as $type => $originals ) {
+			foreach ( $originals as $per_locale ) {
+				$out[ $type ] = ( $out[ $type ] ?? 0 ) + count( $per_locale );
+			}
+		}
+		ksort( $out );
+		return $out;
+	}
+}

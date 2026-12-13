@@ -58,7 +58,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * translations, and no blocking problem; it writes nothing.
 	 *
 	 * @spec TPI-01
-	 * @group pending
 	 */
 	public function test_plan_prints_languages_counts_and_slugs_and_writes_nothing(): void {
 		$this->tpi_slug( 'post', 'about-us', 'fr_FR', 'a-propos' );
@@ -82,7 +81,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * locale and slug to create, and nothing is written.
 	 *
 	 * @spec TPI-02
-	 * @group pending
 	 */
 	public function test_a_language_mismatch_stops_run_and_names_the_language_to_create(): void {
 		$settings                       = get_option( 'trp_settings' );
@@ -104,7 +102,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * With Polylang syncing custom fields, `run` stops and names the option; `--no-meta` runs.
 	 *
 	 * @spec TPI-03
-	 * @group pending
 	 */
 	public function test_post_meta_sync_stops_run_unless_no_meta(): void {
 		PLL()->options['sync'] = array_merge( (array) PLL()->options['sync'], array( 'post_meta' ) );
@@ -139,7 +136,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * parent, its TranslatePress slug, its custom fields and its template; a post gets its French terms.
 	 *
 	 * @spec TPI-04
-	 * @group pending
 	 */
 	public function test_a_translated_page_keeps_the_source_fields_parent_and_terms(): void {
 		TpImportFakes::dict(
@@ -203,7 +199,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * summary counts the misses.
 	 *
 	 * @spec TPI-09
-	 * @group pending
 	 */
 	public function test_untranslated_fields_stay_english_and_are_counted(): void {
 		TpImportFakes::dict(
@@ -232,7 +227,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * created is reused; with no TranslatePress slug and shared slugs off, the term gets `-fr`.
 	 *
 	 * @spec TPI-11
-	 * @group pending
 	 */
 	public function test_terms_get_their_slug_name_and_french_parent(): void {
 		$existing = self::factory()->term->create(
@@ -293,7 +287,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-12
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_a_slug_over_200_bytes_keeps_the_source_slug_and_is_stored(): void {
 		$long = str_repeat( '%c3%a9t%c3%a9-', 20 ) . 'fin';
@@ -318,7 +311,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * @spec TPI-15
 	 * @spec TPI-13
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_bases_and_pagination_word_are_written_once(): void {
 		$stored                  = get_option( Options::OPTION_NAME );
@@ -343,7 +335,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * slugs on.
 	 *
 	 * @spec TPI-16
-	 * @group pending
 	 */
 	public function test_a_slug_used_in_another_language_is_shared_with_share_slugs_on(): void {
 		$this->tpi_post(
@@ -366,7 +357,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * With shared slugs off, the slug is made unique and the old one is stored for the redirect.
 	 *
 	 * @spec TPI-16
-	 * @group pending
 	 */
 	public function test_a_slug_used_in_another_language_is_made_unique_with_share_slugs_off(): void {
 		$stored                        = get_option( Options::OPTION_NAME );
@@ -396,7 +386,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * `--overwrite-edited`. A dry run writes nothing.
 	 *
 	 * @spec TPI-18
-	 * @group pending
 	 */
 	public function test_a_second_run_updates_in_place_and_skips_edited_translations(): void {
 		TpImportFakes::dict(
@@ -468,7 +457,6 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 * the sources and pre-existing terms stay.
 	 *
 	 * @spec TPI-19
-	 * @group pending
 	 */
 	public function test_undo_removes_only_what_runs_created(): void {
 		$before = self::factory()->post->create(

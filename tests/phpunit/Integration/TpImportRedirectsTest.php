@@ -40,7 +40,6 @@ class TpImportRedirectsTest extends WP_UnitTestCase {
 	 * never the post whose slug is WordPress's 200-byte cut of it.
 	 *
 	 * @spec TPI-12
-	 * @group pending
 	 * @group seo
 	 */
 	public function test_a_legacy_slug_over_200_bytes_answers_301_to_the_permalink(): void {
@@ -61,7 +60,6 @@ class TpImportRedirectsTest extends WP_UnitTestCase {
 	 * query, which would find the post with the cut slug.
 	 *
 	 * @spec TPI-12
-	 * @group pending
 	 * @group seo
 	 */
 	public function test_the_legacy_check_runs_before_the_main_query(): void {
@@ -86,7 +84,6 @@ class TpImportRedirectsTest extends WP_UnitTestCase {
 	 * A request whose last path segment is 200 encoded bytes or fewer adds no database query.
 	 *
 	 * @spec TPI-12
-	 * @group pending
 	 * @group seo
 	 */
 	public function test_a_short_last_segment_adds_no_query(): void {
@@ -106,7 +103,6 @@ class TpImportRedirectsTest extends WP_UnitTestCase {
 	 * string kept.
 	 *
 	 * @spec TPI-13
-	 * @group pending
 	 * @group seo
 	 */
 	public function test_the_translated_pagination_word_answers_301(): void {
@@ -124,7 +120,6 @@ class TpImportRedirectsTest extends WP_UnitTestCase {
 	 * no database query.
 	 *
 	 * @spec TPI-13
-	 * @group pending
 	 * @group seo
 	 */
 	public function test_the_pagination_check_leaves_other_addresses_and_adds_no_query(): void {

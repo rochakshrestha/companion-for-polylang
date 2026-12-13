@@ -130,6 +130,23 @@ class Adapter {
 	}
 
 	/**
+	 * WordPress locales (`en_US`) keyed by language slug. Uses `pll_languages_list()` with the `locale` field.
+	 *
+	 * @return array<string, string>
+	 */
+	public function language_wp_locales(): array {
+		if ( ! $this->api_loaded() ) {
+			return array();
+		}
+		$slugs   = pll_languages_list( array( 'fields' => 'slug' ) );
+		$locales = pll_languages_list( array( 'fields' => 'locale' ) );
+		if ( ! is_array( $slugs ) || ! is_array( $locales ) || count( $slugs ) !== count( $locales ) ) {
+			return array();
+		}
+		return array_combine( array_map( 'strval', $slugs ), array_map( 'strval', $locales ) );
+	}
+
+	/**
 	 * Default language slug, or null. Uses `pll_default_language()`.
 	 */
 	public function default_language(): ?string {
@@ -324,6 +341,28 @@ class Adapter {
 		}
 		$group[ $lang ] = $target;
 		pll_save_post_translations( $group );
+	}
+
+	/**
+	 * Takes a post or term out of a translation group it is alone in, the way Polylang does when a
+	 * member is deleted (`PLL_Translated_Object::delete_translation()`, docs/polylang-api.md). Polylang
+	 * leaves the last member in a group of one; TP-IMPORT's `undo` restores the source as it was (TPI-19).
+	 *
+	 * @param string $type `post` or `term`.
+	 * @param int    $id   Post or term ID.
+	 */
+	public function leave_lone_group( string $type, int $id ): void {
+		$pll   = $this->pll();
+		$model = null === $pll ? null : ( $pll->model->{$type} ?? null );
+		if ( ! $model instanceof \PLL_Translated_Object ) {
+			return;
+		}
+		$group = 'term' === $type
+			? ( function_exists( 'pll_get_term_translations' ) ? (array) pll_get_term_translations( $id ) : array() )
+			: $this->post_translations( $id );
+		if ( count( $group ) <= 1 ) {
+			$model->delete_translation( $id );
+		}
 	}
 
 	/**

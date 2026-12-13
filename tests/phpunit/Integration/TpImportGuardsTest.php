@@ -48,7 +48,6 @@ class TpImportGuardsTest extends WP_UnitTestCase {
 	 * route; it does add its front-end request handling.
 	 *
 	 * @spec TPI-21
-	 * @group pending
 	 * @group security
 	 */
 	public function test_the_module_registers_no_entry_point_that_starts_an_import(): void {
@@ -74,7 +73,6 @@ class TpImportGuardsTest extends WP_UnitTestCase {
 	 * legacy address is not redirected. Control: switched on, it is.
 	 *
 	 * @spec TPI-23
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_off_registers_no_hook_even_with_imported_content(): void {
@@ -110,7 +108,6 @@ class TpImportGuardsTest extends WP_UnitTestCase {
 	 * which overlaps Pro, does not.
 	 *
 	 * @spec TPI-23
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_with_pro_the_module_boots_and_slug_does_not(): void {
@@ -136,7 +133,6 @@ class TpImportGuardsTest extends WP_UnitTestCase {
 	 * database query and loads no TranslatePress code.
 	 *
 	 * @spec TPI-24
-	 * @group pending
 	 * @group performance
 	 */
 	public function test_ordinary_requests_add_no_query_and_load_no_translatepress_code(): void {
