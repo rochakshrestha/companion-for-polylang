@@ -353,7 +353,6 @@ class AcfTextSyncNestedTest extends WP_UnitTestCase {
 	 * own; an appended row does, with its references. Control with `'polylang'`: the swap reorders T.
 	 *
 	 * @spec ACF-35
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_rows_of_a_repeater_inside_a_group_stay_the_translation_s_own(): void {
@@ -400,7 +399,6 @@ class AcfTextSyncNestedTest extends WP_UnitTestCase {
 	 * with `'polylang'`: the text change reaches T.
 	 *
 	 * @spec ACF-36
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_text_of_an_inactive_field_group_is_kept(): void {
@@ -438,7 +436,6 @@ class AcfTextSyncNestedTest extends WP_UnitTestCase {
 	 * leaves S's text.
 	 *
 	 * @spec ACF-36
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_text_of_a_group_whose_location_does_not_match_is_kept(): void {
@@ -459,7 +456,6 @@ class AcfTextSyncNestedTest extends WP_UnitTestCase {
 	 * T's text.
 	 *
 	 * @spec ACF-36
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_text_of_a_group_whose_location_no_longer_matches_the_source_is_kept(): void {
@@ -480,7 +476,6 @@ class AcfTextSyncNestedTest extends WP_UnitTestCase {
 	 * field key) and `price` with no reference. Control: the swap of ACF-35 leaves T's image.
 	 *
 	 * @spec ACF-37
-	 * @group pending
 	 * @group coexistence
 	 * @group scf
 	 */

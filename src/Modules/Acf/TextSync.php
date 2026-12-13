@@ -16,7 +16,13 @@ defined( 'ABSPATH' ) || exit;
  * - a key of a text field (`text`, `textarea`, `wysiwyg`, `link`, at any depth) that the target has
  *   (ACF-28, ACF-31);
  * - in a repeater or flexible content field with a text sub-field, every key at a row position the
- *   target has, and the row count or layout list unless it grows by appending (ACF-30).
+ *   target has, and the row count or layout list unless it grows by appending (ACF-30). The field is
+ *   the outermost such field on the key's path, at any depth (ACF-35).
+ *
+ * A key's field comes from its reference (the source's, else the target's) and its path from the
+ * field's `parent` chain, so a field of an inactive group, or of a group whose location does not match,
+ * is handled like any other (ACF-36). The top-level fields of the source's groups are still matched by
+ * name first, as in 1.3.0, so nothing 1.3.0 keeps starts syncing (docs/specs/acf-sync-text-nested.md).
  *
  * Keys the target lacks still sync, so new text and new rows reach it (ACF-29). Copy mode, used for a
  * new translation, is never filtered. Polylang still does every write.
@@ -137,27 +143,80 @@ final class TextSync {
 	 * @param string $key  Meta key.
 	 */
 	private function keeps( int $from, int $to, string $key ): bool {
-		$top = $this->top( $from, $key );
-		if ( null === $top ) {
-			return false; // Not an ACF field of this post: unchanged (ACF-33).
+		$field  = $this->resolver->resolve( $from, $key );
+		$to_ref = null === $field ? $this->resolver->reference( $to, $key ) : null;
+		if ( null !== $to_ref ) {
+			$field = $this->resolver->field( $to_ref ); // Rule 1: the target's reference (ACF-36).
 		}
-		$is_rows = in_array( $top['type'] ?? '', self::ROWS, true );
+		$top = $this->top( $from, $key );
 
-		$field = $this->resolver->resolve( $from, $key );
+		// The rows field: a top-level one matched by name (1.3.0), else the outermost on the path (ACF-35).
+		$rows = null;
+		$own  = false;
+		if ( null !== $top && self::is_rows_with_text( $top ) ) {
+			$rows = $top;
+			$own  = $key === $top['name'];
+		} elseif ( null !== $field ) {
+			foreach ( $this->path( $field ) as $ancestor ) {
+				if ( self::is_rows_with_text( $ancestor ) ) {
+					$rows = $ancestor;
+					$own  = ( $field['key'] ?? null ) === ( $ancestor['key'] ?? '' );
+					break;
+				}
+			}
+		}
+
 		if ( null !== $field && in_array( $field['type'] ?? '', self::TEXT, true ) ) {
 			return true;
 		}
-		if ( null === $field && $key !== $top['name'] && ! $is_rows ) {
-			return true; // An ACF key whose type cannot be resolved is treated as text.
+		if ( null !== $rows ) {
+			// A row position the target already has is kept; the count or layout list syncs when it appends (ACF-30).
+			return $own ? ! $this->appends( $from, $to, $key, (string) $rows['type'] ) : true;
 		}
-		if ( ! $is_rows || ! self::has_text( $top ) ) {
-			return false;
+		if ( null !== $field ) {
+			return false; // Not text and in no rows field with text: syncs.
 		}
-		if ( $key !== $top['name'] ) {
-			return true; // A row position the target already has (ACF-30).
+		if ( null !== $top ) {
+			// An ACF key whose type cannot be resolved is treated as text, as in 1.3.0.
+			return $key !== $top['name'] && ! in_array( $top['type'] ?? '', self::ROWS, true );
 		}
 
-		return ! $this->appends( $from, $to, $key, (string) $top['type'] );
+		// A reference to a field ACF cannot find is ACF of unknown type, kept (owner decision 1).
+		// No reference and no field: not ACF, unchanged (ACF-33, ACF-37).
+		return null !== $to_ref || null !== $this->resolver->reference( $from, $key );
+	}
+
+	/**
+	 * A field and its ancestors, outermost first, found by following `parent` until ACF returns no field
+	 * (a field group). Each field is looked up once per request through the resolver.
+	 *
+	 * @param array<string, mixed> $field ACF field.
+	 * @return list<array<string, mixed>>
+	 */
+	private function path( array $field ): array {
+		$path = array( $field );
+		$seen = array( (string) ( $field['key'] ?? '' ) => true );
+		$id   = $field['parent'] ?? null;
+		while ( ( is_string( $id ) || is_int( $id ) ) && '' !== (string) $id && '0' !== (string) $id ) {
+			$parent = $this->resolver->field( (string) $id );
+			$key    = (string) ( $parent['key'] ?? '' );
+			if ( null === $parent || isset( $seen[ $key ] ) ) {
+				break;
+			}
+			$seen[ $key ] = true;
+			array_unshift( $path, $parent );
+			$id = $parent['parent'] ?? null;
+		}
+		return $path;
+	}
+
+	/**
+	 * Whether a field stores rows by position and has a text sub-field at any depth.
+	 *
+	 * @param array<string, mixed> $field ACF field.
+	 */
+	private static function is_rows_with_text( array $field ): bool {
+		return in_array( $field['type'] ?? '', self::ROWS, true ) && self::has_text( $field );
 	}
 
 	/**
