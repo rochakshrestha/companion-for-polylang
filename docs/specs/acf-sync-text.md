@@ -2,7 +2,7 @@
 
 Status: approved
 
-Owner approval: 2026-12-13. The owner approved the spec text in the task, as opened in PR #118, with the answers recorded under "Owner decisions (2026-12-13)". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+Owner approval: 2026-12-13. The owner approved the spec text in the task, as opened in PR #118, with the answers recorded under "Owner decisions (2026-12-13)". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec. At the owner's request (2026-12-13, PR #119), the hooks table gained the WordPress `update_post_meta` row.
 
 <!-- An amendment to docs/specs/acf.md, which is implemented. It is a separate file so that spec stays
 `implemented` while this part goes through its own spec, tests and code PRs (the dup-password.md
@@ -41,6 +41,7 @@ None beyond those in `docs/specs/acf.md`.
 | `pll_copy_post_metas` `( array $keys, bool $sync, int $from, int $to, string $lang )`, priority **150** | In sync mode only, removes from the list a text key `K` that `$to` already has (ACF-28, ACF-31), and the keys of a field with text that `$to` already has, except an appended row count or layout list (ACF-30). The priority is after SYNC (10) and the AI add-ons (up to 100, `compat.md`), and before the module's reference callback (200), so a removed `K` takes its `_K` with it. Copy mode (`$sync` false, a new translation) is never filtered. |
 | ACF/SCF `acf_get_field()` through the module's `FieldResolver` | The type of the field behind `K`, found as in ACF-13 (reference first, then the parent's sub-field names). Called only when the function exists. |
 | WordPress `get_metadata()` (meta already loaded by `copy()` and the meta hooks) | Whether `$to` already has `K`. |
+| WordPress `update_post_meta` action `( int $meta_id, int $object_id, string $meta_key, mixed $meta_value )`, priority **5** | The source's new layout list or row count (ACF-30). Polylang's live sync runs on this action at priority 10, before WordPress writes the value, so during `pll_copy_post_metas` the source still holds its old value. The module notes the new value here, for that post and key only, and forgets it once the write is done (`updated_post_meta`). |
 
 ## Settings
 Under `cfpll_settings[acf]`. `AcfModule` implements `HasSettings` (`module-settings.md`), so it gets its own tab, `admin.php?page=cfpll&tab=acf` (CORE-11, CORE-12):
