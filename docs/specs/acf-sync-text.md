@@ -45,7 +45,7 @@ Under `cfpll_settings[acf]`. `AcfModule` implements `HasSettings` (`module-setti
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `text_sync` | `'polylang'` \| `'keep'` | see open question 1 | `'polylang'`: text fields sync as Polylang's `post_meta` sync decides (today's behaviour). `'keep'`: a translation's own text is never overwritten by live sync; text reaches a translation only where it has none yet. |
+| `text_sync` | `'polylang'` \| `'keep'` | `'polylang'` | `'polylang'`: text fields sync as Polylang's `post_meta` sync decides (today's behaviour). `'keep'`: a translation's own text is never overwritten by live sync; text reaches a translation only where it has none yet. |
 
 ## Data stored
 Only `cfpll_settings[acf][text_sync]`.
@@ -53,8 +53,8 @@ Only `cfpll_settings[acf][text_sync]`.
 ## Acceptance criteria
 Fixtures: those of `docs/specs/acf.md` (languages en, fr and ne, SCF, the field group on `post`, `S` and
 its fr translation `T` made by a copy, so `T` has every value and reference). Polylang's `post_meta` sync
-is on and `text_sync` is `'keep'` unless stated. "Text field" means a field of type `text`, `textarea` or
-`wysiwyg` (open question 2), at any depth. `T`'s `subtitle` and `blocks_1_quote_text` were changed to
+is on and `text_sync` is `'keep'` unless stated. "Text field" means a field of type `text`, `textarea`,
+`wysiwyg` or `link`, at any depth. `T`'s `subtitle` and `blocks_1_quote_text` were changed to
 `Bonjour` and `Salut` after the copy.
 
 - **ACF-28** Given the fixtures, when `update_field( 'subtitle', 'Hello!', S )` and
@@ -72,7 +72,7 @@ is on and `text_sync` is `'keep'` unless stated. "Text field" means a field of t
   to a new translation (`T_ne`) copies every text field, as in ACF-01: `text_sync` changes live sync
   only.
 - **ACF-30** Rows of a repeater or flexible content field that has a text sub-field ("a field with
-  text"). The behaviour depends on open question 3; this is the recommended answer A. Once `T` has the
+  text"). (Owner decision 3.) Once `T` has the
   field: a sub-field key at a row position `T` already has is kept, whatever its type; a key `T` lacks
   (a new row) is copied as in ACF-29; and the row count or layout list syncs only when it grows by
   appending (for flexible content, `T`'s layout list is the start of the source's; for a repeater, the
@@ -83,7 +83,7 @@ is on and `text_sync` is `'keep'` unless stated. "Text field" means a field of t
     and the new row's keys, mapped as in ACF-13;
   - when `delete_row( 'blocks', 1, S )` runs, then `T` keeps both rows;
   - when `blocks_0_media_img` changes to `A2` on `S`, then `T` keeps `A_fr`: an in-place change inside a
-    field with text no longer syncs. This is the price of answer A.
+    field with text no longer syncs. This is the price of owner decision 3.
 
   A field without text (the fixture's `pics`, `related`, and a repeater whose sub-fields are all media
   or relational) syncs as in ACF-13. Control with `text_sync` `'polylang'`: the swap reorders `T`.
@@ -107,29 +107,33 @@ is on and `text_sync` is `'keep'` unless stated. "Text field" means a field of t
 ## Edge cases
 | Input | Expected |
 |---|---|
-| `T` has `K` with an empty string | `T` has `K`, so it is kept. (An empty translation is a choice; open question 5.) |
+| `T` has `K` with an empty string | `T` has `K`, so it is kept. (An empty translation is a choice; owner decision 5.) |
 | A text field whose type cannot be resolved at the moment of the write (ACF-13, rule 3, for example an ambiguous flexible sub-field name) | Treated as text and kept: unknown keys of an ACF field never overwrite a translation. A non-ACF key (no reference on either post and no resolvable name) is not affected. |
 | `select`, `checkbox`, `radio`, `true_false`, `number`, `date`, `color_picker`, `user` | Not text: they sync as today. |
-| `link` (`{ url, title, target }`), `url`, `email`, `oembed` | Open question 2. |
+| `link` (`{ url, title, target }`) | Text: its title is text and its URL is often language-specific (owner decision 2). |
+| `url`, `email`, `oembed` | Not text: they sync as today. |
 | Polylang's `post_meta` sync is off | Nothing changes: the module only removes keys from Polylang's list, and with `post_meta` off ACF keys are not on it unless a SYNC rule adds them. |
-| A SYNC rule names a text key (`{ key: 'subtitle' }`) | Depends on open question 4. With the recommended answer, the key is kept like any text: at priority 150 the module cannot tell a key added by a SYNC rule from one Polylang listed. |
+| A SYNC rule names a text key (`{ key: 'subtitle' }`) | Kept like any text (owner decision 4): at priority 150 the module cannot tell a key added by a SYNC rule from one Polylang listed. |
 | The post is a TranslatePress import (TPI-03 keeps `post_meta` off) | Unchanged. Turning `post_meta` on with `'keep'` becomes safe for imported text; `tp-import.md` is not changed by this spec. |
 | ACF options pages, term meta | Out of scope, as in `docs/specs/acf.md`. |
 
 ## Non-goals
-- Moving a translation's text along when rows are reordered or deleted in the middle (open question 3,
-  answer B).
+- Moving a translation's text along when rows are reordered or deleted in the middle (owner decision 3).
+- Per-field choices (field keys that always or never sync). This spec chooses by field type only (owner
+  decision 6).
 - Translating text. New text arrives in the source language, for a translator or an AI add-on.
 - Changing Polylang's behaviour for non-ACF custom fields.
 
-## Open questions
+## Owner decisions (2026-12-13)
+The owner chose the recommended answer to each of the six open questions. The questions are kept with
+their options, so the trade-offs stay on record.
 1. **Default of `text_sync`.** (A) `'polylang'`: no change for any site until someone opts in. (B)
    `'keep'`: the safer behaviour for most sites, but it changes live sync on every site that has the ACF
-   module and `post_meta` on. **Recommendation: A**, as rule 6 asks ("all off = zero behaviour change")
+   module and `post_meta` on. **Recommendation (chosen): A**, as rule 6 asks ("all off = zero behaviour change")
    and the module is already live on sites; the readme and the setting's description explain when to
    pick `'keep'`.
 2. **Which field types count as text.** `text`, `textarea` and `wysiwyg` for sure. Also `link` (its
-   title is text, its URL may be language-specific), `url`, `email`, `oembed`? **Recommendation:**
+   title is text, its URL may be language-specific), `url`, `email`, `oembed`? **Recommendation (chosen):**
    `text`, `textarea`, `wysiwyg` and `link`. `url`, `email` and `oembed` keep syncing.
 3. **Rows of a repeater or flexible content field with a text sub-field. The recommended answer turns
    off most of the live sync that issue #110 reports as working for such fields** (reorder, delete, and
@@ -146,18 +150,18 @@ is on and `text_sync` is `'keep'` unless stated. "Text field" means a field of t
    the same on both posts; appended rows sync; the row count or layout list syncs only when it grows by
    appending. Image changes in untouched rows keep syncing, but after two rows with the same layout
    are swapped, their images move and their texts do not. (C) No special case: structure syncs and text stays, accepting misplaced text after a
-   reorder. **Recommendation: A.** It never puts text in the wrong row. A reorder, a deletion or an image
+   reorder. **Recommendation (chosen): A.** It never puts text in the wrong row. A reorder, a deletion or an image
    change inside such a field is then redone by hand on the translation, as the readme will say.
    Fields without text keep the full live sync of ACF-13.
 4. **SYNC rules naming a text key.** Should an explicit SYNC rule still sync a text key under `'keep'`?
-   **Recommendation: no.** The key list the module filters does not say which plugin added a key, so
+   **Recommendation (chosen): no.** The key list the module filters does not say which plugin added a key, so
    "yes" means the ACF module reads SYNC's settings and matches each key against its rules (post type
    and source language included), coupling the two modules. A site that wants one text field synced
    leaves `text_sync` on `'polylang'`, or waits for per-field choices (question 6).
 5. **Empty text on the translation.** Should an empty `T` value count as "has its own text" (kept) or as
-   "no text" (filled from the source)? **Recommendation: kept.** An empty value can be deliberate, and
+   "no text" (filled from the source)? **Recommendation (chosen): kept.** An empty value can be deliberate, and
    filling it would bring source-language text back without anyone asking.
 6. **By field type, or also by field.** Issue #110 asks for rules "chosen by field key or field type".
    This draft chooses by type only, with one setting. Per-field choices (a list of field keys that
    always sync, or never do) would need a field picker on the tab and their own criteria.
-   **Recommendation: type only in this spec;** per-field choices in a follow-up if sites ask for them.
+   **Recommendation (chosen): type only in this spec;** per-field choices in a follow-up if sites ask for them.
