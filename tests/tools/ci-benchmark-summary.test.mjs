@@ -57,6 +57,20 @@ test( 'a risky (5) or skipped (1) test counts as not passing, as phpunit.xml.dis
 	assert.equal( g[ 12 ].status, 'PASS' );
 } );
 
+test( 'an isolated test (status -1) counts as passed only when the PHPUnit run passed', () => {
+	assert.deepEqual( groupCounts( testdox( t( 'coexistence', -1 ) ) ).coexistence, { tests: 1, notPassed: 1 }, 'Without a run result, -1 is not passing.' );
+	assert.deepEqual( groupCounts( testdox( t( 'coexistence', -1 ) ), true ).coexistence, { tests: 1, notPassed: 0 } );
+	assert.deepEqual( groupCounts( testdox( t( 'coexistence', 3 ) ), true ).coexistence, { tests: 1, notPassed: 1 }, 'A real failure status still counts.' );
+
+	const passed = byGate( rows( green, leg( testdox( t( 'coexistence', -1 ), t( 'coexistence' ) ) ), 'pull_request' ) );
+	assert.equal( passed[ 8 ].status, 'PASS' );
+	assert.equal( passed[ 8 ].note, '2 tests' );
+
+	const failed = byGate( rows( green, leg( testdox( t( 'coexistence', -1 ), t( 'coexistence' ) ), 'failure' ), 'pull_request' ) );
+	assert.equal( failed[ 8 ].status, 'FAIL', 'When the run failed, the isolated test may be the failure.' );
+	assert.match( failed[ 8 ].note, /1 not passing/ );
+} );
+
 test( 'a missing coverage-leg artifact is UNKNOWN, never PASS', () => {
 	const g = byGate( rows( green, { outcomes: null, testdox: null }, 'pull_request' ) );
 	for ( const n of [ 3, 4, 7, 8, 11, 12 ] ) {

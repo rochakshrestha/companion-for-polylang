@@ -12,7 +12,7 @@ use CompanionForPolylang\Tests\Fixtures\AcfSite;
 use WP_UnitTestCase;
 
 /**
- * Runs in the default pass, where no ACF plugin is loaded at boot (`@group no-scf`), and in its own
+ * Runs in the default pass, where no ACF plugin is loaded at boot (its no-scf group), and in its own
  * process: it loads Secure Custom Fields part way through, which no later test in the process may see.
  */
 class AcfLateLoadTest extends WP_UnitTestCase {
