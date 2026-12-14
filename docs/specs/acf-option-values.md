@@ -1,6 +1,6 @@
 # ACF: options pages share their values unless the site chooses per-language values (ACF-38 to ACF-44)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-14. The owner approved the spec text in the task, as opened in PR #150, and chose the recommended answer to decisions 1 to 3 (recorded under "Owner decisions (2026-12-14)"). The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 
