@@ -96,6 +96,58 @@ final class Adapter {
 	}
 
 	/**
+	 * Translated rows of a language's dictionary table: status 1, 2 or 3 and a translation (TPI-36).
+	 *
+	 * @param string $source Default (source) locale.
+	 * @param string $locale Translation locale.
+	 * @return list<array{original: string, translated: string}>
+	 */
+	public static function dictionary_rows( string $source, string $locale ): array {
+		global $wpdb;
+		$table = $wpdb->prefix . 'trp_dictionary_' . strtolower( $source ) . '_' . strtolower( $locale );
+		if ( ! self::table_exists( $table ) ) {
+			return array();
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- TranslatePress's own table, read once per run.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status IN (1, 2, 3) AND translated <> '' ORDER BY id", $table ), ARRAY_A );
+		return self::pairs( $rows );
+	}
+
+	/**
+	 * Translated rows of a language's gettext table (TPI-36).
+	 *
+	 * @param string $locale Translation locale.
+	 * @return list<array{original: string, translated: string}>
+	 */
+	public static function gettext_rows( string $locale ): array {
+		global $wpdb;
+		$table = $wpdb->prefix . 'trp_gettext_' . strtolower( $locale );
+		if ( ! self::table_exists( $table ) ) {
+			return array();
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- TranslatePress's own table, read once per run.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status <> 0 AND translated <> '' ORDER BY id", $table ), ARRAY_A );
+		return self::pairs( $rows );
+	}
+
+	/**
+	 * Rows as original/translated pairs.
+	 *
+	 * @param mixed $rows Query result.
+	 * @return list<array{original: string, translated: string}>
+	 */
+	private static function pairs( $rows ): array {
+		$out = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$out[] = array(
+				'original'   => (string) $row['original'],
+				'translated' => (string) $row['translated'],
+			);
+		}
+		return $out;
+	}
+
+	/**
 	 * Translates HTML into a locale with TranslatePress's own matching. TranslatePress context only.
 	 * Strings TranslatePress has not seen are not saved (`trp_allow_string_saving`).
 	 *

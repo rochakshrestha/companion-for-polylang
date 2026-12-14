@@ -11,6 +11,7 @@ use CompanionForPolylang\Dependency;
 use CompanionForPolylang\Modules\Acf\AcfModule;
 use CompanionForPolylang\Modules\Bulk\BulkModule;
 use CompanionForPolylang\Modules\Status\StatusModule;
+use CompanionForPolylang\Modules\Tpi\TpiBundleModule;
 use CompanionForPolylang\Modules\Tpi\TpiModule;
 use CompanionForPolylang\Modules\Dup\DupModule;
 use CompanionForPolylang\Modules\Health\HealthModule;
@@ -102,6 +103,7 @@ final class Registry {
 			new HealthModule(),
 			new StatusModule(),
 			new TpiModule(),
+			new TpiBundleModule(),
 		);
 	}
 

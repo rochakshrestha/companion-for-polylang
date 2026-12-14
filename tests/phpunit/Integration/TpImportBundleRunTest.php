@@ -195,7 +195,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * languages and a SHA-256 checksum of the body, and writes nothing to the database.
 	 *
 	 * @spec TPI-25
-	 * @group pending
 	 */
 	public function test_export_writes_a_private_checksummed_bundle_and_nothing_else(): void {
 		$this->dictionary();
@@ -227,7 +226,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * `apply` on a site without TranslatePress data writes what `run` writes; `--dry-run` writes nothing.
 	 *
 	 * @spec TPI-26
-	 * @group pending
 	 */
 	public function test_apply_writes_what_run_writes_and_dry_run_writes_nothing(): void {
 		$this->dictionary();
@@ -256,7 +254,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * A source post changed after the export is skipped and listed with the reason; the others are applied.
 	 *
 	 * @spec TPI-27
-	 * @group pending
 	 */
 	public function test_apply_skips_sources_changed_after_the_export(): void {
 		global $wpdb;
@@ -359,7 +356,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider refused_bundles
 	 * @spec TPI-28
-	 * @group pending
 	 * @group security
 	 *
 	 * @param callable(string): string $change  Turns the exported text into the bad one.
@@ -388,7 +384,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * A file that cannot be read stops `apply`.
 	 *
 	 * @spec TPI-28
-	 * @group pending
 	 * @group security
 	 */
 	public function test_apply_stops_on_a_missing_file(): void {
@@ -406,7 +401,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * `--misses` writes a CSV of every untranslated field: source ID, language, field path, source text.
 	 *
 	 * @spec TPI-35
-	 * @group pending
 	 */
 	public function test_misses_lists_every_untranslated_field_as_csv(): void {
 		$this->dictionary();
@@ -455,7 +449,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * `plan` counts, per language, the dictionary rows no imported post uses and the translated gettext rows.
 	 *
 	 * @spec TPI-36
-	 * @group pending
 	 */
 	public function test_plan_counts_page_chrome_and_theme_strings(): void {
 		$this->string_rows(
@@ -485,7 +478,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * string that looks like code stays a string, and including the file runs nothing.
 	 *
 	 * @spec TPI-39
-	 * @group pending
 	 * @group security
 	 */
 	public function test_export_strings_writes_plain_pairs_that_run_no_code(): void {
@@ -546,7 +538,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * difference fails it.
 	 *
 	 * @spec TPI-37
-	 * @group pending
 	 */
 	public function test_typography_only_differences_fail_only_with_strict(): void {
 		$this->dictionary();
@@ -575,7 +566,6 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 * printed it too; a lone percent sign is no variable.
 	 *
 	 * @spec TPI-38
-	 * @group pending
 	 * @group seo
 	 */
 	public function test_verify_flags_an_unreplaced_seo_variable(): void {

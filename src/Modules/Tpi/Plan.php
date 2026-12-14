@@ -139,14 +139,19 @@ final class Plan {
 	/**
 	 * Constructor.
 	 *
-	 * @param Adapter              $polylang Polylang.
-	 * @param array<string, mixed> $args     Command arguments.
+	 * @param Adapter                   $polylang Polylang.
+	 * @param array<string, mixed>      $args     Command arguments.
+	 * @param array<string, mixed>|null $bundle   A bundle's body: the plan of `apply`, which needs no TranslatePress data.
 	 */
-	public function __construct( Adapter $polylang, array $args ) {
+	public function __construct( Adapter $polylang, array $args, ?array $bundle = null ) {
 		$this->polylang = $polylang;
 
 		if ( TranslatePress::loaded() ) {
 			$this->problems[] = __( 'TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first; the import reads its data without it.', 'companion-for-polylang' );
+		}
+		if ( null !== $bundle ) {
+			$this->from_bundle( $bundle );
+			return;
 		}
 
 		$settings = TranslatePress::settings();
@@ -164,6 +169,49 @@ final class Plan {
 		$this->scope( $args );
 		$this->list_url_changes();
 		$this->recommend();
+	}
+
+	/**
+	 * The plan of a bundle on the site it is applied to: the checks of TPI-02, TPI-03 and TPI-22 against
+	 * this site, and the bundle's scope (TPI-26).
+	 *
+	 * @param array<string, mixed> $body Bundle body.
+	 */
+	private function from_bundle( array $body ): void {
+		$pll_locales = $this->polylang->language_wp_locales();
+		$default     = $this->polylang->default_language();
+		if ( (string) ( $body['default'] ?? '' ) !== (string) $default ) {
+			$this->problems[] = sprintf(
+				/* translators: 1: language slug in the bundle, 2: this site's. */
+				__( 'The bundle\'s default language is %1$s, and Polylang\'s default language on this site is %2$s. Make them the same first.', 'companion-for-polylang' ),
+				(string) ( $body['default'] ?? '' ),
+				(string) $default
+			);
+		}
+		foreach ( (array) ( $body['locales'] ?? array() ) as $locale => $lang ) {
+			$locale = (string) $locale;
+			$lang   = (string) $lang;
+			if ( ( $pll_locales[ $lang ] ?? null ) !== $locale ) {
+				$this->problems[] = sprintf(
+					/* translators: 1: locale, 2: language slug. */
+					__( 'The bundle\'s language %1$s (slug %2$s) has no matching Polylang language on this site. Create it in Polylang with locale %1$s and slug %2$s.', 'companion-for-polylang' ),
+					$locale,
+					$lang
+				);
+				continue;
+			}
+			$this->locales[ $locale ] = $lang;
+		}
+		$this->check_polylang( ! empty( $body['no_meta'] ) );
+		foreach ( (array) ( $body['posts'] ?? array() ) as $post ) {
+			$this->posts[] = (int) ( is_array( $post ) ? ( $post['id'] ?? 0 ) : 0 );
+		}
+		foreach ( (array) ( $body['terms'] ?? array() ) as $term ) {
+			$this->terms[] = (int) ( is_array( $term ) ? ( $term['id'] ?? 0 ) : 0 );
+		}
+		$this->bases       = (array) ( $body['bases'] ?? array() );
+		$this->pagination  = array_map( 'strval', (array) ( $body['pagination'] ?? array() ) );
+		$this->url_changes = array_values( array_map( 'strval', (array) ( $body['url_changes'] ?? array() ) ) );
 	}
 
 	/**
@@ -564,5 +612,85 @@ final class Plan {
 		}
 		ksort( $out );
 		return $out;
+	}
+
+	/**
+	 * Page chrome and theme strings per translation locale (TPI-36): the translated dictionary rows whose
+	 * original appears in no field of any post in scope, and the translated gettext rows. Each as
+	 * original => translation, dictionary rows first.
+	 *
+	 * @return array<string, array{dictionary: array<string, string>, gettext: array<string, string>}>
+	 */
+	public function chrome(): array {
+		$texts = $this->texts_in_scope();
+		$out   = array();
+		foreach ( array_keys( $this->locales ) as $locale ) {
+			$dictionary = array();
+			foreach ( TranslatePress::dictionary_rows( $this->default, $locale ) as $row ) {
+				$original = ContentTranslator::visible( $row['original'] );
+				if ( '' === $original || isset( $texts['nodes'][ $original ] ) || ( str_contains( $row['original'], '<' ) && str_contains( $texts['all'], $original ) ) ) {
+					continue;
+				}
+				$dictionary[ $row['original'] ] = $row['translated'];
+			}
+			$gettext = array();
+			foreach ( TranslatePress::gettext_rows( $locale ) as $row ) {
+				$gettext[ $row['original'] ] = $row['translated'];
+			}
+			$out[ $locale ] = array(
+				'dictionary' => $dictionary,
+				'gettext'    => $gettext,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * The text of every field of the posts in scope, as TranslatePress would see it: each text node, and
+	 * all text in one string.
+	 *
+	 * @return array{nodes: array<string, true>, all: string}
+	 */
+	private function texts_in_scope(): array {
+		$nodes = array();
+		$all   = array();
+		foreach ( $this->posts as $id ) {
+			$post = get_post( $id );
+			if ( ! $post instanceof \WP_Post ) {
+				continue;
+			}
+			$values = array( $post->post_title, $post->post_content, $post->post_excerpt );
+			foreach ( AcfFields::text( $id ) as $leaf ) {
+				$values[] = $leaf['value'];
+			}
+			foreach ( $values as $value ) {
+				foreach ( array( $value, wptexturize( $value ) ) as $variant ) {
+					$all[]  = ContentTranslator::visible( wp_strip_all_tags( $variant ) );
+					$pieces = preg_split( '/<[^>]*>|\R\s*\R/u', $variant );
+					foreach ( is_array( $pieces ) ? $pieces : array() as $piece ) {
+						$piece = ContentTranslator::visible( $piece );
+						if ( '' !== $piece ) {
+							$nodes[ $piece ] = true;
+						}
+					}
+				}
+			}
+		}
+		return array(
+			'nodes' => $nodes,
+			'all'   => implode( "\n", $all ),
+		);
+	}
+
+	/**
+	 * Relational ACF values of the posts in scope (TPI-34): with the ACF module off they keep pointing at
+	 * source-language objects.
+	 */
+	public function relational_count(): int {
+		$count = 0;
+		foreach ( $this->posts as $id ) {
+			$count += count( AcfFields::relational( $id ) );
+		}
+		return $count;
 	}
 }

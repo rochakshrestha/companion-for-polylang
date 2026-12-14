@@ -105,7 +105,6 @@ class TpImportBundleModuleTest extends WP_UnitTestCase {
 	 * adds a callback on each screen hook.
 	 *
 	 * @spec TPI-31
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_the_module_is_off_by_default_and_adds_no_hook_while_off(): void {
@@ -142,7 +141,6 @@ class TpImportBundleModuleTest extends WP_UnitTestCase {
 	 * TPI-21 stays true for the `tpi` module: the only web entry points that start an import are `tpi_bundle`'s.
 	 *
 	 * @spec TPI-31
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_the_tpi_module_alone_still_adds_no_web_entry_point(): void {
@@ -168,7 +166,6 @@ class TpImportBundleModuleTest extends WP_UnitTestCase {
 	 * Given POLYLANG_PRO, the module still boots, as `tpi` does (TPI-23).
 	 *
 	 * @spec TPI-31
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_the_module_does_not_overlap_polylang_pro(): void {
@@ -181,7 +178,6 @@ class TpImportBundleModuleTest extends WP_UnitTestCase {
 	 * Companion queries with the module on as with it off.
 	 *
 	 * @spec TPI-32
-	 * @group pending
 	 * @group performance
 	 */
 	public function test_other_requests_run_no_query_from_the_module(): void {
