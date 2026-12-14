@@ -795,8 +795,17 @@ switch ( $cfpll_tpi_cmd ) {
 		if ( is_file( $cfpll_tpi_raw ) ) {
 			unlink( $cfpll_tpi_raw );
 		} elseif ( is_dir( $cfpll_tpi_raw ) ) {
-			foreach ( (array) glob( $cfpll_tpi_raw . '/*' ) as $cfpll_tpi_file ) {
-				unlink( (string) $cfpll_tpi_file );
+			// Deepest first: export-strings writes a sub-folder.
+			$cfpll_tpi_items = new RecursiveIteratorIterator(
+				new RecursiveDirectoryIterator( $cfpll_tpi_raw, FilesystemIterator::SKIP_DOTS ),
+				RecursiveIteratorIterator::CHILD_FIRST
+			);
+			foreach ( $cfpll_tpi_items as $cfpll_tpi_item ) {
+				if ( $cfpll_tpi_item->isDir() ) {
+					rmdir( $cfpll_tpi_item->getPathname() );
+				} else {
+					unlink( $cfpll_tpi_item->getPathname() );
+				}
 			}
 			rmdir( $cfpll_tpi_raw );
 		}

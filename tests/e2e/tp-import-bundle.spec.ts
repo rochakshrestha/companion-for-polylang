@@ -121,6 +121,9 @@ function imported( sources: number[] ): Record< string, unknown > {
 		delete meta._edit_last;
 		const terms: Record< string, string[] > = {};
 		for ( const [ taxonomy, termIds ] of Object.entries( post.terms ) ) {
+			if ( taxonomy === 'post_translations' ) {
+				continue; // A translation group's slug is random (pll_<uniqid>), so it differs after every undo.
+			}
 			terms[ taxonomy ] = termIds.map( ( id ) => getTerm( id ).slug ).sort();
 		}
 		const parent = post.post_parent ? getPost( post.post_parent ).translations.en ?? -1 : 0;
@@ -414,6 +417,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 
 	test.describe( 'The bundle screen', () => {
 		test.beforeEach( () => {
+			test.slow(); // Each test also exports, applies and undoes from WP-CLI.
 			settings( { modules: { tpi_bundle: true } } );
 		} );
 
@@ -451,15 +455,24 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			// Later batch requests are aborted on purpose, to leave the apply half done.
 			test.use( { allowedConsoleErrors: [ /admin-ajax\.php/, /net::ERR_FAILED/, /Failed to load resource/ ] } );
 
-			/** Lets the first batch request through and aborts every later one. */
-			async function stopAfterOneBatch( page: Page ): Promise< void > {
+			/**
+			 * Lets the first batch request through and aborts every later one. The returned promise settles once
+			 * a batch request was aborted: unroute only after that, or the next batch can still get through.
+			 */
+			async function stopAfterOneBatch( page: Page ): Promise< Promise< void > > {
 				let batches = 0;
+				let aborted: () => void = () => {};
+				const abortedOne = new Promise< void >( ( resolve ) => {
+					aborted = resolve;
+				} );
 				await page.route( '**/wp-admin/admin-ajax.php', ( route ) => {
 					if ( ( route.request().postData() ?? '' ).includes( 'cfpll_tpi_bundle' ) && ++batches > 1 ) {
+						aborted();
 						return route.abort();
 					}
 					return route.continue();
 				} );
+				return abortedOne;
 			}
 
 			test.fixme( 'TPI-29 an interrupted apply continues without duplicates, and undo and cancel work', async ( { page } ) => {
@@ -478,8 +491,9 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 
 				await openScreen( page );
 				await upload( page );
-				await stopAfterOneBatch( page );
+				const stopped = await stopAfterOneBatch( page );
 				await page.getByRole( 'button', { name: /^apply/i } ).click();
+				await stopped;
 				await expect.poll( importedCount, { timeout: 60_000 } ).toBeGreaterThan( 0 );
 				expect( importedCount(), 'Control: one batch of one source does not apply the whole bundle' ).toBeLessThan( total );
 				expect( getOption( 'cfpll_tpi_bundle' ), 'Control: the apply is unfinished' ).not.toBeNull();
@@ -502,8 +516,9 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 
 				await openScreen( page );
 				await upload( page );
-				await stopAfterOneBatch( page );
+				const stoppedAgain = await stopAfterOneBatch( page );
 				await page.getByRole( 'button', { name: /^apply/i } ).click();
+				await stoppedAgain;
 				await expect.poll( importedCount, { timeout: 60_000 } ).toBeGreaterThan( 0 );
 				await page.unroute( '**/wp-admin/admin-ajax.php' );
 				const applied = importedCount();
@@ -849,16 +864,22 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 				ok( 'run' );
 				const fr = frPost( ids.about );
 				const url = new URL( getPost( fr ).permalink ).pathname;
+				// run also imports the Nepali translation, which verify checks too: it gets the same title.
+				const ne = translationOf( 'post', ids.about, 'ne' );
+				expect( ne, 'Fixture: Nepali translation of the About page' ).toBeGreaterThan( 0 );
+				const setTitle = ( title: string ) => {
+					for ( const id of [ ids.about, fr, ne ] ) {
+						wpCli( 'post', 'meta', 'update', String( id ), '_cfpll_e2e_title', title );
+					}
+				};
 
-				wpCli( 'post', 'meta', 'update', String( fr ), '_cfpll_e2e_title', 'Laine 5% mérinos | Boutique' );
-				wpCli( 'post', 'meta', 'update', String( ids.about ), '_cfpll_e2e_title', 'Laine 5% mérinos | Boutique' );
+				setTitle( 'Laine 5% mérinos | Boutique' );
 				const percent = cmd( 'verify' );
 				expect( percent.code, `Control: a literal percent sign is not a variable. ${ percent.out }` ).toBe( 0 );
 
 				for ( const variable of [ '%date%', '%%sitename%%' ] ) {
 					const title = `À propos ${ variable } Boutique`;
-					wpCli( 'post', 'meta', 'update', String( fr ), '_cfpll_e2e_title', title );
-					wpCli( 'post', 'meta', 'update', String( ids.about ), '_cfpll_e2e_title', title );
+					setTitle( title );
 					const flagged = cmd( 'verify' );
 					expect( flagged.code, `${ variable }: ${ flagged.out }` ).toBe( 1 );
 					expect( flagged.out ).toContain( url );
