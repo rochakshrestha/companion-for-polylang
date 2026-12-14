@@ -255,10 +255,11 @@ trait TpImportRunSite {
 	/**
 	 * Runs a subcommand of `wp cfpll tp-import` and returns what it printed.
 	 *
-	 * @param string               $subcommand plan, run or undo.
+	 * @param string               $subcommand plan, run, undo, export, apply, export_strings or verify.
 	 * @param array<string, mixed> $assoc      Options.
+	 * @param string[]             $args       Arguments, such as apply's file.
 	 */
-	protected function tpi_cli( string $subcommand, array $assoc = array() ): string {
+	protected function tpi_cli( string $subcommand, array $assoc = array(), array $args = array() ): string {
 		if ( ! $this->run_booted ) {
 			// Booted at the first command, after the test set its options, as the site boots per request.
 			$this->slug_boot();
@@ -269,7 +270,7 @@ trait TpImportRunSite {
 		TpImportFakes::$lines = array();
 		$this->run_exit       = 0;
 		try {
-			$command->$subcommand( array(), $assoc );
+			$command->$subcommand( $args, $assoc );
 		} catch ( TpImportExit $exit ) {
 			$this->run_exit = $exit->getCode();
 		}
