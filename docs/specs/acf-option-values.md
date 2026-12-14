@@ -142,8 +142,9 @@ None.
   pages share their values again by default, and how to turn per-language values back on).
 
 ## Decisions taken while drafting (2026-12-14)
-These follow the recommendations discussed with the owner for issue #149. The spec stays `Status: draft`
-with no `Owner approval:` line until the owner approves the text.
+These follow the recommendations discussed with the owner for issue #149. The owner chose decision 1
+on 2026-12-14; decisions 2 and 3 are still proposals. The spec stays `Status: draft` with no
+`Owner approval:` line until the owner approves the text.
 
 1. **Default.** Options:
    - (A) `'shared'` on every site, including sites that ran 1.4.0. Per-language rows are kept and ignored,
@@ -160,7 +161,7 @@ with no `Owner approval:` line until the owner approves the text.
      in issue #149, whose rows were written by accident, keeps the problem; it then needs the ACF-42 notice
      and an admin who switches to shared. It also needs a one-time migration step on update, with its own
      criteria.
-   - Proposed: (A). The owner chooses.
+   - Decided: (A), by the owner on 2026-12-14.
 2. **Scope.** Options:
    - (A) one setting for every options page (recommended).
    - (B) a choice per options page. More control, but it needs UI on ACF's options-page settings.
