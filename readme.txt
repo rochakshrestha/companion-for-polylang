@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,12 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
 
 == Changelog ==
+
+= 1.4.0 =
+* New: TranslatePress import module, off by default, for sites moving from TranslatePress to Polylang. The WP-CLI command `wp cfpll tp-import` turns TranslatePress's translations of posts, pages, categories and tags into Polylang translations, with TranslatePress's translated slugs, SEO titles and descriptions, and redirects for addresses Polylang can't keep. `plan` shows what will happen and writes nothing, `run` imports and can be run again, `undo` deletes what an import created, and `verify` compares every translated page as TranslatePress and Polylang serve it. `export` and `apply` move an import from a copy of the site to production as one checked file, and `export-strings` writes the menu, footer and theme strings the import leaves out. TranslatePress can stay inactive, and its data is never changed.
+* New: TranslatePress bundle module, off by default. Tools > Apply TranslatePress bundle applies a file written by `wp cfpll tp-import export` on hosts without WP-CLI, in batches you can continue after a timeout, and can undo the import. Needs the `manage_options` capability and the TranslatePress import module.
+* Fix: With "Keep each translation's own text" in ACF fields and blocks, rows of a repeater or flexible content field inside a group or clone field stay the translation's own, and text of inactive field groups is no longer overwritten.
+* Fix: With shared slugs, a category or tag that shares its slug with its translation can be edited and saved again.
 
 = 1.3.0 =
 * New: ACF fields and blocks has its own tab with one setting, "Text fields in live sync". With "Keep each translation's own text", Polylang's custom field sync no longer replaces the text a translation already has in ACF text, text area, WYSIWYG and link fields; text reaches a translation only where it has none yet, and images, files, related posts and new rows keep syncing. In a repeater or flexible content field that contains text, the rows a translation already has stay its own. The default leaves sync as it was.

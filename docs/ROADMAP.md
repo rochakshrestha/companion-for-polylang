@@ -22,7 +22,11 @@ Done in 1.3.0:
 - **ACF** An option to keep each translation's own ACF text out of Polylang's live sync; ACF bundled in a theme is supported.
 - **SLUG** Shared slugs for posts and other non-hierarchical post types open in the language of their URL.
 
-Still planned: import from TranslatePress (`docs/specs/tp-import.md`, WP-CLI), string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder compatibility, ACF clone fields and options pages (`docs/specs/acf-gallery-clone-options.md`), block IDs in duplicated content (`docs/specs/block-ids.md`), optional machine translation with your own API key.
+Done in 1.4.0:
+- **TPI** Import from TranslatePress: a WP-CLI command that turns TranslatePress's translations into Polylang translations, with slugs, SEO fields and redirects, plus a bundle file and a Tools screen for hosts without WP-CLI.
+- **ACF** Keeping each translation's own text also covers repeaters inside groups and clones, and inactive field groups.
+
+Still planned: string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder compatibility, ACF clone fields and options pages (`docs/specs/acf-gallery-clone-options.md`), block IDs in duplicated content (`docs/specs/block-ids.md`), optional machine translation with your own API key.
 
 ## Phase 3
 Advanced sync rules, advanced XLIFF, workflow (assignments, notes), REST and Site Editor enhancements.
