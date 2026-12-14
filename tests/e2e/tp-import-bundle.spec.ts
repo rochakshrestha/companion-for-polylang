@@ -204,7 +204,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 	} );
 
 	test.describe( 'Bundles', () => {
-		test.fixme( 'TPI-25 export writes a bundle with its header and everything run would write, and writes nothing else', () => {
+		test( 'TPI-25 export writes a bundle with its header and everything run would write, and writes nothing else', () => {
 			seedDictionary();
 			const before = checksum( 'wp' );
 			const trp = checksum( 'trp' );
@@ -236,7 +236,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( text, "each source's post_modified_gmt" ).toContain( getPost( ids.about ).post_modified.slice( 0, 10 ) );
 		} );
 
-		test.fixme( 'TPI-25 export stops on a language mismatch and writes no file', () => {
+		test( 'TPI-25 export stops on a language mismatch and writes no file', () => {
 			trpSettings( { 'url-slugs': { ne_NP: 'np' } } );
 			const before = checksum( 'wp' );
 
@@ -252,7 +252,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( containerFile( BUNDLE ).exists, 'Control: with matching slugs, the file is written' ).toBe( true );
 		} );
 
-		test.fixme( 'TPI-26 apply on a site without TranslatePress data writes what run writes', () => {
+		test( 'TPI-26 apply on a site without TranslatePress data writes what run writes', () => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 			ok( 'run' );
@@ -268,7 +268,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( wpCli( 'post', 'list', '--post_type=any', '--post_status=any', '--meta_key=_cfpll_tpi_run', '--format=count' ), 'each imported post carries its run' ).not.toBe( '0' );
 		} );
 
-		test.fixme( 'TPI-26 apply --dry-run prints the summary and writes nothing', () => {
+		test( 'TPI-26 apply --dry-run prints the summary and writes nothing', () => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 			const before = checksum( 'wp' );
@@ -281,7 +281,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( translationOf( 'post', ids.about, 'fr' ), 'Control: without --dry-run, apply writes' ).toBeGreaterThan( 0 );
 		} );
 
-		test.fixme( "TPI-26 apply runs run's checks against the site it writes to", () => {
+		test( "TPI-26 apply runs run's checks against the site it writes to", () => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 
@@ -307,7 +307,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( translationOf( 'post', ids.about, 'fr' ), 'Control: with the checks passing, apply writes' ).toBeGreaterThan( 0 );
 		} );
 
-		test.fixme( 'TPI-26 a second apply updates in place, and undo removes what apply created', () => {
+		test( 'TPI-26 a second apply updates in place, and undo removes what apply created', () => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 			ok( 'apply', BUNDLE );
@@ -323,7 +323,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( wpCli( 'post', 'list', '--post_type=any', '--post_status=any', '--meta_key=_cfpll_tpi_run', '--format=count' ) ).toBe( '0' );
 		} );
 
-		test.fixme( 'TPI-27 apply skips and lists sources and terms that changed after the export', async () => {
+		test( 'TPI-27 apply skips and lists sources and terms that changed after the export', async () => {
 			seedDictionary();
 			const gone = makePost( { post_name: 'gone-post', post_title: 'Gone' } );
 			dict( FR, [ { original: 'Gone', translated: 'Parti' } ] );
@@ -353,7 +353,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( translationOf( 'post', ids.story, 'fr' ) ).toBeGreaterThan( 0 );
 		} );
 
-		test.fixme( 'TPI-28 @security apply refuses a bundle that fails a check and writes nothing', () => {
+		test( 'TPI-28 @security apply refuses a bundle that fails a check and writes nothing', () => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 			const good = bundleText();
@@ -381,7 +381,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( translationOf( 'post', ids.about, 'fr' ), 'Control: the valid bundle is applied' ).toBeGreaterThan( 0 );
 		} );
 
-		test.fixme( 'TPI-28 @security apply refuses a post type Polylang does not translate on the target site', () => {
+		test( 'TPI-28 @security apply refuses a post type Polylang does not translate on the target site', () => {
 			mu( 'book', true );
 			polylang( { post_types: [ 'cfpll_e2e_book' ] } );
 			const book = makePost( { post_type: 'cfpll_e2e_book', post_name: 'knitting-book', post_title: 'Knitting book' } );
@@ -400,7 +400,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( translationOf( 'post', book, 'fr' ), 'Control: translated again, the bundle applies' ).toBeGreaterThan( 0 );
 		} );
 
-		test.fixme( 'TPI-28 @security a PHP-serialized string in the bundle reads back as that string', () => {
+		test( 'TPI-28 @security a PHP-serialized string in the bundle reads back as that string', () => {
 			const serialized = 'O:8:"stdClass":1:{s:1:"x";s:1:"y";}';
 			const id = makePost( { post_name: 'serial', post_title: 'Serial', meta: { cfpll_e2e_raw: serialized } } );
 			expect( getPost( id ).meta.cfpll_e2e_raw, 'Fixture: the source holds the string' ).toBe( serialized );
@@ -421,7 +421,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			settings( { modules: { tpi_bundle: true } } );
 		} );
 
-		test.fixme( 'TPI-29 the screen validates, shows the dry-run summary and applies the same as WP-CLI', async ( { page } ) => {
+		test( 'TPI-29 the screen validates, shows the dry-run summary and applies the same as WP-CLI', async ( { page } ) => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 			ok( 'apply', BUNDLE );
@@ -439,7 +439,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( imported( [ ids.company, ids.about, ids.home, ids.story ] ) ).toEqual( byCli );
 		} );
 
-		test.fixme( 'TPI-29 the dry-run summary lists the sources apply would skip', async ( { page } ) => {
+		test( 'TPI-29 the dry-run summary lists the sources apply would skip', async ( { page } ) => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 			await new Promise( ( resolve ) => setTimeout( resolve, 1100 ) );
@@ -477,7 +477,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 				return { aborted: abortedOne };
 			}
 
-			test.fixme( 'TPI-29 an interrupted apply continues without duplicates, and undo and cancel work', async ( { page } ) => {
+			test( 'TPI-29 an interrupted apply continues without duplicates, and undo and cancel work', async ( { page } ) => {
 				seedDictionary();
 				settings( { tpi_bundle: { batch: 1 } } );
 				ok( 'export', `--file=${ BUNDLE }` );
@@ -533,7 +533,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			} );
 		} );
 
-		test.fixme( 'TPI-32 @performance the stored bundle is split into options that are not autoloaded', async ( { page } ) => {
+		test( 'TPI-32 @performance the stored bundle is split into options that are not autoloaded', async ( { page } ) => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 
@@ -552,7 +552,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( wpCli( 'eval', "echo (int) count( glob( wp_upload_dir()['basedir'] . '/*bundle*' ) ?: array() );" ), 'the upload is not moved into uploads' ).toBe( '0' );
 		} );
 
-		test.fixme( 'TPI-30 @security the screen actions refuse a missing nonce and users without manage_options', async ( { page, baseURL, playwright } ) => {
+		test( 'TPI-30 @security the screen actions refuse a missing nonce and users without manage_options', async ( { page, baseURL, playwright } ) => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 			const editor = makeUser( 'editor' );
@@ -585,7 +585,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( translationOf( 'post', ids.about, 'fr' ), 'Control: the administrator, through the screen and its nonce, writes' ).toBeGreaterThan( 0 );
 		} );
 
-		test.fixme( 'TPI-30 @security without unfiltered_html the content is filtered as that user saves it; with it, byte-identical', async ( { page } ) => {
+		test( 'TPI-30 @security without unfiltered_html the content is filtered as that user saves it; with it, byte-identical', async ( { page } ) => {
 			const content = '<!-- wp:paragraph -->\n<p>Soft wool.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:html -->\n<script>window.cfpllE2e = 1;</script>\n<!-- /wp:html -->';
 			const id = makePost( { post_name: 'scripted', post_title: 'Scripted', post_content: content } );
 			dict( FR, [ { original: 'Scripted', translated: 'Scripté' }, { original: 'Soft wool.', translated: 'Laine douce.' } ] );
@@ -612,7 +612,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( getPost( frPost( id ) ).post_content, 'with unfiltered_html, the markup is kept' ).toBe( content.replace( 'Soft wool.', 'Laine douce.' ) );
 		} );
 
-		test.fixme( 'TPI-31 @coexistence the screen needs the tpi module, and works with POLYLANG_PRO defined', async ( { page } ) => {
+		test( 'TPI-31 @coexistence the screen needs the tpi module, and works with POLYLANG_PRO defined', async ( { page } ) => {
 			seedDictionary();
 			ok( 'export', `--file=${ BUNDLE }` );
 
@@ -645,7 +645,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			wpCli( 'plugin', 'deactivate', 'secure-custom-fields' );
 		} );
 
-		test.fixme( 'TPI-33 text in repeater, flexible content and group sub-fields is translated at any depth', () => {
+		test( 'TPI-33 text in repeater, flexible content and group sub-fields is translated at any depth', () => {
 			const id = makePost( {
 				post_name: 'nested-fields',
 				post_title: 'Nested',
@@ -702,7 +702,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( meta.gone, 'a reference to no field: copied unchanged' ).toBe( 'Gone text' );
 		} );
 
-		test.fixme( 'TPI-34 with the ACF module on, relational values point at the French objects after the run', () => {
+		test( 'TPI-34 with the ACF module on, relational values point at the French objects after the run', () => {
 			settings( { modules: { acf: true } } );
 			polylang( { media_support: 1 } );
 			const media = ( name: string, lang: string ) => makePost( { post_type: 'attachment', post_status: 'inherit', post_mime_type: 'image/jpeg', post_name: `${ name }-${ lang }`, post_title: `${ name } ${ lang }`, lang } );
@@ -730,7 +730,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( String( meta.related ), 'post object imported after the post that points at it' ).toBe( String( frPost( related ) ) );
 		} );
 
-		test.fixme( 'TPI-34 with the ACF module off, relational values are copied and plan counts them', () => {
+		test( 'TPI-34 with the ACF module off, relational values are copied and plan counts them', () => {
 			settings( { modules: { acf: false } } );
 			const source = makePost( { post_name: 'with-links', post_title: 'Links' } );
 			const related = makePost( { post_name: 'related-post', post_title: 'Related' } );
@@ -748,7 +748,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 	} );
 
 	test.describe( 'Misses and page chrome', () => {
-		test.fixme( 'TPI-35 --misses writes one line per miss with its field path; the bundle holds the same list', () => {
+		test( 'TPI-35 --misses writes one line per miss with its field path; the bundle holds the same list', () => {
 			wpCli( 'plugin', 'activate', 'secure-custom-fields' );
 			mu( 'acf_nested', true );
 			try {
@@ -780,7 +780,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			}
 		} );
 
-		test.fixme( 'TPI-36 plan counts the dictionary and gettext strings no imported post uses, and run imports none', () => {
+		test( 'TPI-36 plan counts the dictionary and gettext strings no imported post uses, and run imports none', () => {
 			// Only text the four fixture posts render, so the two rows below are the only chrome rows.
 			dict( FR, [
 				{ original: 'About us', translated: 'À propos' },
@@ -803,7 +803,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( wpCli( 'post', 'list', '--post_type=any', '--post_status=any', '--s=Livraison offerte', '--format=count' ), 'run imports none of them' ).toBe( '0' );
 		} );
 
-		test.fixme( 'TPI-39 @security export-strings writes plain pairs per language that run no code', () => {
+		test( 'TPI-39 @security export-strings writes plain pairs per language that run no code', () => {
 			const sentinel = "<?php update_option( 'cfpll_e2e_tpi_pwned', 1 ); ?>";
 			dict( FR, [
 				{ original: 'About us', translated: 'À propos' },
@@ -840,7 +840,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 	} );
 
 	test.describe( 'verify', () => {
-		test.fixme( 'TPI-37 typography-only differences are listed apart and fail only with --strict', () => {
+		test( 'TPI-37 typography-only differences are listed apart and fail only with --strict', () => {
 			// TranslatePress prints a stored title raw; WordPress curls its quotes and dashes ("Edge cases" in tp-import.md).
 			dict( FR, [ { original: 'About us', translated: "L'atelier - d'ici..." }, { original: 'Company', translated: 'Entreprise' } ] );
 			ok( 'run' );
@@ -859,7 +859,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			expect( real.code, `Control: another difference still counts. ${ real.out }` ).toBe( 1 );
 		} );
 
-		test.fixme( 'TPI-38 @seo verify flags an unreplaced variable in an imported title even when TranslatePress printed it too', () => {
+		test( 'TPI-38 @seo verify flags an unreplaced variable in an imported title even when TranslatePress printed it too', () => {
 			mu( 'title_var', true );
 			try {
 				dict( FR, [ { original: 'About us', translated: 'À propos' }, { original: 'Company', translated: 'Entreprise' } ] );

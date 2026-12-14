@@ -125,7 +125,8 @@ final class Verifier {
 			foreach ( array( 'lang', 'title', 'description', 'h1' ) as $name ) {
 				$expected = array( $a[ $name ] );
 				if ( in_array( $name, array( 'title', 'h1' ), true ) && $translated !== $source ) {
-					$expected[] = str_replace( self::printed( $source ), self::printed( $translated ), $a[ $name ] );
+					// As TranslatePress prints a translation: as stored, so WordPress's curled quotes show as typography.
+					$expected[] = str_replace( self::printed( $source ), html_entity_decode( $translated, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $a[ $name ] );
 				}
 				if ( in_array( $b[ $name ], $expected, true ) ) {
 					continue;
@@ -135,6 +136,18 @@ final class Verifier {
 					continue;
 				}
 				$lines[] = sprintf( '%s %s: TranslatePress "%s", Polylang "%s"', $path, $name, $a[ $name ], $b[ $name ] );
+			}
+
+			foreach ( array(
+				'title'          => 'title',
+				'description'    => 'description',
+				'og_title'       => 'og:title',
+				'og_description' => 'og:description',
+			) as $name => $label ) {
+				$variable = self::variable( $b[ $name ] );
+				if ( null !== $variable ) {
+					$lines[] = sprintf( '%s %s: unreplaced variable %s in "%s"', $path, $label, $variable, $b[ $name ] );
+				}
 			}
 
 			if ( '' !== $a['canonical'] && ( $map[ $a['canonical'] ] ?? $a['canonical'] ) !== $b['canonical'] ) {
@@ -160,7 +173,17 @@ final class Verifier {
 	}
 
 	/**
-	 * Text with typographic quotes and dashes made plain.
+	 * An SEO variable left unreplaced in a value (TPI-38): Rank Math's `%date%` and `%sep%`, Yoast's
+	 * `%%sitename%%`. A percent sign alone, as in `5% mérinos`, is not one.
+	 *
+	 * @param string $value Value.
+	 */
+	private static function variable( string $value ): ?string {
+		return preg_match( '/%%[a-z][a-z0-9_]*%%|%[a-z][a-z0-9_]*%/i', $value, $m ) ? $m[0] : null;
+	}
+
+	/**
+	 * Text with typographic quotes, dashes, ellipses and spaces made plain.
 	 *
 	 * @param string $text Text.
 	 */
@@ -168,15 +191,17 @@ final class Verifier {
 		return strtr(
 			$text,
 			array(
-				'‘' => "'",
-				'’' => "'",
-				'“' => '"',
-				'”' => '"',
-				'–' => '-',
-				'—' => '-',
-				'″' => '"',
-				'′' => "'",
-				'…' => '...',
+				'‘'        => "'",
+				'’'        => "'",
+				'“'        => '"',
+				'”'        => '"',
+				'–'        => '-',
+				'—'        => '-',
+				'″'        => '"',
+				'′'        => "'",
+				'…'        => '...',
+				'„'        => '"',
+				"\u{00A0}" => ' ',
 			)
 		);
 	}

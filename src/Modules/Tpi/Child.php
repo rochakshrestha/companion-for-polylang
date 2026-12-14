@@ -23,15 +23,6 @@ defined( 'ABSPATH' ) || exit;
 final class Child {
 
 	/**
-	 * Field types whose value is text to translate.
-	 */
-	private const TEXT_TYPES = array(
-		'text'     => 'text',
-		'textarea' => 'html',
-		'wysiwyg'  => 'html',
-	);
-
-	/**
 	 * Entry point: `cfpll-tpi-child <op> <input file> <output file>`.
 	 *
 	 * @param string[] $args Arguments.
@@ -97,7 +88,7 @@ final class Child {
 			if ( $titles ) {
 				$fields = array( 'post_title' => $fields['post_title'] );
 			}
-			foreach ( $meta ? $this->acf_fields( $post->ID ) : array() as $key => $leaf ) {
+			foreach ( $meta ? AcfFields::text( $post->ID ) : array() as $key => $leaf ) {
 				$fields[ 'meta:' . $key ]   = array(
 					'value' => $leaf['value'],
 					'mode'  => $leaf['mode'],
@@ -147,118 +138,5 @@ final class Child {
 			'has_slug_tables' => TranslatePress::has_slug_tables(),
 			'slugs'           => TranslatePress::slug_translations(),
 		);
-	}
-
-	/**
-	 * Text fields of a post's ACF values, walked from the top-level fields through every row, layout,
-	 * group and clone (TPI-07, TPI-33). Fields come from their stored reference `_<name>`, never from the
-	 * meta key's name; a key without a reference, or whose reference names no field, is left out.
-	 *
-	 * @param int $post_id Post.
-	 * @return array<string, array{value: string, mode: string, path: string}> Meta key => leaf.
-	 */
-	private function acf_fields( int $post_id ): array {
-		if ( ! function_exists( 'acf_get_field' ) ) {
-			return array();
-		}
-		$meta = array();
-		foreach ( (array) get_post_meta( $post_id ) as $key => $values ) {
-			$meta[ (string) $key ] = maybe_unserialize( is_array( $values ) ? (string) ( $values[0] ?? '' ) : '' );
-		}
-
-		$leaves = array();
-		foreach ( $meta as $key => $value ) {
-			if ( str_starts_with( $key, '_' ) || ! isset( $meta[ '_' . $key ] ) || ! is_string( $meta[ '_' . $key ] ) ) {
-				continue;
-			}
-			$field = function_exists( 'acf_get_field' ) ? acf_get_field( $meta[ '_' . $key ] ) : null;
-			if ( ! is_array( $field ) || ( $field['name'] ?? '' ) !== $key || $this->has_parent_field( $field ) ) {
-				continue;
-			}
-			$this->walk( $field, '', (string) $field['name'], $meta, $leaves );
-		}
-		return $leaves;
-	}
-
-	/**
-	 * Whether a field sits inside another field.
-	 *
-	 * @param array<string, mixed> $field Field.
-	 */
-	private function has_parent_field( array $field ): bool {
-		$parent = $field['parent'] ?? 0;
-		if ( empty( $parent ) ) {
-			return false;
-		}
-		return function_exists( 'acf_get_field' ) && is_array( acf_get_field( $parent ) );
-	}
-
-	/**
-	 * Collects the text leaves below a field.
-	 *
-	 * @param array<string, mixed>                                            $field  Field.
-	 * @param string                                                          $prefix Meta key prefix of the field's level.
-	 * @param string                                                          $path   Path of the field (`sections.1.quote`).
-	 * @param array<string, mixed>                                            $meta   The post's meta, unserialized.
-	 * @param array<string, array{value: string, mode: string, path: string}> $leaves Leaves found (by reference).
-	 * @param int                                                             $depth  Nesting depth.
-	 */
-	private function walk( array $field, string $prefix, string $path, array $meta, array &$leaves, int $depth = 0 ): void {
-		if ( $depth > 32 ) {
-			return;
-		}
-		$type = (string) ( $field['type'] ?? '' );
-		$name = $prefix . (string) ( $field['name'] ?? '' );
-
-		if ( isset( self::TEXT_TYPES[ $type ] ) ) {
-			if ( isset( $meta[ $name ] ) && is_string( $meta[ $name ] ) && '' !== $meta[ $name ] ) {
-				$leaves[ $name ] = array(
-					'value' => $meta[ $name ],
-					'mode'  => self::TEXT_TYPES[ $type ],
-					'path'  => $path,
-				);
-			}
-			return;
-		}
-
-		$subs = isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ? $field['sub_fields'] : ( function_exists( 'acf_get_fields' ) ? (array) acf_get_fields( $field ) : array() );
-		switch ( $type ) {
-			case 'group':
-				foreach ( $subs as $sub ) {
-					$this->walk( (array) $sub, $name . '_', $path . '.' . $sub['name'], $meta, $leaves, $depth + 1 );
-				}
-				break;
-			case 'clone':
-				$inner = empty( $field['prefix_name'] ) ? $prefix : $name . '_';
-				foreach ( $subs as $sub ) {
-					$this->walk( (array) $sub, $inner, ( empty( $field['prefix_name'] ) ? substr( $path, 0, (int) strrpos( '.' . $path, '.' ) ) : $path . '.' ) . $sub['name'], $meta, $leaves, $depth + 1 );
-				}
-				break;
-			case 'repeater':
-				$rows = isset( $meta[ $name ] ) && is_numeric( $meta[ $name ] ) ? (int) $meta[ $name ] : 0;
-				for ( $i = 0; $i < $rows; $i++ ) {
-					foreach ( $subs as $sub ) {
-						$this->walk( (array) $sub, $name . '_' . $i . '_', $path . '.' . $i . '.' . $sub['name'], $meta, $leaves, $depth + 1 );
-					}
-				}
-				break;
-			case 'flexible_content':
-				$layouts = isset( $meta[ $name ] ) && is_array( $meta[ $name ] ) ? array_values( $meta[ $name ] ) : array();
-				$keys    = array();
-				foreach ( (array) ( $field['layouts'] ?? array() ) as $layout ) {
-					if ( is_array( $layout ) && isset( $layout['name'], $layout['key'] ) ) {
-						$keys[ (string) $layout['name'] ] = (string) $layout['key'];
-					}
-				}
-				foreach ( $layouts as $i => $layout_name ) {
-					$layout_key = $keys[ (string) $layout_name ] ?? null;
-					foreach ( $subs as $sub ) {
-						if ( null !== $layout_key && ( $sub['parent_layout'] ?? '' ) === $layout_key ) {
-							$this->walk( (array) $sub, $name . '_' . $i . '_', $path . '.' . $i . '.' . $sub['name'], $meta, $leaves, $depth + 1 );
-						}
-					}
-				}
-				break;
-		}
 	}
 }

@@ -12,8 +12,9 @@ use CompanionForPolylang\Options;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Creates or updates one translation per source and language from what the TranslatePress context
- * returned, in Polylang's own translation groups (TPI-04 to TPI-18).
+ * Creates or updates one translation per source and language from a bundle body (Bundle::body()), in
+ * Polylang's own translation groups (TPI-04 to TPI-18, TPI-26 to TPI-29, TPI-34). `run` builds the body and
+ * writes it at once; `apply` and the bundle screen read it from a file, the screen in batches.
  */
 final class Writer {
 
@@ -40,7 +41,7 @@ final class Writer {
 	/**
 	 * Meta keys never copied (TPI-07).
 	 */
-	private const SKIPPED_META = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', '_encloseme', '_pingme', '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug' );
+	public const SKIPPED_META = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', '_encloseme', '_pingme', '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug' );
 
 	/**
 	 * Plan.
@@ -50,14 +51,14 @@ final class Writer {
 	private Plan $plan;
 
 	/**
-	 * Child results.
+	 * Bundle body.
 	 *
 	 * @var array<string, mixed>
 	 */
-	private array $extracted;
+	private array $body;
 
 	/**
-	 * Options: dry-run, overwrite-edited, no-meta, seo (rankmath|yoast|'').
+	 * Options: dry-run, overwrite-edited.
 	 *
 	 * @var array<string, mixed>
 	 */
@@ -73,7 +74,7 @@ final class Writer {
 	/**
 	 * What happened.
 	 *
-	 * @var array{created: int, updated: int, terms_created: int, terms_updated: int, edited: list<string>, existing: list<string>, misses: list<string>, errors: list<string>}
+	 * @var array{created: int, updated: int, terms_created: int, terms_updated: int, edited: list<string>, existing: list<string>, misses: list<string>, errors: list<string>, skipped: list<string>}
 	 */
 	public array $report = array(
 		'created'       => 0,
@@ -84,57 +85,191 @@ final class Writer {
 		'existing'      => array(),
 		'misses'        => array(),
 		'errors'        => array(),
+		'skipped'       => array(),
 	);
 
 	/**
-	 * Translations whose parent waits for the second pass: translation => [source, language].
+	 * Misses of the translations written, for the miss file (TPI-35).
 	 *
-	 * @var array<int, array{0: int, 1: string}>
+	 * @var list<array{source: int, lang: string, path: string, text: string}>
 	 */
-	private array $orphans = array();
+	public array $missed = array();
 
 	/**
 	 * Constructor.
 	 *
-	 * @param Plan                 $plan      Plan.
-	 * @param array<string, mixed> $extracted Child results.
-	 * @param array<string, mixed> $options   Options.
-	 * @param int                  $run       Run ID.
+	 * @param Plan                 $plan    Plan.
+	 * @param array<string, mixed> $body    Bundle body.
+	 * @param array<string, mixed> $options Options.
+	 * @param int                  $run     Run ID.
 	 */
-	public function __construct( Plan $plan, array $extracted, array $options, int $run ) {
-		$this->plan      = $plan;
-		$this->extracted = $extracted;
-		$this->options   = $options;
-		$this->run       = $run;
+	public function __construct( Plan $plan, array $body, array $options, int $run ) {
+		$this->plan    = $plan;
+		$this->body    = $body;
+		$this->options = $options;
+		$this->run     = $run;
 	}
 
 	/**
 	 * Writes everything, terms first.
 	 */
 	public function write(): void {
-		if ( function_exists( 'kses_remove_filters' ) ) {
-			kses_remove_filters(); // WP-CLI has no user: content is written as TranslatePress stored it.
+		$this->start();
+		$this->terms();
+		$this->posts( 0, count( $this->sources() ) );
+		$this->finish();
+	}
+
+	/**
+	 * Before the first write of a request. WP-CLI has no user, and a user who may post unfiltered HTML saves
+	 * markup as it is: content is written as TranslatePress stored it. Any other user's content goes through
+	 * the same KSES filtering as that user's own save (TPI-30).
+	 */
+	public function start(): void {
+		if ( function_exists( 'kses_remove_filters' ) && ( ! is_user_logged_in() || current_user_can( 'unfiltered_html' ) ) ) {
+			kses_remove_filters();
 		}
-		foreach ( $this->plan->terms as $term_id ) {
-			foreach ( $this->plan->locales as $locale => $lang ) {
-				$this->term( $term_id, $locale, $lang );
+	}
+
+	/**
+	 * Every term translation (TPI-11). A term that is not on this site is skipped and listed (TPI-27).
+	 */
+	public function terms(): void {
+		foreach ( (array) ( $this->body['terms'] ?? array() ) as $term ) {
+			if ( ! is_array( $term ) ) {
+				continue;
+			}
+			$live = get_term( (int) ( $term['id'] ?? 0 ) );
+			if ( ! $live instanceof \WP_Term || ( $term['taxonomy'] ?? '' ) !== $live->taxonomy ) {
+				$this->report['skipped'][] = sprintf(
+					/* translators: 1: taxonomy, 2: term ID, 3: term slug. */
+					__( '%1$s %2$d (%3$s): the term does not exist on this site.', 'companion-for-polylang' ),
+					(string) ( $term['taxonomy'] ?? '' ),
+					(int) ( $term['id'] ?? 0 ),
+					(string) ( $term['slug'] ?? '' )
+				);
+				continue;
+			}
+			foreach ( (array) ( $term['translations'] ?? array() ) as $lang => $translation ) {
+				$this->term( $live, (string) $lang, (array) $translation );
 			}
 		}
-		foreach ( $this->plan->posts as $post_id ) {
-			foreach ( $this->plan->locales as $locale => $lang ) {
-				$this->post( $post_id, $locale, $lang );
+	}
+
+	/**
+	 * The source posts of the body.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	public function sources(): array {
+		return array_values( array_filter( (array) ( $this->body['posts'] ?? array() ), 'is_array' ) );
+	}
+
+	/**
+	 * Post translations of `$count` sources from index `$from`.
+	 *
+	 * @param int $from  First source.
+	 * @param int $count Number of sources.
+	 * @return int The index of the next source.
+	 */
+	public function posts( int $from, int $count ): int {
+		$sources = $this->sources();
+		$end     = min( count( $sources ), max( 0, $from ) + max( 0, $count ) );
+		for ( $i = max( 0, $from ); $i < $end; $i++ ) {
+			$source = $this->check_source( $sources[ $i ] );
+			if ( null === $source ) {
+				continue;
+			}
+			foreach ( (array) ( $sources[ $i ]['translations'] ?? array() ) as $lang => $translation ) {
+				$this->post( $source, $sources[ $i ], (string) $lang, (array) $translation );
 			}
 		}
-		// Second pass: parents created after their children (Edge cases).
-		foreach ( $this->orphans as $translation => list( $source, $lang ) ) {
-			$parent = $this->translated_post( (int) wp_get_post_parent_id( $source ), $lang );
-			if ( $parent > 0 && ! $this->dry() ) {
-				global $wpdb;
-				$wpdb->update( $wpdb->posts, array( 'post_parent' => $parent ), array( 'ID' => $translation ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				clean_post_cache( $translation );
-			}
+		return $end;
+	}
+
+	/**
+	 * After the last source: parents created after their children, the ID pass and site-wide data.
+	 */
+	public function finish(): void {
+		if ( $this->dry() ) {
+			return;
 		}
+		$this->parents();
+		$this->map_ids();
 		$this->site();
+	}
+
+	/**
+	 * The live source of a bundled one, or null when it changed after the export (TPI-27).
+	 *
+	 * @param array<string, mixed> $bundled Bundled source.
+	 */
+	private function check_source( array $bundled ): ?\WP_Post {
+		$id     = (int) ( $bundled['id'] ?? 0 );
+		$type   = (string) ( $bundled['post_type'] ?? '' );
+		$source = get_post( $id );
+		if ( ! $source instanceof \WP_Post ) {
+			/* translators: 1: post type, 2: post ID. */
+			$this->report['skipped'][] = sprintf( __( '%1$s %2$d: the post does not exist on this site.', 'companion-for-polylang' ), $type, $id );
+			return null;
+		}
+		if ( $type !== $source->post_type || (string) ( $bundled['post_name'] ?? '' ) !== $source->post_name ) {
+			$this->report['skipped'][] = sprintf(
+				/* translators: 1: post type, 2: post ID, 3: bundled post type and slug, 4: the site's. */
+				__( '%1$s %2$d: the post type or slug changed after the export (bundle %3$s, this site %4$s).', 'companion-for-polylang' ),
+				$type,
+				$id,
+				$type . '/' . (string) ( $bundled['post_name'] ?? '' ),
+				$source->post_type . '/' . $source->post_name
+			);
+			return null;
+		}
+		if ( (string) ( $bundled['post_modified_gmt'] ?? '' ) !== $source->post_modified_gmt ) {
+			$this->report['skipped'][] = sprintf(
+				/* translators: 1: post type, 2: post ID, 3: bundled modification time, 4: the site's. */
+				__( '%1$s %2$d: the post was modified after the export (bundle %3$s, this site %4$s, UTC).', 'companion-for-polylang' ),
+				$type,
+				$id,
+				(string) ( $bundled['post_modified_gmt'] ?? '' ),
+				$source->post_modified_gmt
+			);
+			return null;
+		}
+		return $source;
+	}
+
+	/**
+	 * The ID of the next run.
+	 */
+	public static function next_run(): int {
+		$runs = get_option( self::RUNS_OPTION, array() );
+		$runs = is_array( $runs ) ? $runs : array();
+		return array() === $runs ? 1 : max( array_map( 'intval', array_keys( $runs ) ) ) + 1;
+	}
+
+	/**
+	 * Records a run: its time, counts and arguments.
+	 *
+	 * @param int                  $run    Run ID.
+	 * @param int                  $time   Start time.
+	 * @param array<string, mixed> $report Report.
+	 * @param array<string, mixed> $args   Arguments.
+	 */
+	public static function record_run( int $run, int $time, array $report, array $args ): void {
+		$runs         = get_option( self::RUNS_OPTION, array() );
+		$runs         = is_array( $runs ) ? $runs : array();
+		$runs[ $run ] = array(
+			'id'     => $run,
+			'time'   => $time,
+			'counts' => array(
+				'created'       => (int) ( $report['created'] ?? 0 ),
+				'updated'       => (int) ( $report['updated'] ?? 0 ),
+				'terms_created' => (int) ( $report['terms_created'] ?? 0 ),
+				'terms_updated' => (int) ( $report['terms_updated'] ?? 0 ),
+			),
+			'args'   => $args,
+		);
+		update_option( self::RUNS_OPTION, $runs, false );
 	}
 
 	/**
@@ -147,19 +282,15 @@ final class Writer {
 	/**
 	 * One term translation (TPI-11).
 	 *
-	 * @param int    $term_id Source.
-	 * @param string $locale  Locale.
-	 * @param string $lang    Language slug.
+	 * @param \WP_Term             $term        Source.
+	 * @param string               $lang        Language slug.
+	 * @param array<string, mixed> $translation Name and slug.
 	 */
-	private function term( int $term_id, string $locale, string $lang ): void {
-		$term = get_term( $term_id );
-		if ( ! $term instanceof \WP_Term ) {
-			return;
-		}
-		$result = $this->extracted['terms'][ (string) $term_id ][ $locale ] ?? null;
-		$name   = is_array( $result ) && ! empty( $result['translated'] ) ? (string) $result['value'] : $term->name;
-		$slug   = rawurldecode( $this->plan->term_slug( $term, $locale ) );
-		$parent = $term->parent > 0 ? (int) $this->plan->polylang_term( $term->parent, $lang ) : 0;
+	private function term( \WP_Term $term, string $lang, array $translation ): void {
+		$term_id = (int) $term->term_id;
+		$name    = (string) ( $translation['name'] ?? $term->name );
+		$slug    = (string) ( $translation['slug'] ?? $term->slug );
+		$parent  = $term->parent > 0 ? (int) $this->plan->polylang_term( $term->parent, $lang ) : 0;
 
 		$existing = $this->plan->polylang_term( $term_id, $lang );
 		if ( $this->dry() ) {
@@ -231,17 +362,14 @@ final class Writer {
 	/**
 	 * One post translation (TPI-04 to TPI-10, TPI-12, TPI-16, TPI-18).
 	 *
-	 * @param int    $source_id Source.
-	 * @param string $locale    Locale.
-	 * @param string $lang      Language slug.
+	 * @param \WP_Post             $source      Source, as it is on this site.
+	 * @param array<string, mixed> $bundled     Bundled source.
+	 * @param string               $lang        Language slug.
+	 * @param array<string, mixed> $translation What the translation gets.
 	 */
-	private function post( int $source_id, string $locale, string $lang ): void {
-		$source = get_post( $source_id );
-		if ( ! $source instanceof \WP_Post ) {
-			return;
-		}
-		$fields   = (array) ( $this->extracted['posts'][ (string) $source_id ][ $locale ] ?? array() );
-		$existing = $this->translated_post( $source_id, $lang );
+	private function post( \WP_Post $source, array $bundled, string $lang, array $translation ): void {
+		$source_id = (int) $source->ID;
+		$existing  = $this->translated_post( $source_id, $lang );
 
 		if ( $existing > 0 ) {
 			$run = (string) get_post_meta( $existing, self::RUN_META, true );
@@ -255,31 +383,28 @@ final class Writer {
 			}
 		}
 
-		$this->count_misses( $source, $lang, $fields );
+		$this->count_misses( $source, $lang, (array) ( $translation['misses'] ?? array() ) );
 		if ( $this->dry() ) {
 			$existing > 0 ? ++$this->report['updated'] : ++$this->report['created'];
 			return;
 		}
 
-		$parent = 0;
-		if ( $source->post_parent > 0 ) {
-			$parent = $this->translated_post( $source->post_parent, $lang );
-		}
-		$postarr = array(
+		$source_parent = (int) ( $bundled['post_parent'] ?? 0 );
+		$postarr       = array(
 			'post_type'      => $source->post_type,
-			'post_status'    => $source->post_status,
-			'post_author'    => (int) $source->post_author,
-			'menu_order'     => $source->menu_order,
-			'post_date'      => $source->post_date,
-			'post_date_gmt'  => $source->post_date_gmt,
-			'comment_status' => $source->comment_status,
-			'ping_status'    => $source->ping_status,
-			'post_password'  => $source->post_password,
-			'post_mime_type' => $source->post_mime_type,
-			'post_parent'    => $parent,
-			'post_title'     => self::value( $fields, 'post_title', $source->post_title ),
-			'post_content'   => self::value( $fields, 'post_content', $source->post_content ),
-			'post_excerpt'   => self::value( $fields, 'post_excerpt', $source->post_excerpt ),
+			'post_status'    => (string) ( $bundled['post_status'] ?? $source->post_status ),
+			'post_author'    => (int) ( $bundled['post_author'] ?? $source->post_author ),
+			'menu_order'     => (int) ( $bundled['menu_order'] ?? $source->menu_order ),
+			'post_date'      => (string) ( $bundled['post_date'] ?? $source->post_date ),
+			'post_date_gmt'  => (string) ( $bundled['post_date_gmt'] ?? $source->post_date_gmt ),
+			'comment_status' => (string) ( $bundled['comment_status'] ?? $source->comment_status ),
+			'ping_status'    => (string) ( $bundled['ping_status'] ?? $source->ping_status ),
+			'post_password'  => (string) ( $bundled['post_password'] ?? $source->post_password ),
+			'post_mime_type' => (string) ( $bundled['post_mime_type'] ?? $source->post_mime_type ),
+			'post_parent'    => $source_parent > 0 ? $this->translated_post( $source_parent, $lang ) : 0,
+			'post_title'     => (string) ( $translation['post_title'] ?? $source->post_title ),
+			'post_content'   => (string) ( $translation['post_content'] ?? $source->post_content ),
+			'post_excerpt'   => (string) ( $translation['post_excerpt'] ?? $source->post_excerpt ),
 			'post_name'      => $existing > 0 ? get_post_field( 'post_name', $existing ) : '',
 		);
 
@@ -299,13 +424,10 @@ final class Writer {
 		} else {
 			++$this->report['updated'];
 		}
-		if ( $source->post_parent > 0 && 0 === $parent ) {
-			$this->orphans[ $id ] = array( $source_id, $lang );
-		}
 
-		$this->slug( $source, $id, $locale );
-		$this->terms( $source, $id, $lang );
-		$this->meta( $source, $id, $fields );
+		$this->slug( $source, $id, (string) ( $translation['slug'] ?? $source->post_name ) );
+		$this->terms_of( (array) ( $bundled['terms'] ?? array() ), $id, $lang );
+		$this->meta( $id, (array) ( $translation['meta'] ?? array() ) );
 		self::set_meta( $id, self::RUN_META, (string) $this->run );
 
 		global $wpdb;
@@ -313,8 +435,8 @@ final class Writer {
 		$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->posts,
 			array(
-				'post_modified'     => $source->post_modified,
-				'post_modified_gmt' => $source->post_modified_gmt,
+				'post_modified'     => (string) ( $bundled['post_modified'] ?? $source->post_modified ),
+				'post_modified_gmt' => (string) ( $bundled['post_modified_gmt'] ?? $source->post_modified_gmt ),
 			),
 			array( 'ID' => $id )
 		);
@@ -322,32 +444,31 @@ final class Writer {
 	}
 
 	/**
-	 * A field's value: translated or the source's (TPI-09).
-	 *
-	 * @param array<mixed> $fields   Fields.
-	 * @param string       $name     Field.
-	 * @param string       $fallback Source value.
-	 */
-	private static function value( array $fields, string $name, string $fallback ): string {
-		return isset( $fields[ $name ]['value'] ) && is_string( $fields[ $name ]['value'] ) ? $fields[ $name ]['value'] : $fallback;
-	}
-
-	/**
-	 * Counts untranslated text per post and language (TPI-09).
+	 * Counts untranslated text per post and language (TPI-09) and keeps each miss for the miss file (TPI-35).
 	 *
 	 * @param \WP_Post     $source Source.
 	 * @param string       $lang   Language slug.
-	 * @param array<mixed> $fields Fields.
+	 * @param array<mixed> $misses Misses: path and text.
 	 */
-	private function count_misses( \WP_Post $source, string $lang, array $fields ): void {
+	private function count_misses( \WP_Post $source, string $lang, array $misses ): void {
 		$names = array();
-		foreach ( $fields as $name => $field ) {
-			if ( is_array( $field ) && ! empty( $field['misses'] ) ) {
-				$names[] = (string) $name;
+		$count = 0;
+		foreach ( $misses as $miss ) {
+			if ( ! is_array( $miss ) ) {
+				continue;
 			}
+			++$count;
+			$path                                 = (string) ( $miss['path'] ?? '' );
+			$names[ explode( ':', $path, 2 )[0] ] = true;
+			$this->missed[]                       = array(
+				'source' => (int) $source->ID,
+				'lang'   => $lang,
+				'path'   => $path,
+				'text'   => (string) ( $miss['text'] ?? '' ),
+			);
 		}
 		if ( array() !== $names ) {
-			$this->report['misses'][] = sprintf( '%s %d (%s): %d (%s)', $source->post_type, $source->ID, $lang, count( $names ), implode( ', ', $names ) );
+			$this->report['misses'][] = sprintf( '%s %d (%s): %d (%s)', $source->post_type, $source->ID, $lang, $count, implode( ', ', array_keys( $names ) ) );
 		}
 	}
 
@@ -355,17 +476,16 @@ final class Writer {
 	 * The translation's slug: TranslatePress's, cut to the source's when over 200 bytes, made unique
 	 * where it must be; an address that could not be kept is stored for the 301 (TPI-12, TPI-16).
 	 *
-	 * @param \WP_Post $source Source.
-	 * @param int      $id     Translation.
-	 * @param string   $locale Locale.
+	 * @param \WP_Post $source  Source.
+	 * @param int      $id      Translation.
+	 * @param string   $desired The slug TranslatePress gave it.
 	 */
-	private function slug( \WP_Post $source, int $id, string $locale ): void {
+	private function slug( \WP_Post $source, int $id, string $desired ): void {
 		global $wpdb;
 		if ( $id <= 0 ) {
 			return;
 		}
-		$desired = $this->plan->post_slug( $source, $locale );
-		$legacy  = '';
+		$legacy = '';
 		if ( strlen( $desired ) > 200 ) {
 			$legacy  = $desired;
 			$desired = $source->post_name;
@@ -387,27 +507,24 @@ final class Writer {
 	/**
 	 * The source's terms, mapped to their translations (TPI-04).
 	 *
-	 * @param \WP_Post $source Source.
-	 * @param int      $id     Translation.
-	 * @param string   $lang   Language slug.
+	 * @param array<string, mixed> $attached Taxonomy => source term IDs.
+	 * @param int                  $id       Translation.
+	 * @param string               $lang     Language slug.
 	 */
-	private function terms( \WP_Post $source, int $id, string $lang ): void {
-		foreach ( get_object_taxonomies( $source->post_type ) as $taxonomy ) {
-			if ( 'language' === $taxonomy || 'post_translations' === $taxonomy ) {
-				continue;
-			}
-			$terms = wp_get_object_terms( $source->ID, $taxonomy, array( 'fields' => 'ids' ) );
-			if ( ! is_array( $terms ) ) {
+	private function terms_of( array $attached, int $id, string $lang ): void {
+		foreach ( $attached as $taxonomy => $terms ) {
+			$taxonomy = (string) $taxonomy;
+			if ( 'language' === $taxonomy || 'post_translations' === $taxonomy || ! taxonomy_exists( $taxonomy ) ) {
 				continue;
 			}
 			$ids = array();
-			foreach ( $terms as $term_id ) {
+			foreach ( (array) $terms as $term_id ) {
 				if ( $this->plan->polylang->is_translated_taxonomy( $taxonomy ) ) {
 					$translated = $this->plan->polylang_term( (int) $term_id, $lang );
 					if ( null !== $translated ) {
 						$ids[] = $translated;
 					}
-				} else {
+				} elseif ( get_term( (int) $term_id, $taxonomy ) instanceof \WP_Term ) {
 					$ids[] = (int) $term_id;
 				}
 			}
@@ -416,66 +533,110 @@ final class Writer {
 	}
 
 	/**
-	 * Custom fields: copied, with translated ACF values and literal SEO values (TPI-07, TPI-08).
+	 * Custom fields, as the body holds them: copied, with translated ACF values and literal SEO values
+	 * (TPI-07, TPI-08). Values are written through `add_post_meta()`, so a string reads back as that string
+	 * (TPI-28).
 	 *
-	 * @param \WP_Post     $source Source.
-	 * @param int          $id     Translation.
-	 * @param array<mixed> $fields Fields.
+	 * @param int                  $id   Translation.
+	 * @param array<string, mixed> $meta Meta key => values.
 	 */
-	private function meta( \WP_Post $source, int $id, array $fields ): void {
+	private function meta( int $id, array $meta ): void {
 		if ( $id <= 0 ) {
 			return;
 		}
-		$no_meta = ! empty( $this->options['no-meta'] );
-		foreach ( (array) get_post_meta( $source->ID ) as $key => $values ) {
+		foreach ( $meta as $key => $values ) {
 			$key = (string) $key;
-			if ( ! self::copied( $key ) || ( $no_meta && ! is_protected_meta( $key, 'post' ) ) ) {
+			if ( ! Bundle::copied( $key ) ) {
 				continue;
 			}
-			$values = array_map( static fn( $value ) => maybe_unserialize( (string) $value ), (array) $values );
+			$values = array_values( (array) $values );
 			if ( '_wp_page_template' === $key ) {
-				self::set_meta( $id, $key, (string) ( $values[0] ?? '' ) ); // wp_update_post() rejects templates WP-CLI can't see.
+				self::set_meta( $id, $key, is_scalar( $values[0] ?? '' ) ? (string) ( $values[0] ?? '' ) : '' ); // wp_update_post() rejects templates WP-CLI can't see.
 				continue;
-			}
-			if ( isset( $fields[ 'meta:' . $key ]['value'] ) && 1 === count( $values ) ) {
-				$values = array( (string) $fields[ 'meta:' . $key ]['value'] );
 			}
 			delete_post_meta( $id, $key );
 			foreach ( $values as $value ) {
 				add_post_meta( $id, $key, wp_slash( $value ) );
 			}
 		}
-		if ( $no_meta ) {
-			return;
-		}
-		$keys = array(
-			'rankmath' => array( 'rank_math_title', 'rank_math_description' ),
-			'yoast'    => array( '_yoast_wpseo_title', '_yoast_wpseo_metadesc' ),
-		);
-		$seo  = (string) ( $this->options['seo'] ?? '' );
-		if ( isset( $keys[ $seo ] ) ) {
-			foreach ( array(
-				'seo:title'       => $keys[ $seo ][0],
-				'seo:description' => $keys[ $seo ][1],
-			) as $field => $key ) {
-				if ( ! empty( $fields[ $field ]['translated'] ) && isset( $fields[ $field ]['value'] ) ) {
-					update_post_meta( $id, $key, wp_slash( (string) $fields[ $field ]['value'] ) );
+	}
+
+	/**
+	 * The translations this run wrote, by source: [source ID, language, translation ID].
+	 *
+	 * @return list<array{0: int, 1: string, 2: int}>
+	 */
+	private function written(): array {
+		$out = array();
+		foreach ( $this->sources() as $source ) {
+			$source_id = (int) ( $source['id'] ?? 0 );
+			foreach ( array_keys( (array) ( $source['translations'] ?? array() ) ) as $lang ) {
+				$id = $this->translated_post( $source_id, (string) $lang );
+				if ( $id > 0 && (string) get_post_meta( $id, self::RUN_META, true ) === (string) $this->run ) {
+					$out[] = array( $source_id, (string) $lang, $id );
 				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Second pass: parents written after their children (Edge cases), once every source is written.
+	 */
+	private function parents(): void {
+		global $wpdb;
+		$parents = array();
+		foreach ( $this->sources() as $source ) {
+			$parents[ (int) ( $source['id'] ?? 0 ) ] = (int) ( $source['post_parent'] ?? 0 );
+		}
+		foreach ( $this->written() as list( $source_id, $lang, $id ) ) {
+			$parent = $parents[ $source_id ] ?? 0;
+			$want   = $parent > 0 ? $this->translated_post( $parent, $lang ) : 0;
+			if ( $want > 0 && (int) wp_get_post_parent_id( $id ) !== $want ) {
+				$wpdb->update( $wpdb->posts, array( 'post_parent' => $want ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				clean_post_cache( $id );
 			}
 		}
 	}
 
 	/**
-	 * Whether a meta key is copied to translations.
-	 *
-	 * @param string $key Meta key.
+	 * Final pass, once every post and term of the run exists (TPI-34): with the ACF module on, each
+	 * relational ACF value goes through `pll_translate_post_meta`; each `post_content` goes through
+	 * `cfpll_duplicate_field` once, as DUP and BULK apply it. No read check applies, as for a copy made
+	 * without a logged-in user (BLK-13), so who runs the import changes nothing.
 	 */
-	private static function copied( string $key ): bool {
-		return ! in_array( $key, self::SKIPPED_META, true )
-			&& ! str_starts_with( $key, '_pll_' )
-			&& ! str_starts_with( $key, '_cfpll_' )
-			&& ! str_starts_with( $key, '_oembed_' )
-			&& ! str_starts_with( $key, '_transient' );
+	private function map_ids(): void {
+		global $wpdb;
+		$written = $this->written();
+		if ( array() === $written ) {
+			return;
+		}
+		$acf  = Options::is_module_enabled( 'acf' );
+		$user = get_current_user_id();
+		wp_set_current_user( 0 );
+		try {
+			foreach ( $written as list( $source_id, $lang, $id ) ) {
+				if ( $acf ) {
+					foreach ( array_keys( AcfFields::relational( $id ) ) as $key ) {
+						$value = get_post_meta( $id, $key, true );
+						/** This filter is documented in Polylang's modules/sync/sync-metas.php. */
+						$mapped = apply_filters( 'pll_translate_post_meta', $value, $key, $lang, $source_id, $id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Polylang's filter (docs/polylang-api.md).
+						if ( $mapped !== $value ) {
+							update_post_meta( $id, $key, wp_slash( $mapped ) );
+						}
+					}
+				}
+				$content = (string) get_post_field( 'post_content', $id, 'raw' );
+				/** This filter is documented in src/Modules/Dup/DupModule.php. */
+				$mapped = apply_filters( 'cfpll_duplicate_field', $content, 'post_content', $source_id, $id, $lang );
+				if ( is_string( $mapped ) && $mapped !== $content ) {
+					$wpdb->update( $wpdb->posts, array( 'post_content' => $mapped ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					clean_post_cache( $id );
+				}
+			}
+		} finally {
+			wp_set_current_user( $user );
+		}
 	}
 
 	/**
@@ -538,18 +699,20 @@ final class Writer {
 		if ( $this->dry() ) {
 			return;
 		}
-		if ( array() !== $this->plan->pagination ) {
-			update_option( self::PAGINATION_OPTION, $this->plan->pagination, true );
+		$pagination = array_map( 'strval', (array) ( $this->body['pagination'] ?? array() ) );
+		if ( array() !== $pagination ) {
+			update_option( self::PAGINATION_OPTION, $pagination, true );
 		}
-		if ( ! $this->plan->slug_module || array() === $this->plan->bases ) {
+		$new_bases = (array) ( $this->body['bases'] ?? array() );
+		if ( ! $this->plan->slug_module || array() === $new_bases ) {
 			return;
 		}
 		$stored = Options::raw();
 		$slug   = isset( $stored['slug'] ) && is_array( $stored['slug'] ) ? $stored['slug'] : array();
 		$bases  = isset( $slug['bases'] ) && is_array( $slug['bases'] ) ? $slug['bases'] : array();
 		$before = $bases;
-		foreach ( $this->plan->bases as $key => $per_lang ) {
-			$bases[ $key ] = array_merge( isset( $bases[ $key ] ) && is_array( $bases[ $key ] ) ? $bases[ $key ] : array(), $per_lang );
+		foreach ( $new_bases as $key => $per_lang ) {
+			$bases[ $key ] = array_merge( isset( $bases[ $key ] ) && is_array( $bases[ $key ] ) ? $bases[ $key ] : array(), array_map( 'strval', (array) $per_lang ) );
 		}
 		if ( $bases === $before ) {
 			return;

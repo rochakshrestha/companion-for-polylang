@@ -28,7 +28,7 @@ The import only **reads** what is listed here. It never writes, renames or drops
 
 ## Theme and plugin strings (gettext tables)
 
-Not imported (spec Non-goals); listed so the import can tell them apart from dictionary tables.
+Not imported (spec Non-goals). `plan` counts their translated rows, and `export-strings` writes them out, as page chrome (tp-import-bundle.md, TPI-36 and TPI-39); `Adapter::gettext_rows()` reads rows whose `status` is not 0 and whose `translated` is not empty. `Adapter::dictionary_rows()` reads the dictionary rows of statuses 1, 2 and 3 for the same count.
 
 | Fact | Where (3.4.2) |
 |---|---|
