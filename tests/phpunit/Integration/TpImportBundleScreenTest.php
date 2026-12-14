@@ -212,7 +212,6 @@ class TpImportBundleScreenTest extends WP_Ajax_UnitTestCase {
 	 * then deleted, the run recorded, and the translations are those WP-CLI writes.
 	 *
 	 * @spec TPI-29
-	 * @group pending
 	 */
 	public function test_apply_runs_in_batches_until_every_source_is_applied_once(): void {
 		$this->stored_bundle( 1 );
@@ -252,7 +251,6 @@ class TpImportBundleScreenTest extends WP_Ajax_UnitTestCase {
 	 * Before applying, the page shows the dry-run summary and Apply; without a stored bundle, the upload form.
 	 *
 	 * @spec TPI-29
-	 * @group pending
 	 */
 	public function test_the_page_shows_the_dry_run_summary_or_the_upload_form(): void {
 		$this->hook();
@@ -287,7 +285,6 @@ class TpImportBundleScreenTest extends WP_Ajax_UnitTestCase {
 	 * An upload without a file, or while another bundle is stored, is refused.
 	 *
 	 * @spec TPI-29
-	 * @group pending
 	 */
 	public function test_an_upload_without_a_file_or_over_a_stored_bundle_is_refused(): void {
 		$this->hook();
@@ -306,7 +303,6 @@ class TpImportBundleScreenTest extends WP_Ajax_UnitTestCase {
 	 * Every action needs the screen's nonce and `manage_options`; the page needs `manage_options`.
 	 *
 	 * @spec TPI-30
-	 * @group pending
 	 * @group security
 	 */
 	public function test_actions_need_the_nonce_and_manage_options(): void {
@@ -345,7 +341,6 @@ class TpImportBundleScreenTest extends WP_Ajax_UnitTestCase {
 	 * With the `tpi` module off, the page says so and upload, apply and continue are refused.
 	 *
 	 * @spec TPI-31
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_the_screen_needs_the_tpi_module(): void {
