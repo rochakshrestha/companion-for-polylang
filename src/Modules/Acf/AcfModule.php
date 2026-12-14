@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * Makes ACF fields and block references survive Polylang's copy and sync. Polylang still does every
  * write, deletion and sync; the module only adds ACF's reference keys to its key list, maps the IDs of
  * relational ACF fields, and maps the IDs in ACF blocks and three core blocks when DUP or BULK
- * duplicates content. Its `text_sync` setting can keep a translation's own text out of live sync
+ * duplicates content. Values of ACF options pages are kept per language (docs/specs/acf-gallery-clone-options.md).
+ * Its `text_sync` setting can keep a translation's own text out of live sync
  * (docs/specs/acf-sync-text.md).
  */
 final class AcfModule implements HasSettings {
@@ -69,6 +70,7 @@ final class AcfModule implements HasSettings {
 			$blocks->use_resolver( $resolver );
 			( new MetaFilter( $resolver, $ids ) )->register();
 			( new ValueCache() )->register();
+			( new OptionLanguage() )->register();
 			if ( $keep_text ) {
 				( new TextSync( $resolver ) )->register();
 			}
