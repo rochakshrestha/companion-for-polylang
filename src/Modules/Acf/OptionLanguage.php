@@ -1,6 +1,7 @@
 <?php
 /**
- * Option values per language for ACF options pages (docs/specs/acf-gallery-clone-options.md, ACF-20 to ACF-24).
+ * Option values per language for ACF options pages (docs/specs/acf-gallery-clone-options.md, ACF-20 to ACF-24),
+ * used when the ACF module's `option_values` setting is `'language'` (docs/specs/acf-option-values.md).
  *
  * @package CompanionForPolylang
  */
@@ -102,8 +103,9 @@ final class OptionLanguage {
 	}
 
 	/**
-	 * On an ACF options page, says when the values go to the default language: "all languages" is
-	 * selected, or the language's slug cannot be used in an option name (ACF-22).
+	 * On an ACF options page, says where the values go: to the current language only (ACF-42), or to the
+	 * default language when "all languages" is selected or the language's slug cannot be used in an
+	 * option name (ACF-22).
 	 */
 	public function notice(): void {
 		global $plugin_page;
@@ -115,15 +117,25 @@ final class OptionLanguage {
 			return;
 		}
 		$current = pll_current_language();
+		$default = self::language_name( $this->default_language() );
 		if ( is_string( $current ) && ! str_contains( $current, '_' ) ) {
+			if ( '' === $current || $current === $this->default_language() ) {
+				return;
+			}
+			$message = sprintf(
+				/* translators: 1: language name, 2: name of the default language. */
+				__( 'The values on this page are saved for %1$s only. Other languages keep their own values. A field never saved in %1$s shows the value of the default language, %2$s.', 'companion-for-polylang' ),
+				self::language_name( $current ),
+				$default
+			);
+			echo '<div class="notice notice-info"><p>' . esc_html( $message ) . '</p></div>';
 			return;
 		}
-		$default = self::name( $this->default_language() );
 		$message = is_string( $current )
 			? sprintf(
 				/* translators: 1: language name, 2: name of the default language. */
 				__( 'The values on this page cannot be kept separately for %1$s, so the values of the default language, %2$s, are shown and saved.', 'companion-for-polylang' ),
-				self::name( $current ),
+				self::language_name( $current ),
 				$default
 			)
 			: sprintf(
@@ -162,7 +174,7 @@ final class OptionLanguage {
 	 *
 	 * @param string $slug Language slug.
 	 */
-	private static function name( string $slug ): string {
+	public static function language_name( string $slug ): string {
 		$slugs = array_values( (array) pll_languages_list( array( 'fields' => 'slug' ) ) );
 		$names = array_values( (array) pll_languages_list( array( 'fields' => 'name' ) ) );
 		$i     = array_search( $slug, $slugs, true );

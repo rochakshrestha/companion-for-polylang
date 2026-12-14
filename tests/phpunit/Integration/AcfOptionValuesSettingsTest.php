@@ -99,7 +99,6 @@ class AcfOptionValuesSettingsTest extends WP_UnitTestCase {
 	 * The default is shared; text_sync keeps its own default.
 	 *
 	 * @spec ACF-40
-	 * @group pending
 	 * @group security
 	 */
 	public function test_default_is_shared(): void {
@@ -115,7 +114,6 @@ class AcfOptionValuesSettingsTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider inputs
 	 * @spec ACF-40
-	 * @group pending
 	 * @group security
 	 *
 	 * @param mixed  $input         Raw input.
@@ -137,7 +135,6 @@ class AcfOptionValuesSettingsTest extends WP_UnitTestCase {
 	 * an administrator sees it.
 	 *
 	 * @spec ACF-40
-	 * @group pending
 	 * @group security
 	 */
 	public function test_saving_the_tab_stores_option_values_and_stays_admin_only(): void {
