@@ -42,6 +42,8 @@ Polylang side: its copy and sync (`pll_copy_post_metas`, `pll_translate_post_met
 ## Settings
 None beyond the module's on/off switch (ACF module, `acf.md`).
 
+Amended by `acf-option-values.md` (issue #149): ACF-20 to ACF-24 apply only when the ACF module's `option_values` setting is `'language'`. The default, `'shared'`, keeps one set of values for every language.
+
 ## Data stored
 None written by the module. The option rows of a non-default language (ACF-20) are the `options_<lang>_<name>` rows that ACF's own form and `update_field()` write.
 
@@ -118,3 +120,4 @@ The owner said to take the recommended option for each question. The criteria ab
    - (A) every options page is per-language once the module is on (recommended). The module has one switch and no Settings UI (`acf.md`, Settings), and the default names stay as they are, so no value moves.
    - (B) a per-page choice in the options page settings. More control, but it adds a UI this spec does not describe.
    - Decided: (A).
+   - Replaced by decision 2 of `acf-option-values.md` (issue #149): one setting, shared values by default.
