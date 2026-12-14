@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-14. The owner approved the spec text in the task, as opened in PR #150, and chose the recommended answer to decisions 1 to 3 (recorded under "Owner decisions (2026-12-14)"). The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 <!-- An amendment to docs/specs/acf-gallery-clone-options.md, which is implemented. It is a separate file so
 that spec stays `implemented` while this part goes through its own spec, tests and code PRs (the
 acf-sync-text-nested.md precedent). Issue #149. -->
@@ -141,10 +143,9 @@ None.
 - Release notes and the upgrade note. They belong to the code PR (the 1.4.1 changelog says that options
   pages share their values again by default, and how to turn per-language values back on).
 
-## Decisions taken while drafting (2026-12-14)
-These follow the recommendations discussed with the owner for issue #149. The owner chose decision 1
-on 2026-12-14; decisions 2 and 3 are still proposals. The spec stays `Status: draft` with no
-`Owner approval:` line until the owner approves the text.
+## Owner decisions (2026-12-14)
+The owner chose answer (A) to each decision on 2026-12-14 (decision 1 first, then decisions 2 and 3 with
+the approval of the text). The criteria above follow these answers.
 
 1. **Default.** Options:
    - (A) `'shared'` on every site, including sites that ran 1.4.0. Per-language rows are kept and ignored,
@@ -165,11 +166,11 @@ on 2026-12-14; decisions 2 and 3 are still proposals. The spec stays `Status: dr
 2. **Scope.** Options:
    - (A) one setting for every options page (recommended).
    - (B) a choice per options page. More control, but it needs UI on ACF's options-page settings.
-   - Proposed: (A). This replaces decision 5 of `acf-gallery-clone-options.md` ("every options page is
+   - Decided: (A), by the owner on 2026-12-14. This replaces decision 5 of `acf-gallery-clone-options.md` ("every options page is
      per-language once the module is on").
 3. **The "saved for this language only" notice.** Options:
    - (A) in this amendment, shown whenever the page opens in a non-default language with per-language
      values (ACF-42) (recommended). One spec, tests and code cycle, and the shared default is the actual
      fix; the notice alone would not stop the accidental save.
    - (B) ship the notice first, on its own. Needs its own spec, tests and code PRs and release.
-   - Proposed: (A).
+   - Decided: (A), by the owner on 2026-12-14.
