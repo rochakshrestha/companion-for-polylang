@@ -74,7 +74,6 @@ class BlkGuardsTest extends WP_UnitTestCase {
 	 * administrator's copy stores N_fr. The source is a post, because an author cannot create pages.
 	 *
 	 * @spec BLK-12
-	 * @group pending
 	 * @group security
 	 */
 	public function test_a_translation_the_user_cannot_read_is_not_used(): void {
@@ -113,7 +112,6 @@ class BlkGuardsTest extends WP_UnitTestCase {
 	 * cannot read N_fr gets N through the same call.
 	 *
 	 * @spec BLK-13
-	 * @group pending
 	 * @group security
 	 */
 	public function test_with_no_user_ids_are_mapped_without_the_read_check(): void {
@@ -138,7 +136,6 @@ class BlkGuardsTest extends WP_UnitTestCase {
 	 * switched on, the link maps.
 	 *
 	 * @spec BLK-14
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_off_by_default_overlaps_pro_and_off_changes_nothing(): void {
@@ -172,7 +169,6 @@ class BlkGuardsTest extends WP_UnitTestCase {
 	 * the module off and on differs only in its navigation link opener.
 	 *
 	 * @spec BLK-15
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_dup_and_acf_attributes_are_left_alone(): void {
@@ -204,7 +200,6 @@ class BlkGuardsTest extends WP_UnitTestCase {
 	 * flushed before each measured copy, so the lookups are not hidden by a warm cache.
 	 *
 	 * @spec BLK-18
-	 * @group pending
 	 * @group performance
 	 */
 	public function test_the_module_costs_no_query_outside_a_copy_and_one_lookup_per_id(): void {
