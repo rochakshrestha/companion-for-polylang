@@ -15,10 +15,10 @@ use WP_UnitTestCase;
 use WPDieException;
 
 /**
- * A save of the options page `site` runs SCF's own handler, `acf_admin_options_page::admin_load()`,
- * with a valid `options` nonce, as the form posts it; its redirect is caught. A read is `get_field(
- * …, 'option' )` with Polylang's current language set. Every test needs Secure Custom Fields
- * (`@group scf`).
+ * A save of the options page `site` runs the handler of SCF or ACF PRO,
+ * `acf_admin_options_page::admin_load()`, with a valid `options` nonce, as the form posts it; its
+ * redirect is caught. A read is `get_field( …, 'option' )` with Polylang's current language set.
+ * Every test needs Secure Custom Fields (`@group scf`).
  */
 class AcfOptionsPageTest extends WP_UnitTestCase {
 
@@ -26,9 +26,9 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	use AcfCloneOptionsSite;
 
 	/**
-	 * Message of the exception that stands in for SCF's redirect after a save.
+	 * Message of the exception that stands in for the handler's redirect after a save.
 	 */
-	private const REDIRECTED = 'cfpll-test: SCF redirected after the save';
+	private const REDIRECTED = 'cfpll-test: redirected after the save';
 
 	/**
 	 * Languages, an administrator, the options page and its field group, and the fixture objects.
@@ -54,17 +54,20 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Posts the options page form of `site` through SCF's handler as the current user.
+	 * Posts the options page form of `site` through the handler of SCF or ACF PRO as the current user.
 	 *
 	 * @param array<string, mixed>  $values Field key => value, as `acf[...]`.
 	 * @param array<string, string> $extra  Other request parameters.
-	 * @return string `saved` (SCF redirected after the save), `denied` (wp_die) or `shown` (no save).
+	 * @return string `saved` (the handler redirected after the save), `denied` or `shown` (no save).
 	 */
 	private function submit_site( array $values, array $extra = array() ): string {
-		if ( ! class_exists( 'acf_admin_options_page' ) ) {
-			acf_include( 'includes/admin/class-acf-admin-options-page.php' );
+		$this->load_options_page_handler();
+		// SCF's handler checks the page's capability itself. ACF PRO's relies on WordPress, which checks
+		// it in wp-admin/admin.php before the handler runs, so the check is made here for ACF PRO.
+		$file = (string) ( new \ReflectionClass( 'acf_admin_options_page' ) )->getFileName();
+		if ( str_contains( wp_normalize_path( $file ), '/pro/admin/' ) && ! current_user_can( acf_get_options_page( 'site' )['capability'] ) ) {
+			return 'denied';
 		}
-		$this->assertTrue( class_exists( 'acf_admin_options_page' ), 'Fixture: SCF\'s options page handler is not loaded.' );
 		$GLOBALS['plugin_page'] = 'site'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the admin page being loaded.
 		$_POST                  = array_merge(
 			$extra,
@@ -94,6 +97,18 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 			acf_get_store( 'values' )->reset();
 		}
 		return $result;
+	}
+
+	/**
+	 * Loads the options page handler, which SCF and ACF PRO keep in different files. Neither includes
+	 * it outside the admin.
+	 */
+	private function load_options_page_handler(): void {
+		if ( ! class_exists( 'acf_admin_options_page' ) ) {
+			$scf = 'includes/admin/class-acf-admin-options-page.php';
+			acf_include( is_file( acf_get_path( $scf ) ) ? $scf : 'pro/admin/admin-options-page.php' );
+		}
+		$this->assertTrue( class_exists( 'acf_admin_options_page' ), 'Fixture: the options page handler is not loaded.' );
 	}
 
 	/**
