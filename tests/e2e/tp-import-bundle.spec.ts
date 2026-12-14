@@ -456,10 +456,11 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			test.use( { allowedConsoleErrors: [ /admin-ajax\.php/, /net::ERR_FAILED/, /Failed to load resource/ ] } );
 
 			/**
-			 * Lets the first batch request through and aborts every later one. The returned promise settles once
-			 * a batch request was aborted: unroute only after that, or the next batch can still get through.
+			 * Lets the first batch request through and aborts every later one. `aborted` settles once a batch
+			 * request was aborted: unroute only after that, or the next batch can still get through. (It is
+			 * wrapped in an object because an async function returning a promise would wait for it.)
 			 */
-			async function stopAfterOneBatch( page: Page ): Promise< Promise< void > > {
+			async function stopAfterOneBatch( page: Page ): Promise< { aborted: Promise< void > } > {
 				let batches = 0;
 				let aborted: () => void = () => {};
 				const abortedOne = new Promise< void >( ( resolve ) => {
@@ -472,7 +473,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 					}
 					return route.continue();
 				} );
-				return abortedOne;
+				return { aborted: abortedOne };
 			}
 
 			test.fixme( 'TPI-29 an interrupted apply continues without duplicates, and undo and cancel work', async ( { page } ) => {
@@ -493,7 +494,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 				await upload( page );
 				const stopped = await stopAfterOneBatch( page );
 				await page.getByRole( 'button', { name: /^apply/i } ).click();
-				await stopped;
+				await stopped.aborted;
 				await expect.poll( importedCount, { timeout: 60_000 } ).toBeGreaterThan( 0 );
 				expect( importedCount(), 'Control: one batch of one source does not apply the whole bundle' ).toBeLessThan( total );
 				expect( getOption( 'cfpll_tpi_bundle' ), 'Control: the apply is unfinished' ).not.toBeNull();
@@ -518,7 +519,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 				await upload( page );
 				const stoppedAgain = await stopAfterOneBatch( page );
 				await page.getByRole( 'button', { name: /^apply/i } ).click();
-				await stoppedAgain;
+				await stoppedAgain.aborted;
 				await expect.poll( importedCount, { timeout: 60_000 } ).toBeGreaterThan( 0 );
 				await page.unroute( '**/wp-admin/admin-ajax.php' );
 				const applied = importedCount();
