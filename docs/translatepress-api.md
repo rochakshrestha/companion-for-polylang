@@ -43,7 +43,7 @@ The tables below are **created and written by TranslatePress's SEO Pack add-on**
 |---|---|
 | Both tables must exist: `{prefix}trp_slug_originals` and `{prefix}trp_slug_translations` | `includes/import-export/class-import-export-writer.php:58-61` |
 | `trp_slug_originals` columns read: `id`, `original`, `type`. An empty `type` is treated as `other` | `includes/import-export/class-import-export-exporter.php:427-445` |
-| `type` values: `post`, `term`, `taxonomy`, `post-type-base`, `other` (words such as `page` for pagination) | `includes/class-translation-render.php:1093` |
+| `type` values: `post`, `term`, `taxonomy`, `post-type-base`, `other` (words such as `page` for pagination; on a live site with the add-on it also held page path segments, `tp-import-field-fixes.md`, TPI-40) | `includes/class-translation-render.php:1093` |
 | `trp_slug_translations` columns read: `original_id`, `translated`, `language` (a locale), `status` | `includes/import-export/class-import-export-exporter.php:447-472` |
 | `original` and `translated` are stored lowercased and URL-encoded: `strtolower( urlencode( urldecode( … ) ) )` | `includes/import-export/class-import-export-writer.php:705`, `:730` |
 
