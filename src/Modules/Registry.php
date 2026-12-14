@@ -9,6 +9,7 @@ namespace CompanionForPolylang\Modules;
 
 use CompanionForPolylang\Dependency;
 use CompanionForPolylang\Modules\Acf\AcfModule;
+use CompanionForPolylang\Modules\BlockIds\BlockIdsModule;
 use CompanionForPolylang\Modules\Bulk\BulkModule;
 use CompanionForPolylang\Modules\Status\StatusModule;
 use CompanionForPolylang\Modules\Tpi\TpiBundleModule;
@@ -99,6 +100,7 @@ final class Registry {
 			new MediaModule(),
 			new SyncModule(),
 			new AcfModule(),
+			new BlockIdsModule(),
 			new SlugModule(),
 			new HealthModule(),
 			new StatusModule(),
