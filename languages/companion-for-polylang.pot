@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-13T07:12:09+00:00\n"
-"Project-Id-Version: Companion for Polylang 1.3.0\n"
+"POT-Creation-Date: 2026-12-14T05:04:09+00:00\n"
+"Project-Id-Version: Companion for Polylang 1.4.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -565,6 +565,7 @@ msgid "Adds a screen under Languages that shows which posts still miss a transla
 msgstr ""
 
 #: src/Modules/Status/StatusModule.php:91
+#: src/Modules/Tpi/BundleScreen.php:339
 msgid "Sorry, you are not allowed to access this page."
 msgstr ""
 
@@ -785,4 +786,596 @@ msgstr ""
 
 #: src/Modules/Sync/SyncModule.php:245
 msgid "Featured image"
+msgstr ""
+
+#: src/Modules/Tpi/Bundle.php:296
+msgid "The bundle is not valid JSON."
+msgstr ""
+
+#. translators: %s: format version found.
+#: src/Modules/Tpi/Bundle.php:300
+#, php-format
+msgid "The bundle's format version is %s; this version of Companion reads format version 1."
+msgstr ""
+
+#: src/Modules/Tpi/Bundle.php:304
+msgid "The bundle's checksum does not match its body: it was changed or cut after the export."
+msgstr ""
+
+#: src/Modules/Tpi/Bundle.php:321
+msgid "The bundle has no languages, posts or terms."
+msgstr ""
+
+#. translators: %s: language slug.
+#: src/Modules/Tpi/Bundle.php:326
+#: src/Modules/Tpi/Bundle.php:345
+#, php-format
+msgid "The bundle's language %s is not a Polylang language on this site."
+msgstr ""
+
+#. translators: %s: taxonomy.
+#: src/Modules/Tpi/Bundle.php:333
+#, php-format
+msgid "The bundle's taxonomy %s is not translated in Polylang on this site."
+msgstr ""
+
+#. translators: %s: post type.
+#: src/Modules/Tpi/Bundle.php:340
+#, php-format
+msgid "The bundle's post type %s is not translated in Polylang on this site."
+msgstr ""
+
+#. translators: %s: meta key.
+#: src/Modules/Tpi/Bundle.php:351
+#, php-format
+msgid "The bundle holds the meta key %s, which an import never writes."
+msgstr ""
+
+#. translators: %s: folder.
+#: src/Modules/Tpi/Bundle.php:370
+#, php-format
+msgid "The folder %s does not exist and could not be created."
+msgstr ""
+
+#. translators: %s: folder.
+#: src/Modules/Tpi/Bundle.php:374
+#: src/Modules/Tpi/Bundle.php:379
+#, php-format
+msgid "The folder %s is not writable."
+msgstr ""
+
+#. translators: %s: file.
+#: src/Modules/Tpi/Bundle.php:385
+#, php-format
+msgid "The file %s could not be written."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:69
+msgid "Sorry, you are not allowed to apply a bundle."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:73
+msgid "The link has expired. Open the page again."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:94
+msgid "Unknown action."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:111
+#: src/Modules/Tpi/BundleScreen.php:341
+#: src/Modules/Tpi/TpiBundleModule.php:103
+#: src/Modules/Tpi/TpiBundleModule.php:104
+msgid "Apply TranslatePress bundle"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:141
+msgid "The TranslatePress import module must be on to apply a bundle: imported content needs its literal SEO titles and its redirects from old addresses. Turn it on in the Companion settings first."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:150
+msgid "Another bundle is being applied. Continue or cancel it first."
+msgstr ""
+
+#. translators: %s: PHP's upload_max_filesize value.
+#: src/Modules/Tpi/BundleScreen.php:157
+#, php-format
+msgid "The bundle is larger than this server accepts (PHP upload_max_filesize is %s). Ask your host to raise it, or export fewer posts per bundle with --ids or --post_type."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:162
+msgid "No bundle was uploaded."
+msgstr ""
+
+#. translators: %s: why the bundle is refused.
+#: src/Modules/Tpi/BundleScreen.php:167
+#: src/Modules/Tpi/Command.php:228
+#, php-format
+msgid "%s Nothing was written."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:211
+#: src/Modules/Tpi/BundleScreen.php:282
+msgid "There is no bundle to apply. Upload it again."
+msgstr ""
+
+#. translators: 1: number of posts, 2: run ID.
+#: src/Modules/Tpi/BundleScreen.php:263
+#, php-format
+msgid "Done: %1$d source posts applied (run %2$d)."
+msgstr ""
+
+#. translators: 1: sources applied, 2: all sources.
+#: src/Modules/Tpi/BundleScreen.php:266
+#, php-format
+msgid "Applied %1$d of %2$d source posts…"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:362
+msgid "The bundle passed every check. Below is what applying it does."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:363
+msgid "Every post and term the import created was deleted."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:364
+msgid "The uploaded bundle was deleted. What was already applied stays."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:393
+msgid "Upload a bundle written by wp cfpll tp-import export on a copy of this site. It is checked, and nothing is written until you apply it."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:394
+msgid "Bundle file (.json)"
+msgstr ""
+
+#. translators: %s: largest upload size.
+#: src/Modules/Tpi/BundleScreen.php:397
+#, php-format
+msgid "Largest upload on this server: %s."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:398
+msgid "Upload and check"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:402
+msgid "Undo"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:403
+msgid "Deletes every post and term an import created, as wp cfpll tp-import undo does. Translations that existed before and the source posts stay."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:404
+msgid "Undo the import"
+msgstr ""
+
+#. translators: 1: site address, 2: time, 3: Companion version.
+#: src/Modules/Tpi/BundleScreen.php:419
+#, php-format
+msgid "Bundle exported from %1$s at %2$s with Companion %3$s."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:426
+msgid "The stored bundle cannot be read. Cancel and upload it again."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:427
+#: src/Modules/Tpi/BundleScreen.php:491
+msgid "Cancel"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:436
+msgid "What applying it does"
+msgstr ""
+
+#. translators: %s: language slugs.
+#: src/Modules/Tpi/BundleScreen.php:438
+#, php-format
+msgid "Languages: %s."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:441
+msgid "Posts created"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:442
+msgid "Posts updated"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:443
+msgid "Terms created"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:444
+msgid "Terms updated"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:445
+msgid "Posts with misses"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:446
+msgid "Skipped (changed here)"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:454
+msgid "Blocking problems: fix them before applying."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:455
+#: src/Modules/Tpi/Command.php:363
+msgid "Skipped, changed on this site after the export:"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:456
+msgid "Skipped, edited since the import:"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:457
+msgid "Skipped, translated before the import:"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:458
+#: src/Modules/Tpi/Command.php:83
+msgid "URL changes:"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:472
+msgid "Download the untranslated fields (CSV)"
+msgstr ""
+
+#. translators: 1: sources applied, 2: all sources.
+#: src/Modules/Tpi/BundleScreen.php:481
+#, php-format
+msgid "An apply stopped after %1$d of %2$d source posts. Continue applies each remaining source once."
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:487
+msgid "Continue"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:487
+msgid "Apply"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:501
+msgid "Applying…"
+msgstr ""
+
+#: src/Modules/Tpi/BundleScreen.php:502
+msgid "A request failed. Open the page again to continue."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:61
+msgid "TranslatePress languages:"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:64
+msgid "default language"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:65
+msgid "no matching Polylang language"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:69
+msgid "To translate (per language):"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:74
+msgid "Slug translations:"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:76
+msgid "none: TranslatePress's slug tables do not exist. Every translation keeps its source's slug."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:91
+msgid "Relational ACF values (images, galleries, post links) that will keep pointing at source-language objects; the ACF module maps them when it is on:"
+msgstr ""
+
+#. translators: 1: locale, 2: language slug, 3: number of dictionary strings, 4: number of gettext strings.
+#: src/Modules/Tpi/Command.php:98
+#, php-format
+msgid "%1$s (%2$s): %3$d dictionary strings no imported post uses, %4$d translated gettext strings"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:105
+msgid "Page chrome and theme strings, not imported (menus, template parts, patterns, theme and plugin strings; wp cfpll tp-import export-strings writes them as PHP files):"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:106
+msgid "Recommended settings:"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:107
+msgid "Blocking problems (run stops):"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:109
+msgid "No blocking problem."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:179
+msgid "Give the bundle file with --file=<path>."
+msgstr ""
+
+#. translators: 1: number of posts, 2: number of terms, 3: file.
+#: src/Modules/Tpi/Command.php:190
+#, php-format
+msgid "Exported %1$d posts and %2$d terms to %3$s."
+msgstr ""
+
+#. translators: %s: file.
+#: src/Modules/Tpi/Command.php:223
+#, php-format
+msgid "Cannot read %s."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:260
+msgid "Give the folder with --dir=<path>."
+msgstr ""
+
+#. translators: %s: folder.
+#: src/Modules/Tpi/Command.php:264
+#, php-format
+msgid "The folder %s does not exist and cannot be created, or is not writable. Nothing was written."
+msgstr ""
+
+#. translators: 1: number of strings, 2: locale.
+#: src/Modules/Tpi/Command.php:281
+#, php-format
+msgid "%1$d strings for %2$s."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:283
+msgid "Strings exported."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:299
+msgid "The TranslatePress context failed: nothing was written."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:316
+msgid "Nothing was written."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:362
+msgid "Untranslated fields (misses), kept in the source language: type ID (language): count (fields)"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:364
+msgid "Skipped, edited since the import (use --overwrite-edited): source (language): translation"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:365
+msgid "Skipped, translated before the import: source (language): translation"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:366
+msgid "Errors:"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:370
+msgid "Dry run: nothing was written."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:370
+msgid "Import done."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:405
+msgid "TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first. Nothing was deleted."
+msgstr ""
+
+#. translators: 1: number of posts, 2: number of terms.
+#: src/Modules/Tpi/Command.php:411
+#, php-format
+msgid "Dry run: %1$d posts and %2$d terms would be deleted."
+msgstr ""
+
+#. translators: 1: number of posts, 2: number of terms.
+#: src/Modules/Tpi/Command.php:413
+#, php-format
+msgid "Deleted %1$d posts and %2$d terms."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:441
+msgid "TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:448
+msgid "Differences in typography only (counted with --strict):"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:449
+msgid "Differences in typography only (not counted; --strict counts them):"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:452
+msgid "Differences:"
+msgstr ""
+
+#. translators: %d: number of differences.
+#: src/Modules/Tpi/Command.php:458
+#, php-format
+msgid "%d difference."
+msgid_plural "%d differences."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of URLs.
+#: src/Modules/Tpi/Command.php:466
+#, php-format
+msgid "%d translated URLs render the same."
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:150
+msgid "TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first; the import reads its data without it."
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:159
+msgid "No TranslatePress settings (trp_settings) found: there is nothing to import."
+msgstr ""
+
+#. translators: 1: language slug in the bundle, 2: this site's.
+#: src/Modules/Tpi/Plan.php:186
+#, php-format
+msgid "The bundle's default language is %1$s, and Polylang's default language on this site is %2$s. Make them the same first."
+msgstr ""
+
+#. translators: 1: locale, 2: language slug.
+#: src/Modules/Tpi/Plan.php:197
+#, php-format
+msgid "The bundle's language %1$s (slug %2$s) has no matching Polylang language on this site. Create it in Polylang with locale %1$s and slug %2$s."
+msgstr ""
+
+#. translators: %s: locale.
+#: src/Modules/Tpi/Plan.php:231
+#, php-format
+msgid "TranslatePress's default language %s is not Polylang's default language. Make it Polylang's default language first."
+msgstr ""
+
+#. translators: %s: language slug.
+#: src/Modules/Tpi/Plan.php:239
+#, php-format
+msgid "Polylang has it under the slug %s."
+msgstr ""
+
+#. translators: 1: locale, 2: URL slug, 3: language name, 4: locale, 5: slug, 6: what Polylang has now.
+#: src/Modules/Tpi/Plan.php:242
+#, php-format
+msgid "TranslatePress language %1$s (URL slug %2$s) has no matching Polylang language. Create it in Polylang with name \"%3$s\", locale %4$s and slug %5$s. %6$s"
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:249
+msgid "Polylang has no language with this locale."
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:265
+msgid "Polylang synchronizes custom fields (the post_meta entry of its \"sync\" option): it would copy every translated custom field back to all languages. Turn that off in Languages > Settings > Synchronization, or run with --no-meta."
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:268
+msgid "Polylang's redirect_lang option is off (\"The front page URL contains the language code instead of the page name\"): Polylang would serve the translated front pages at /<language>/<slug>/ while TranslatePress served them at /<language>/. Turn it on in Languages > Settings > URL modifications."
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:316
+msgid "Polylang has no default language."
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:399
+msgid "No slug translations: TranslatePress's slug tables (from its SEO Pack add-on) do not exist, so every translation keeps its source's slug:"
+msgstr ""
+
+#. translators: 1: language slug, 2: translated base, 3: type key.
+#: src/Modules/Tpi/Plan.php:410
+#, php-format
+msgid "/%1$s/%2$s/ (translated base of %3$s): the SLUG module is off, so the registered base is used."
+msgstr ""
+
+#. translators: 1: post type, 2: post ID, 3: language slug, 4: slug.
+#: src/Modules/Tpi/Plan.php:429
+#, php-format
+msgid "%1$s %2$d (%3$s): the TranslatePress slug is over 200 bytes; the translation keeps the source slug %4$s and the old address redirects (301)."
+msgstr ""
+
+#. translators: 1: post type, 2: post ID, 3: language slug, 4: slug.
+#: src/Modules/Tpi/Plan.php:440
+#, php-format
+msgid "%1$s %2$d (%3$s): /%3$s/…/%4$s/ is used in another language and shared slugs are off, so the translation gets another slug and the old address redirects (301)."
+msgstr ""
+
+#. translators: 1: taxonomy, 2: term slug, 3: language slug, 4: new slug.
+#: src/Modules/Tpi/Plan.php:473
+#, php-format
+msgid "%1$s %2$s (%3$s): shared slugs are off, so the translation gets the slug %4$s."
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:492
+msgid "TranslatePress printed region variants in hreflang (en-US next to en): turn on \"hreflang_regions\" in this module's settings to keep them."
+msgstr ""
+
+#: src/Modules/Tpi/Plan.php:496
+msgid "TranslatePress pointed x-default at the default language on every page: set the SLUG module's x-default to \"default language\" to keep it."
+msgstr ""
+
+#: src/Modules/Tpi/TpiBundleModule.php:48
+msgid "TranslatePress bundle"
+msgstr ""
+
+#: src/Modules/Tpi/TpiBundleModule.php:55
+msgid "Adds Tools > Apply TranslatePress bundle, which applies a bundle written by wp cfpll tp-import export on a copy of the site, in batches, for hosts without WP-CLI. Turn it on for the move and off again afterwards; it needs the TranslatePress import module."
+msgstr ""
+
+#: src/Modules/Tpi/TpiBundleModule.php:142
+msgid "Posts applied per request"
+msgstr ""
+
+#: src/Modules/Tpi/TpiBundleModule.php:145
+msgid "From 1 to 100. Lower it if requests time out on your host."
+msgstr ""
+
+#: src/Modules/Tpi/TpiModule.php:35
+msgid "TranslatePress import"
+msgstr ""
+
+#: src/Modules/Tpi/TpiModule.php:42
+msgid "Imports TranslatePress translations of posts, pages and terms into Polylang with WP-CLI (wp cfpll tp-import), and keeps their old addresses, SEO titles and hreflang. TranslatePress's data is left untouched."
+msgstr ""
+
+#: src/Modules/Tpi/TpiModule.php:101
+msgid "Print imported SEO titles and descriptions exactly as stored"
+msgstr ""
+
+#: src/Modules/Tpi/TpiModule.php:102
+msgid "For imported posts only. Rank Math and Yoast SEO would otherwise capitalize them or read a % sign as a variable."
+msgstr ""
+
+#: src/Modules/Tpi/TpiModule.php:105
+msgid "Redirect old TranslatePress addresses (301)"
+msgstr ""
+
+#: src/Modules/Tpi/TpiModule.php:106
+msgid "Slugs longer than WordPress allows, slugs made unique, and the translated word for \"page\" in paginated addresses."
+msgstr ""
+
+#: src/Modules/Tpi/TpiModule.php:109
+msgid "Add region variants to hreflang, such as en-US next to en"
+msgstr ""
+
+#: src/Modules/Tpi/TpiModule.php:110
+msgid "TranslatePress printed both."
+msgstr ""
+
+#: src/Modules/Tpi/Verifier.php:111
+msgid "the page could not be rendered"
+msgstr ""
+
+#. translators: 1: taxonomy, 2: term ID, 3: term slug.
+#: src/Modules/Tpi/Writer.php:146
+#, php-format
+msgid "%1$s %2$d (%3$s): the term does not exist on this site."
+msgstr ""
+
+#. translators: 1: post type, 2: post ID.
+#: src/Modules/Tpi/Writer.php:213
+#, php-format
+msgid "%1$s %2$d: the post does not exist on this site."
+msgstr ""
+
+#. translators: 1: post type, 2: post ID, 3: bundled post type and slug, 4: the site's.
+#: src/Modules/Tpi/Writer.php:219
+#, php-format
+msgid "%1$s %2$d: the post type or slug changed after the export (bundle %3$s, this site %4$s)."
+msgstr ""
+
+#. translators: 1: post type, 2: post ID, 3: bundled modification time, 4: the site's.
+#: src/Modules/Tpi/Writer.php:230
+#, php-format
+msgid "%1$s %2$d: the post was modified after the export (bundle %3$s, this site %4$s, UTC)."
 msgstr ""
