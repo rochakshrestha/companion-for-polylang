@@ -2,13 +2,15 @@
 
 Status: draft
 
+Owner approval: 2026-12-14. The owner approved the spec text in the task, with both recommendations under "Open questions". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 <!-- An amendment to docs/specs/tp-import.md and docs/specs/tp-import-bundle.md, both implemented. It is a
 separate file with new IDs so their tests stay as they are while these fixes go through their own spec,
 tests and code PRs. No text in either spec changes.
 
 Source: GitHub issues #153 to #157, from an import of a copy of a live 7-language site with Companion
 1.4.0, checked against main on 2026-12-14 with TranslatePress 3.4.2 and Rank Math 1.0.284. TPI-46 comes
-from that check and has no issue. Open questions at the end must be answered before approval. -->
+from that check and has no issue. The owner's answers to the open questions are at the end. -->
 
 Delta over free Polylang: free Polylang has no importer. `tp-import.md` adds one; this spec fixes four ways it loses or misreports what TranslatePress showed, and one way it fails on old Polylang data. Nothing Polylang, SLUG or the earlier TPI specs already do is rebuilt.
 
@@ -76,6 +78,8 @@ None. No content transformation changes.
 - Repairing translation groups outside the languages and objects in the run's scope.
 - Changing how `run` stores an SEO value that had a variable (open question 1).
 
-## Open questions (answer before approval)
-1. **Variables in imported SEO titles.** A source title `Journal %page% | Shop` whose page-1 rendering is in the dictionary is stored as a literal translation without `%page%`, so page 2 onwards shares page 1's title. This is what TPI-08 asks for. Keep it, or leave such values to the SEO plugin in the source language? Recommendation: keep it (a translated title is worth more than a page number) and close #155 as a duplicate of #154. If the answer is different, this spec needs one more criterion.
+## Open questions
+1. **Variables in imported SEO titles.** A source title `Journal %page% | Shop` whose page-1 rendering is in the dictionary is stored as a literal translation without `%page%`, so page 2 onwards shares page 1's title. This is what TPI-08 asks for. Keep it, or leave such values to the SEO plugin in the source language? Recommendation: keep it (a translated title is worth more than a page number) and close #155 as a duplicate of #154.
+   Answer (owner, 2026-12-14): keep it. TPI-08 stands as written and no criterion is added.
 2. **`other` rows for terms.** TPI-41 limits `other` to posts and pages, which is all the report shows. Should a term with no `term` row also take an `other` row? Recommendation: no, until a site shows it is needed.
+   Answer (owner, 2026-12-14): no. Terms take only `term` rows, as TPI-41 says.
