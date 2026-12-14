@@ -53,7 +53,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider fixture_cases
 	 * @spec BLK-01 BLK-02 BLK-03 BLK-04 BLK-05 BLK-06 BLK-09 BLK-10 BLK-17
-	 * @group pending
 	 *
 	 * @param string $name Case name.
 	 */
@@ -73,7 +72,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 * writes (decision 6).
 	 *
 	 * @spec BLK-01
-	 * @group pending
 	 */
 	public function test_mapped_ids_are_json_numbers(): void {
 		$this->boot_blk();
@@ -96,7 +94,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 * on equals DUP's alone, except for the one navigation link, which only the module maps.
 	 *
 	 * @spec BLK-07
-	 * @group pending
 	 */
 	public function test_media_blocks_are_left_to_dup(): void {
 		$dir   = dirname( __DIR__, 2 ) . '/fixtures/dup/';
@@ -137,7 +134,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 * A link whose `id` is already the fr object is unchanged; the link to N in the same copy maps.
 	 *
 	 * @spec BLK-08
-	 * @group pending
 	 */
 	public function test_an_id_already_in_the_target_language_is_unchanged(): void {
 		$this->boot_blk();
@@ -158,7 +154,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 * content and `post_modified`, which are set in the past so a write in the same second shows.
 	 *
 	 * @spec BLK-10
-	 * @group pending
 	 */
 	public function test_a_reusable_block_is_not_written(): void {
 		global $wpdb;
@@ -197,7 +192,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 * A reusable block whose content refers back to the source does not loop.
 	 *
 	 * @spec BLK-11
-	 * @group pending
 	 */
 	public function test_a_ref_loop_finishes_in_one_pass(): void {
 		global $wpdb;
@@ -221,7 +215,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 * which pins the module's callback at priority 5.
 	 *
 	 * @spec BLK-16
-	 * @group pending
 	 * @group coexistence
 	 */
 	public function test_add_ons_after_priority_5_see_mapped_content(): void {
@@ -260,7 +253,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 * nothing else.
 	 *
 	 * @spec BLK-17
-	 * @group pending
 	 */
 	public function test_untouched_content_with_one_valid_link_maps_only_that_link(): void {
 		$this->boot_blk();
@@ -279,7 +271,6 @@ class BlkContentTest extends WP_UnitTestCase {
 	 * Content larger than 1 MB is copied, and a link at its very end is mapped.
 	 *
 	 * @spec BLK-19
-	 * @group pending
 	 */
 	public function test_large_content_is_copied(): void {
 		$this->boot_blk();
