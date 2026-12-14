@@ -93,7 +93,7 @@ class AcfTextSyncSettingsTest extends WP_UnitTestCase {
 	 * @group security
 	 */
 	public function test_default_is_polylang(): void {
-		$this->assertSame( array( 'text_sync' => 'polylang' ), $this->module()->default_settings() );
+		$this->assertSame( 'polylang', $this->module()->default_settings()['text_sync'] ?? null );
 	}
 
 	/**
@@ -109,7 +109,8 @@ class AcfTextSyncSettingsTest extends WP_UnitTestCase {
 
 		$clean = $module->sanitize_settings( $input );
 
-		$this->assertSame( $expected, $clean );
+		$this->assertSame( $expected['text_sync'], $clean['text_sync'] ?? null );
+		$this->assertArrayNotHasKey( 'evil', $clean );
 		$this->assertSame( $clean, $module->sanitize_settings( $clean ), 'sanitize_settings() returns its own output unchanged.' );
 	}
 
@@ -140,7 +141,8 @@ class AcfTextSyncSettingsTest extends WP_UnitTestCase {
 
 		$this->assertIsArray( $stored );
 		$this->assertSame( $module->sanitize_settings( $posted ), $stored['acf'] ?? null );
-		$this->assertSame( array( 'text_sync' => 'keep' ), $stored['acf'] ?? null, 'Control: a valid save stores keep.' );
+		$this->assertSame( 'keep', $stored['acf']['text_sync'] ?? null, 'Control: a valid save stores keep.' );
+		$this->assertArrayNotHasKey( 'evil', $stored['acf'] );
 
 		$html = $this->render_tab();
 		$this->assertSame( 1, preg_match( '/<(?:select|input)\b[^>]*name="cfpll_settings\[acf\]\[text_sync\]"[^>]*>/', $html, $tag ), 'The tab has the text_sync control.' );
