@@ -1,0 +1,340 @@
+<?php
+/**
+ * The `verify` fixes of docs/specs/tp-import-field-fixes.md: translated TranslatePress addresses and SEO
+ * values TranslatePress prints in the source language. Runs the command's own code in this process, with
+ * the rendered pages given by the test (see TpImportFakes).
+ *
+ * @package CompanionForPolylang
+ */
+
+namespace CompanionForPolylang\Tests\Integration;
+
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Tests\Fixtures\TpImportFakes;
+use CompanionForPolylang\Tests\Fixtures\TpImportRunSite;
+use WP_UnitTestCase;
+
+/**
+ * Field-report fixes of `verify`.
+ */
+class TpImportFieldVerifyTest extends WP_UnitTestCase {
+
+	use TpImportRunSite;
+
+	/**
+	 * Paths requested in each context: `tp` and `pll`.
+	 *
+	 * @var array<string, list<string>>
+	 */
+	private array $requested = array();
+
+	/**
+	 * Creates TranslatePress's slug tables.
+	 */
+	public static function set_up_before_class(): void {
+		parent::set_up_before_class();
+		self::tpi_create_slug_tables();
+	}
+
+	/**
+	 * Drops them.
+	 */
+	public static function tear_down_after_class(): void {
+		self::tpi_drop_slug_tables();
+		parent::tear_down_after_class();
+	}
+
+	/**
+	 * Builds the fixture.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->tpi_run_set_up();
+		TpImportFakes::$child_only = true;
+		$this->requested           = array();
+	}
+
+	/**
+	 * Restores Polylang.
+	 */
+	public function tear_down(): void {
+		$this->tpi_run_tear_down();
+		parent::tear_down();
+	}
+
+	/**
+	 * The TranslatePress address is built from the slug tables, segment by segment.
+	 *
+	 * @spec TPI-43
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_verify_renders_the_translated_translatepress_addresses(): void {
+		$this->set_permalink_structure( '/%category%/%postname%/' );
+		$stool = $this->tpi_post(
+			array(
+				'post_type'  => 'product',
+				'post_name'  => 'stool',
+				'post_title' => 'Stool',
+			)
+		);
+		foreach ( array( $this->run_ids['about'], $this->run_ids['story'], $stool ) as $id ) {
+			$this->french( $id );
+		}
+		$this->tpi_slug( 'post', 'about-us', 'fr_FR', 'a-propos' );
+		$this->tpi_slug( 'other', 'company', 'fr_FR', 'entreprise' );
+		$this->tpi_slug( 'post', 'our-story', 'fr_FR', 'notre-histoire' );
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
+		$this->tpi_slug( 'post-type-base', 'products', 'fr_FR', 'produits' );
+		$this->pages_answer();
+
+		$this->tpi_cli( 'verify', array( 'ids' => implode( ',', array( $this->run_ids['about'], $this->run_ids['story'], $stool ) ) ) );
+
+		$this->assertContains( '/fr/entreprise/a-propos/', $this->requested['tp'], '`post` and `other` segments' );
+		$this->assertContains( '/fr/materials/matieres-premieres/notre-histoire/', $this->requested['tp'], 'a term segment; one without a row stays' );
+		$this->assertContains( '/fr/produits/stool/', $this->requested['tp'], 'a post type base' );
+	}
+
+	/**
+	 * An old address Polylang answers with a 404 is a status difference.
+	 *
+	 * @spec TPI-44
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_a_lost_translatepress_address_is_a_status_difference(): void {
+		$about = $this->renamed_about();
+		$this->pages_answer( array( '/fr/company/a-propos/' => array( 'status' => 404 ) ) );
+
+		$out = $this->tpi_cli( 'verify', array( 'ids' => (string) $about ) );
+
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertMatchesRegularExpression( '#/fr/company/a-propos/.*status#', $out );
+	}
+
+	/**
+	 * An old address that shows another object is a status difference.
+	 *
+	 * @spec TPI-44
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_an_old_address_showing_another_page_is_a_status_difference(): void {
+		$about = $this->renamed_about();
+		$this->pages_answer(
+			array(
+				'/fr/company/a-propos/' => array(
+					'status' => 200,
+					'html'   => self::html( 'Something else', 'Another page', home_url( '/fr/company/' ) ),
+				),
+			)
+		);
+
+		$out = $this->tpi_cli( 'verify', array( 'ids' => (string) $about ) );
+
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertMatchesRegularExpression( '#/fr/company/a-propos/.*status#', $out );
+	}
+
+	/**
+	 * An old address that shows the translation, or redirects once to it, is no difference.
+	 *
+	 * @spec TPI-44
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_an_old_address_that_reaches_the_translation_passes(): void {
+		$about     = $this->renamed_about();
+		$ids       = array( 'ids' => (string) $about );
+		$permalink = (string) get_permalink( $this->tpi_translation( $about ) );
+
+		$this->pages_answer();
+		$out = $this->tpi_cli( 'verify', $ids );
+		$this->assertContains( '/fr/company/a-propos/', $this->requested['pll'], 'the old address is requested under Polylang' );
+		$this->assertSame( 0, $this->run_exit, 'A 200 showing the translation passes. ' . $out );
+
+		$this->pages_answer(
+			array(
+				'/fr/company/a-propos/' => array(
+					'status'   => 301,
+					'location' => $permalink,
+				),
+			)
+		);
+		$out = $this->tpi_cli( 'verify', $ids );
+		$this->assertSame( 0, $this->run_exit, 'So does one 301 to it. ' . $out );
+	}
+
+	/**
+	 * A change `plan` lists without a redirect (a translated base with SLUG off) stays ignored.
+	 *
+	 * @spec TPI-44
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_a_listed_url_change_without_a_redirect_stays_ignored(): void {
+		$stored                    = get_option( Options::OPTION_NAME );
+		$stored['modules']['slug'] = false;
+		update_option( Options::OPTION_NAME, $stored );
+		// The command needs no booted module, and tpi_cli() would switch SLUG on to boot it.
+		$this->run_booted = true;
+
+		$stool = $this->tpi_post(
+			array(
+				'post_type'  => 'product',
+				'post_name'  => 'stool',
+				'post_title' => 'Stool',
+			)
+		);
+		$this->french( $stool );
+		$this->french( $this->run_ids['about'] );
+		$this->tpi_slug( 'post-type-base', 'products', 'fr_FR', 'produits' );
+		$this->tpi_slug( 'post', 'about-us', 'fr_FR', 'a-propos' );
+		$this->pages_answer(
+			array(
+				'/fr/produits/stool/'   => array( 'status' => 404 ),
+				'/fr/company/a-propos/' => array( 'status' => 404 ),
+			)
+		);
+
+		$out = $this->tpi_cli( 'verify', array( 'ids' => $stool . ',' . $this->run_ids['about'] ) );
+
+		$this->assertMatchesRegularExpression( '#/fr/company/a-propos/.*status#', $out, 'Control: an unlisted loss is reported' );
+		$this->assertStringNotContainsString( '/fr/produits/', $out );
+	}
+
+	/**
+	 * A head TranslatePress prints in the source language is expected as its dictionary translation.
+	 *
+	 * @spec TPI-46
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_verify_expects_the_dictionary_translation_of_seo_values(): void {
+		$title       = 'Wool from Patan - My Shop';
+		$description = "Visit our shop's workshop.";
+		TpImportFakes::dict(
+			'fr_FR',
+			array(
+				array(
+					'original'   => 'About us',
+					'translated' => 'À propos',
+				),
+				array(
+					'original'   => $title,
+					'translated' => 'Laine de Patan - My Shop',
+				),
+				array(
+					'original'   => $description,
+					'translated' => 'Visitez notre atelier.',
+				),
+			)
+		);
+		$this->tpi_cli( 'run', array( 'ids' => (string) $this->run_ids['about'] ) );
+		$this->assertGreaterThan( 0, $this->tpi_translation( $this->run_ids['about'] ), 'Fixture: the page is imported.' );
+		$ids = array( 'ids' => (string) $this->run_ids['about'] );
+
+		$this->seo_pages( array( $title, $description ), array( 'Laine de Patan - My Shop', 'Visitez notre atelier.' ) );
+		$out = $this->tpi_cli( 'verify', $ids );
+		$this->assertSame( 0, $this->run_exit, 'The imported values are no difference. ' . $out );
+
+		$this->seo_pages( array( $title, $description ), array( $title, $description ) );
+		$out = $this->tpi_cli( 'verify', $ids );
+		$this->assertSame( 1, $this->run_exit, 'A page that lost them is. ' . $out );
+		$this->assertStringContainsString( ' title: TranslatePress', $out );
+		$this->assertStringContainsString( ' description: TranslatePress', $out );
+	}
+
+	/**
+	 * A page.
+	 *
+	 * @param string $title       Title.
+	 * @param string $description Meta description.
+	 * @param string $canonical   Canonical URL, or none.
+	 */
+	private static function html( string $title, string $description, string $canonical = '' ): string {
+		$link = '' === $canonical ? '' : '<link rel="canonical" href="' . esc_url( $canonical ) . '">';
+		return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content="' . esc_attr( $description ) . '">' . $link . '</head><body><h1>' . esc_html( $title ) . '</h1></body></html>';
+	}
+
+	/**
+	 * Every address answers with the same head, except those given; the requested paths are recorded.
+	 *
+	 * @param array<string, array<string, mixed>> $polylang Polylang's answers by path.
+	 */
+	private function pages_answer( array $polylang = array() ): void {
+		$this->requested       = array(
+			'tp'  => array(),
+			'pll' => array(),
+		);
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $polylang ) {
+			$path                          = (string) wp_parse_url( $url, PHP_URL_PATH );
+			$this->requested[ $context ][] = $path;
+			if ( 'pll' === $context && isset( $polylang[ $path ] ) ) {
+				return $polylang[ $path ];
+			}
+			return self::html( 'Page', 'Text' );
+		};
+	}
+
+	/**
+	 * Gives each side its own title and description. Nepali has no dictionary, so its pages keep
+	 * TranslatePress's on both sides.
+	 *
+	 * @param array{0: string, 1: string} $tp  TranslatePress's.
+	 * @param array{0: string, 1: string} $pll Polylang's.
+	 */
+	private function seo_pages( array $tp, array $pll ): void {
+		TpImportFakes::$render = static function ( string $context, string $url ) use ( $tp, $pll ): string {
+			$head = 'tp' === $context || str_contains( $url, '/ne/' ) ? $tp : $pll;
+			return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $head[0] ) . '</title><meta name="description" content="' . esc_attr( $head[1] ) . '"></head><body><h1>À propos</h1></body></html>';
+		};
+	}
+
+	/**
+	 * A French translation of a source post, with its own slug.
+	 *
+	 * @param int $id Source post.
+	 */
+	private function french( int $id ): int {
+		$source = get_post( $id );
+		$parent = $source->post_parent > 0 ? (int) pll_get_post( $source->post_parent, 'fr' ) : 0;
+		$fr     = self::factory()->post->create(
+			array(
+				'post_type'   => $source->post_type,
+				'post_status' => 'publish',
+				'post_name'   => $source->post_name . '-fr',
+				'post_title'  => $source->post_title,
+				'post_parent' => $parent,
+			)
+		);
+		pll_set_post_language( $fr, 'fr' );
+		pll_save_post_translations(
+			array(
+				'en' => $id,
+				'fr' => $fr,
+			)
+		);
+		return $fr;
+	}
+
+	/**
+	 * `about-us` imported as `a-propos`, then renamed, so its TranslatePress address
+	 * `/fr/company/a-propos/` differs from its permalink. Returns the source.
+	 */
+	private function renamed_about(): int {
+		$this->tpi_slug( 'post', 'about-us', 'fr_FR', 'a-propos' );
+		$ids = $this->run_ids['company'] . ',' . $this->run_ids['about'];
+		$out = $this->tpi_cli( 'run', array( 'ids' => $ids ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$fr = $this->tpi_translation( $this->run_ids['about'] );
+		wp_update_post(
+			array(
+				'ID'        => $fr,
+				'post_name' => 'qui',
+			)
+		);
+		$this->assertStringNotContainsString( 'a-propos', (string) get_permalink( $fr ), 'fixture: renamed' );
+		return $this->run_ids['about'];
+	}
+}

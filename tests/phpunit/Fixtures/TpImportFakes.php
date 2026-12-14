@@ -55,11 +55,28 @@ namespace CompanionForPolylang\Tests\Fixtures {
 
 		/**
 		 * The page a render child returns: fn( string $context, string $url ): string, the context being `tp`
-		 * (TranslatePress) or `pll` (Polylang). Null: render children fail, as when a page cannot be rendered.
+		 * (TranslatePress) or `pll` (Polylang). A string is a 200 page; an array gives `status`, `location` and
+		 * `html`, as for a missing page or a redirect. Null: render children fail, as when a page cannot be
+		 * rendered.
 		 *
 		 * @var callable|null
 		 */
 		public static $render = null;
+
+		/**
+		 * Whether `trp_translate()` works only inside an extraction child, as on a site, where TranslatePress
+		 * is loaded in no other process. A test turns it on so that translating anywhere else does nothing.
+		 *
+		 * @var bool
+		 */
+		public static bool $child_only = false;
+
+		/**
+		 * Whether an extraction child is running.
+		 *
+		 * @var bool
+		 */
+		public static bool $in_child = false;
 
 		/**
 		 * Clears all state.
@@ -69,6 +86,8 @@ namespace CompanionForPolylang\Tests\Fixtures {
 			self::$dictionary = array();
 			self::$commands   = array();
 			self::$render     = null;
+			self::$child_only = false;
+			self::$in_child   = false;
 		}
 
 		/**
@@ -139,15 +158,22 @@ namespace CompanionForPolylang\Tests\Fixtures {
 			}
 			$args = array_values( array_filter( $args, static fn( string $arg ): bool => ! str_starts_with( $arg, '--' ) ) );
 			if ( array( 'cfpll-tpi-child', 'extract' ) === array_slice( $args, 0, 2 ) ) {
-				$request = json_decode( (string) file_get_contents( $args[2] ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-				file_put_contents( $args[3], (string) wp_json_encode( ( new Child() )->extract( (array) $request ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				$request        = json_decode( (string) file_get_contents( $args[2] ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+				self::$in_child = true;
+				try {
+					file_put_contents( $args[3], (string) wp_json_encode( ( new Child() )->extract( (array) $request ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				} finally {
+					self::$in_child = false;
+				}
 			}
 			$render = array( 'cfpll-tpi-child', 'render' ) === array_slice( $args, 0, 2 ) ? array( 'tp', $args[2] ?? '' ) : null;
 			$render = 'cfpll-tpi-render' === ( $args[0] ?? '' ) ? array( 'pll', $args[1] ?? '' ) : $render;
 			if ( null !== $render && null !== self::$render && '' !== $render[1] ) {
-				$page = array(
-					'status' => 200,
-					'html'   => (string) call_user_func( self::$render, $render[0], $url ),
+				$result = call_user_func( self::$render, $render[0], $url );
+				$page   = ( is_array( $result ) ? $result : array( 'html' => (string) $result ) ) + array(
+					'status'   => 200,
+					'location' => '',
+					'html'     => '',
 				);
 				file_put_contents( $render[1], (string) wp_json_encode( $page ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			}
@@ -201,6 +227,9 @@ namespace {
 
 	if ( ! function_exists( 'trp_translate' ) ) {
 		function trp_translate( $content, $language = null, $prevent_over_translation = true ) {
+			if ( TpImportFakes::$child_only && ! TpImportFakes::$in_child ) {
+				return (string) $content;
+			}
 			return TpImportFakes::translate( (string) $content, (string) $language );
 		}
 	}
