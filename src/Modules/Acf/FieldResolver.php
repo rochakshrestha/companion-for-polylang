@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * 1. `_K` on the source holds a field key: that field.
  * 2. Otherwise the nearest parent whose reference is on the source, or else a top-level field of the
  *    field groups that apply to the source, followed through sub-field names: `P_<sub>` for a group,
- *    `P_<n>_<sub>` for a repeater or flexible content row (every layout is searched).
+ *    `P_<n>_<sub>` for a repeater or flexible content row (every layout is searched). A clone shown as a
+ *    group is searched by the stored names of its sub-fields (ACF-18).
  * 3. No field, or several fields of different kinds: null, so the value is copied unchanged.
  *
  * Every ACF call is guarded, so nothing fails when a function is missing. Field definitions and the
@@ -125,11 +126,18 @@ final class FieldResolver {
 			if ( null !== $parent && self::is_container( $parent ) ) {
 				return self::single( $this->descend( $parent, substr( $key, $pos + 1 ) ) );
 			}
+			if ( null !== $parent && self::is_group_clone( $parent ) ) {
+				return self::single( $this->clone_matches( $parent, $key ) );
+			}
 		}
 
 		// Rule 2, top level: the fields of the groups that apply to the source.
 		$candidates = array();
 		foreach ( $this->top_level_fields( $post_id ) as $field ) {
+			if ( self::is_group_clone( $field ) ) {
+				$candidates = array_merge( $candidates, $this->clone_matches( $field, $key ) );
+				continue;
+			}
 			$name = (string) ( $field['name'] ?? '' );
 			if ( '' === $name ) {
 				continue;
@@ -184,6 +192,32 @@ final class FieldResolver {
 	}
 
 	/**
+	 * The sub-fields of a group clone a value key can be (ACF-18). SCF gives each sub-field the name its
+	 * value is stored under: `<clone name>_<sub name>` with `prefix_name` on, the sub-field's own name
+	 * otherwise. So the whole key is compared, and containers among the sub-fields are followed as at the
+	 * top level.
+	 *
+	 * @param array<string, mixed> $group_clone Clone field with `display` `group`.
+	 * @param string               $key   Value key.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function clone_matches( array $group_clone, string $key ): array {
+		$out = array();
+		foreach ( self::list_of( $group_clone['sub_fields'] ?? null ) as $sub ) {
+			$name = (string) ( $sub['name'] ?? '' );
+			if ( '' === $name ) {
+				continue;
+			}
+			if ( $key === $name ) {
+				$out[] = $sub;
+			} elseif ( self::is_container( $sub ) && str_starts_with( $key, $name . '_' ) ) {
+				$out = array_merge( $out, $this->descend( $sub, substr( $key, strlen( $name ) + 1 ) ) );
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Top-level fields of the field groups that apply to a post, read once per post.
 	 *
 	 * @param int $post_id Post.
@@ -224,6 +258,16 @@ final class FieldResolver {
 	private static function signature( array $field ): string {
 		$kind = self::kind( $field );
 		return self::TERM === $kind ? $kind . ':' . (string) ( $field['taxonomy'] ?? '' ) : $kind;
+	}
+
+	/**
+	 * Whether a field is a clone shown as a group. ACF replaces a seamless clone by its sub-fields in
+	 * `acf_get_fields()`, but keeps a group clone as one field whose sub-fields hold the values.
+	 *
+	 * @param array<string, mixed> $field Field.
+	 */
+	private static function is_group_clone( array $field ): bool {
+		return 'clone' === ( $field['type'] ?? '' ) && 'group' === ( $field['display'] ?? '' );
 	}
 
 	/**

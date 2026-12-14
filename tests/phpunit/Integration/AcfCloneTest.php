@@ -45,7 +45,6 @@ class AcfCloneTest extends WP_UnitTestCase {
 	 * (`card_img`) and off (`img`).
 	 *
 	 * @spec ACF-18
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_live_sync_maps_group_clone_sub_fields(): void {
@@ -84,7 +83,6 @@ class AcfCloneTest extends WP_UnitTestCase {
 	 * the next value is mapped.
 	 *
 	 * @spec ACF-18
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_with_the_module_off_group_clone_values_are_synced_unchanged(): void {
