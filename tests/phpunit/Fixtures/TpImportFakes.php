@@ -4,7 +4,8 @@
  *
  * - `WP_CLI` records each line. `error()` and `halt()` throw TpImportExit instead of exiting.
  *   `runcommand()` runs the extraction child in this process, inside the test's transaction (the real child
- *   is a separate process that rolls back its own transaction, which would end the test's here).
+ *   is a separate process that rolls back its own transaction, which would end the test's here). A render
+ *   child (`verify`) answers with the page TpImportFakes::$render returns for its context and URL.
  * - `trp_translate()` translates text nodes from a dictionary set by the test. Like TranslatePress, it
  *   matches the text of a node without surrounding whitespace (`&nbsp;` included), keeps that whitespace,
  *   skips status 0, and lets a row spanning inline markup replace an element's whole inside.
@@ -53,12 +54,21 @@ namespace CompanionForPolylang\Tests\Fixtures {
 		public static array $commands = array();
 
 		/**
+		 * The page a render child returns: fn( string $context, string $url ): string, the context being `tp`
+		 * (TranslatePress) or `pll` (Polylang). Null: render children fail, as when a page cannot be rendered.
+		 *
+		 * @var callable|null
+		 */
+		public static $render = null;
+
+		/**
 		 * Clears all state.
 		 */
 		public static function reset(): void {
 			self::$lines      = array();
 			self::$dictionary = array();
 			self::$commands   = array();
+			self::$render     = null;
 		}
 
 		/**
@@ -121,10 +131,25 @@ namespace CompanionForPolylang\Tests\Fixtures {
 			self::$commands[] = $command;
 			preg_match_all( "/'((?:[^']|'\\\\'')*)'/", $command, $m );
 			$args = array_map( static fn( string $arg ): string => str_replace( "'\\''", "'", $arg ), $m[1] );
+			$url  = '';
+			foreach ( $args as $arg ) {
+				if ( str_starts_with( $arg, '--url=' ) ) {
+					$url = substr( $arg, 6 );
+				}
+			}
 			$args = array_values( array_filter( $args, static fn( string $arg ): bool => ! str_starts_with( $arg, '--' ) ) );
 			if ( array( 'cfpll-tpi-child', 'extract' ) === array_slice( $args, 0, 2 ) ) {
 				$request = json_decode( (string) file_get_contents( $args[2] ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 				file_put_contents( $args[3], (string) wp_json_encode( ( new Child() )->extract( (array) $request ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			}
+			$render = array( 'cfpll-tpi-child', 'render' ) === array_slice( $args, 0, 2 ) ? array( 'tp', $args[2] ?? '' ) : null;
+			$render = 'cfpll-tpi-render' === ( $args[0] ?? '' ) ? array( 'pll', $args[1] ?? '' ) : $render;
+			if ( null !== $render && null !== self::$render && '' !== $render[1] ) {
+				$page = array(
+					'status' => 200,
+					'html'   => (string) call_user_func( self::$render, $render[0], $url ),
+				);
+				file_put_contents( $render[1], (string) wp_json_encode( $page ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			}
 			return (object) array(
 				'stdout'      => '',
