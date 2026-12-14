@@ -56,7 +56,6 @@ class HealthUrlLanguageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-18
-	 * @group pending
 	 * @group seo
 	 * @dataProvider broken_answers
 	 *
@@ -96,7 +95,6 @@ class HealthUrlLanguageTest extends WP_UnitTestCase {
 	 * A language home is a sampled URL too.
 	 *
 	 * @spec HEALTH-18
-	 * @group pending
 	 * @group seo
 	 */
 	public function test_a_language_home_that_redirects_to_another_language_is_reported(): void {
@@ -119,7 +117,6 @@ class HealthUrlLanguageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-19
-	 * @group pending
 	 * @group seo
 	 */
 	public function test_a_post_that_shares_its_slug_with_a_translation_is_in_the_sample(): void {
@@ -150,7 +147,6 @@ class HealthUrlLanguageTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec HEALTH-20
-	 * @group pending
 	 * @group security
 	 */
 	public function test_a_location_header_with_markup_is_escaped_in_the_result_and_on_the_companion_page(): void {

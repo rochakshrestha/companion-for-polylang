@@ -605,10 +605,33 @@ final class Report {
 	private static function canonical_issues( array $scan ): array {
 		$out       = array();
 		$languages = $scan['languages'];
-		foreach ( self::checked_pages( $scan ) as $url => $page ) {
-			$sampled = $scan['sampled'][ $url ];
-			$slug    = $sampled['lang'];
-			$name    = $languages[ $slug ]['name'] ?? $slug;
+		foreach ( $scan['sampled'] as $url => $sampled ) {
+			$url  = (string) $url;
+			$page = $scan['pages'][ $url ] ?? null;
+			if ( null === $page || Scanner::failed( $page ) ) {
+				continue; // Not fetched (a limit was reached), or already reported as a page that could not be checked.
+			}
+			$slug = $sampled['lang'];
+			$name = $languages[ $slug ]['name'] ?? $slug;
+
+			if ( $page['code'] >= 300 && $page['code'] < 400 ) {
+				$out[] = self::redirect_issue( $scan, $url, $page['location'] );
+				continue;
+			}
+			if ( $page['code'] >= 400 ) {
+				$out[] = self::issue(
+					$url,
+					sprintf(
+						/* translators: %d: HTTP status code. */
+						__( 'This page returns an error (HTTP %d), so search engines may not index it.', 'companion-for-polylang' ),
+						$page['code']
+					)
+				);
+				continue;
+			}
+			if ( $page['code'] < 200 ) {
+				continue;
+			}
 
 			if ( '' !== $page['canonical'] ) {
 				$canonical = self::resolve( $page['canonical'], $url );
@@ -667,6 +690,99 @@ final class Report {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The issue of a sampled page that redirects (HEALTH-18), naming the language the redirect leads to.
+	 *
+	 * That language is the one of the translation in the page's group whose URL the target is, else the one whose
+	 * home URL is the longest prefix of the target. The run does not follow the redirect.
+	 *
+	 * @param array  $scan     Scan.
+	 * @param string $url      Page URL.
+	 * @param string $location The `Location` header.
+	 * @return Issue
+	 *
+	 * @phpstan-param Scan $scan
+	 */
+	private static function redirect_issue( array $scan, string $url, string $location ): array {
+		$languages = $scan['languages'];
+		$sampled   = $scan['sampled'][ $url ];
+		$slug      = $sampled['lang'];
+		$target    = trim( $location );
+
+		if ( '' === $target ) {
+			return self::issue( $url, __( 'This page redirects to another address, so links and alternate links to it lead to a redirect.', 'companion-for-polylang' ) );
+		}
+
+		$target   = \WP_Http::make_absolute_url( $target, $url );
+		$other    = '';
+		$in_group = false;
+		if ( Scanner::is_absolute( $target ) ) {
+			$normal = Scanner::normalize( $target );
+			foreach ( $sampled['group'] as $other_slug => $other_url ) {
+				if ( (string) $other_slug !== $slug && '' !== $other_url && Scanner::normalize( $other_url ) === $normal ) {
+					$other    = (string) $other_slug;
+					$in_group = true;
+				}
+			}
+			if ( '' === $other ) {
+				$length = -1;
+				foreach ( $scan['homes'] as $home_slug => $home ) {
+					$prefix = Scanner::normalize( $home );
+					if ( strlen( $prefix ) > $length && self::has_prefix( $normal, $prefix ) ) {
+						$other  = (string) $home_slug;
+						$length = strlen( $prefix );
+					}
+				}
+			}
+		}
+
+		if ( '' === $other || $other === $slug ) {
+			return self::issue(
+				$url,
+				sprintf(
+					/* translators: %s: URL the page redirects to. */
+					__( 'This page redirects to another address (%s), so links and alternate links to it lead to a redirect.', 'companion-for-polylang' ),
+					$target
+				)
+			);
+		}
+
+		$name       = $languages[ $slug ]['name'] ?? $slug;
+		$other_name = $languages[ $other ]['name'] ?? $other;
+		return self::issue(
+			$url,
+			$in_group
+				? sprintf(
+					/* translators: 1: language name of the page, 2: language name of the other version, 3: URL. */
+					__( 'This %1$s page redirects to the %2$s version (%3$s), so search engines may not index the %1$s page.', 'companion-for-polylang' ),
+					$name,
+					$other_name,
+					$target
+				)
+				: sprintf(
+					/* translators: 1: language name of the page, 2: language name of the page it redirects to, 3: URL. */
+					__( 'This %1$s page redirects to a page in %2$s (%3$s), so search engines may not index the %1$s page.', 'companion-for-polylang' ),
+					$name,
+					$other_name,
+					$target
+				)
+		);
+	}
+
+	/**
+	 * Whether a normalized URL starts with a normalized home URL, at a path boundary.
+	 *
+	 * @param string $url    Normalized URL.
+	 * @param string $prefix Normalized home URL.
+	 */
+	private static function has_prefix( string $url, string $prefix ): bool {
+		if ( '' === $prefix || ! str_starts_with( $url, $prefix ) ) {
+			return false;
+		}
+		$next = substr( $url, strlen( $prefix ), 1 );
+		return '' === $next || '/' === $next || '?' === $next;
 	}
 
 	/**

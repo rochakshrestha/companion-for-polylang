@@ -145,7 +145,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * A save in fr writes the `options_fr_` rows with their references; the default rows stay.
 	 *
 	 * @spec ACF-20
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_a_fr_save_writes_the_fr_option_names(): void {
@@ -168,7 +167,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * Switched on, the same save writes the fr names.
 	 *
 	 * @spec ACF-20
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_with_the_module_off_a_fr_save_writes_the_default_names(): void {
@@ -195,7 +193,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * fr value is a value. The en read keeps the en values throughout.
 	 *
 	 * @spec ACF-21
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_a_fr_read_falls_back_until_fr_is_saved(): void {
@@ -228,7 +225,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * a fr save, it returns the fr value.
 	 *
 	 * @spec ACF-21
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_with_the_module_off_a_fr_read_returns_the_default_values(): void {
@@ -260,7 +256,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * language fr. `ne` is a site language, so writing to it would be a real mistake.
 	 *
 	 * @spec ACF-22
-	 * @group pending
 	 * @group security
 	 * @group scf
 	 */
@@ -291,7 +286,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * administrator's fr save went to the fr name first.
 	 *
 	 * @spec ACF-22
-	 * @group pending
 	 * @group security
 	 * @group scf
 	 */
@@ -317,7 +311,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * the fr name.
 	 *
 	 * @spec ACF-22
-	 * @group pending
 	 * @group security
 	 * @group scf
 	 */
@@ -347,7 +340,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * without Pro, the same save writes the fr name.
 	 *
 	 * @spec ACF-19
-	 * @group pending
 	 * @group coexistence
 	 * @group scf
 	 */
@@ -375,7 +367,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * A save in the default language keeps ACF's own names. Control: a fr save writes the fr name.
 	 *
 	 * @spec ACF-23
-	 * @group pending
 	 * @group coexistence
 	 * @group scf
 	 */
@@ -401,7 +392,6 @@ class AcfOptionsPageTest extends WP_UnitTestCase {
 	 * the module. Control: the fr reads return the fr values.
 	 *
 	 * @spec ACF-24
-	 * @group pending
 	 * @group performance
 	 * @group scf
 	 */
