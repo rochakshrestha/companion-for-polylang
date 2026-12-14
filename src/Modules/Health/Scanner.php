@@ -350,6 +350,10 @@ final class Scanner {
 	/**
 	 * Up to three published posts per language that have at least one translation, most recently modified first.
 	 *
+	 * When a language has a post that shares its slug with a translation in its group (HEALTH-19), the most
+	 * recently modified one takes one of that language's three places: such posts are the most likely to
+	 * resolve to another language.
+	 *
 	 * Read from the posts table, not through WP_Query: Polylang filters admin and REST queries by the current
 	 * language, and the sample needs every language.
 	 *
@@ -368,31 +372,58 @@ final class Scanner {
 			return array();
 		}
 
-		$ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only during a HEALTH run, and must not go through Polylang's language filter.
+		$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only during a HEALTH run, and must not go through Polylang's language filter.
 			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN (" . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ') ORDER BY post_modified_gmt DESC, ID DESC LIMIT 200',
+				"SELECT ID, post_name FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN (" . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ') ORDER BY post_modified_gmt DESC, ID DESC LIMIT 200',
 				$types
-			)
+			),
+			ARRAY_A
 		);
+		$names = array();
+		foreach ( (array) $rows as $row ) {
+			$names[ (int) $row['ID'] ] = (string) $row['post_name'];
+		}
 
-		$count = array_fill_keys( $slugs, 0 );
-		$out   = array();
-		foreach ( (array) $ids as $id ) {
-			$id   = (int) $id;
+		// Translated posts of each language, most recent first, and each language's most recent shared-slug post.
+		// Slugs are compared only among the posts read here.
+		$recent = array_fill_keys( $slugs, array() );
+		$shared = array();
+		foreach ( $names as $id => $name ) {
 			$lang = pll_get_post_language( $id );
-			if ( ! is_string( $lang ) || ! isset( $count[ $lang ] ) || $count[ $lang ] >= self::POSTS_PER_LANGUAGE ) {
+			if ( ! is_string( $lang ) || ! isset( $recent[ $lang ] ) ) {
 				continue;
 			}
-			if ( count( pll_get_post_translations( $id ) ) < 2 ) {
+			$translations = pll_get_post_translations( $id );
+			if ( count( $translations ) < 2 ) {
 				continue;
 			}
-			$out[] = $id;
-			++$count[ $lang ];
-			if ( min( $count ) >= self::POSTS_PER_LANGUAGE ) {
-				break;
+			if ( count( $recent[ $lang ] ) < self::POSTS_PER_LANGUAGE ) {
+				$recent[ $lang ][] = $id;
+			}
+			if ( ! isset( $shared[ $lang ] ) && '' !== $name ) {
+				foreach ( $translations as $translation ) {
+					$translation = (int) $translation;
+					if ( $translation !== $id && ( $names[ $translation ] ?? '' ) === $name ) {
+						$shared[ $lang ] = $id;
+						break;
+					}
+				}
 			}
 		}
-		return $out;
+
+		$keep = array();
+		foreach ( $recent as $lang => $ids ) {
+			if ( isset( $shared[ $lang ] ) && ! in_array( $shared[ $lang ], $ids, true ) ) {
+				$ids   = array_slice( $ids, 0, self::POSTS_PER_LANGUAGE - 1 );
+				$ids[] = $shared[ $lang ];
+			}
+			foreach ( $ids as $id ) {
+				$keep[ $id ] = true;
+			}
+		}
+
+		// In the order of the query: most recently modified first.
+		return array_values( array_filter( array_keys( $names ), static fn( int $id ): bool => isset( $keep[ $id ] ) ) );
 	}
 
 	/**
