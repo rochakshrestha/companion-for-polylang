@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-14T05:04:09+00:00\n"
+"POT-Creation-Date: 2026-12-14T07:40:54+00:00\n"
 "Project-Id-Version: Companion for Polylang 1.4.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
@@ -108,32 +108,52 @@ msgstr ""
 msgid "This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab."
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:36
+#: src/Modules/Acf/AcfModule.php:37
 msgid "ACF fields and blocks"
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:43
+#: src/Modules/Acf/AcfModule.php:44
 msgid "Keeps ACF fields working in translations: copies their field references, points image, file, post and term fields at the translated objects, and does the same for the IDs in ACF blocks and in Query Loop, Latest Posts and Page List blocks when content is duplicated."
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:123
+#: src/Modules/Acf/AcfModule.php:125
 msgid "Sync like other custom fields"
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:124
+#: src/Modules/Acf/AcfModule.php:126
 msgid "Keep each translation's own text"
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:131
+#: src/Modules/Acf/AcfModule.php:133
 msgid "Text fields in live sync"
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:140
+#: src/Modules/Acf/AcfModule.php:142
 msgid "Applies when Polylang syncs custom fields (Languages → Settings → Synchronization → Custom fields). With \"Sync like other custom fields\", a change to an ACF text, text area, WYSIWYG or link field is written to every translation, replacing its translated text."
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:141
+#: src/Modules/Acf/AcfModule.php:143
 msgid "Pick \"Keep each translation's own text\" when translations have their own text. Text then reaches a translation only where it has none yet, and new rows are still added. Images, files, links to posts and choices keep syncing. In a repeater or flexible content field that contains text, rows a translation already has are its own: reordering or deleting rows, or changing an image inside an existing row, has to be done on each translation too."
+msgstr ""
+
+#. translators: 1: language name, 2: name of the default language.
+#: src/Modules/Acf/OptionLanguage.php:125
+#, php-format
+msgid "The values on this page cannot be kept separately for %1$s, so the values of the default language, %2$s, are shown and saved."
+msgstr ""
+
+#. translators: %s: name of the default language.
+#: src/Modules/Acf/OptionLanguage.php:131
+#, php-format
+msgid "All languages are selected, so the values on this page are saved for the default language, %s. Choose a language in the admin bar to edit its values."
+msgstr ""
+
+#: src/Modules/BlockIds/BlockIdsModule.php:33
+msgid "Navigation links in duplicated content"
+msgstr ""
+
+#: src/Modules/BlockIds/BlockIdsModule.php:40
+msgid "When content duplication or bulk translations fill a new translation, navigation links and submenus in its content point to the translated page, post or category where one exists. Custom links are left as they are."
 msgstr ""
 
 #: src/Modules/Bulk/BulkAction.php:86
@@ -404,22 +424,50 @@ msgstr ""
 msgid "This page links to %1$s as its \"%2$s\" version, but that page does not link back with the same hreflang set."
 msgstr ""
 
+#. translators: %d: HTTP status code.
+#: src/Modules/Health/Report.php:626
+#, php-format
+msgid "This page returns an error (HTTP %d), so search engines may not index it."
+msgstr ""
+
 #. translators: 1: language name of the page, 2: language name of the other version, 3: URL.
-#: src/Modules/Health/Report.php:628
+#: src/Modules/Health/Report.php:651
 #, php-format
 msgid "The canonical of this %1$s page points to the %2$s version (%3$s), so search engines may drop the %1$s page."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Health/Report.php:639
+#: src/Modules/Health/Report.php:662
 #, php-format
 msgid "The canonical of this page points to another address (%s), so search engines may drop this page."
 msgstr ""
 
 #. translators: 1: language name of the page, 2: the language the page declares.
-#: src/Modules/Health/Report.php:661
+#: src/Modules/Health/Report.php:684
 #, php-format
 msgid "This page is %1$s but declares %2$s in its lang attribute."
+msgstr ""
+
+#: src/Modules/Health/Report.php:715
+msgid "This page redirects to another address, so links and alternate links to it lead to a redirect."
+msgstr ""
+
+#. translators: %s: URL the page redirects to.
+#: src/Modules/Health/Report.php:746
+#, php-format
+msgid "This page redirects to another address (%s), so links and alternate links to it lead to a redirect."
+msgstr ""
+
+#. translators: 1: language name of the page, 2: language name of the other version, 3: URL.
+#: src/Modules/Health/Report.php:759
+#, php-format
+msgid "This %1$s page redirects to the %2$s version (%3$s), so search engines may not index the %1$s page."
+msgstr ""
+
+#. translators: 1: language name of the page, 2: language name of the page it redirects to, 3: URL.
+#: src/Modules/Health/Report.php:766
+#, php-format
+msgid "This %1$s page redirects to a page in %2$s (%3$s), so search engines may not index the %1$s page."
 msgstr ""
 
 #: src/Modules/Media/MediaBulkAction.php:152
