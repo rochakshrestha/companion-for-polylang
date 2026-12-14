@@ -258,14 +258,17 @@ final class BundleScreen {
 			update_option( self::STATE_OPTION, $state, false );
 		}
 		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( $done ) {
+			/* translators: 1: number of posts, 2: run ID. */
+			$message = sprintf( __( 'Done: %1$d source posts applied (run %2$d).', 'companion-for-polylang' ), $total, (int) $state['run'] );
+		} else {
+			/* translators: 1: sources applied, 2: all sources. */
+			$message = sprintf( __( 'Applied %1$d of %2$d source posts…', 'companion-for-polylang' ), (int) $state['next'], $total );
+		}
 		wp_send_json_success(
 			array(
 				'done'    => $done,
-				'message' => $done
-					/* translators: 1: number of posts, 2: run ID. */
-					? sprintf( __( 'Done: %1$d source posts applied (run %2$d).', 'companion-for-polylang' ), $total, (int) $state['run'] )
-					/* translators: 1: sources applied, 2: all sources. */
-					: sprintf( __( 'Applied %1$d of %2$d source posts…', 'companion-for-polylang' ), (int) $state['next'], $total ),
+				'message' => $message,
 			)
 		);
 	}

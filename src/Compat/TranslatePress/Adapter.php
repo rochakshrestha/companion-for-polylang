@@ -108,8 +108,8 @@ final class Adapter {
 		if ( ! self::table_exists( $table ) ) {
 			return array();
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name is built from locales and checked above.
-		$rows = $wpdb->get_results( "SELECT original, translated FROM `{$table}` WHERE status IN (1, 2, 3) AND translated <> '' ORDER BY id", ARRAY_A );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- TranslatePress's own table, read once per run.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status IN (1, 2, 3) AND translated <> '' ORDER BY id", $table ), ARRAY_A );
 		return self::pairs( $rows );
 	}
 
@@ -125,8 +125,8 @@ final class Adapter {
 		if ( ! self::table_exists( $table ) ) {
 			return array();
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name is built from a locale and checked above.
-		$rows = $wpdb->get_results( "SELECT original, translated FROM `{$table}` WHERE status <> 0 AND translated <> '' ORDER BY id", ARRAY_A );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- TranslatePress's own table, read once per run.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status <> 0 AND translated <> '' ORDER BY id", $table ), ARRAY_A );
 		return self::pairs( $rows );
 	}
 
