@@ -453,7 +453,8 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 
 		test.describe( 'interrupted', () => {
 			// Later batch requests are aborted on purpose, to leave the apply half done.
-			test.use( { allowedConsoleErrors: [ /admin-ajax\.php/, /net::ERR_FAILED/, /Failed to load resource/ ] } );
+			// One pattern: Playwright reads an array whose second item is an object (a RegExp is) as [ value, options ].
+			test.use( { allowedConsoleErrors: [ /admin-ajax\.php|net::ERR_FAILED|Failed to load resource/ ] } );
 
 			/**
 			 * Lets the first batch request through and aborts every later one. `aborted` settles once a batch
