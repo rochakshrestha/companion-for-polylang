@@ -380,4 +380,66 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 		set_current_screen( 'front' );
 		$this->assertSame( array(), $this->from_companion( $admin ), 'Another admin page: no query from Companion.' );
 	}
+
+	/**
+	 * The language named in the ACF-42 notice is language data, so it is HTML-escaped when printed.
+	 * The extra language exists only in this test.
+	 *
+	 * @spec ACF-42
+	 * @group security
+	 * @group scf
+	 */
+	public function test_per_language_notice_escapes_the_language_name(): void {
+		$added = PLL()->model->add_language(
+			array(
+				'name'       => 'Français & "Co"',
+				'slug'       => 'fc',
+				'locale'     => 'fr_FR',
+				'rtl'        => 0,
+				'term_group' => 3,
+				'flag'       => 'fr',
+			)
+		);
+		$this->assertNotInstanceOf( \WP_Error::class, $added, 'Fixture: could not create the fc language.' );
+		PLL()->model->clean_languages_cache();
+
+		self::with_hooks_restored(
+			function () {
+				$this->boot_acf( true, array(), self::per_language() );
+				$this->assert_acf_booted();
+
+				$this->set_language( 'fc' );
+				$notices = $this->site_notices();
+				$this->assertStringContainsString( 'Français &amp; &quot;Co&quot;', $notices, 'The language name is escaped in the notice.' );
+				$this->assertStringNotContainsString( '& "Co"', $notices, 'The raw language name is not printed.' );
+			}
+		);
+	}
+
+	/**
+	 * With the ACF module off, its per-language options notice is not printed. Control: with the
+	 * module on, the notice is printed in fr.
+	 *
+	 * @spec ACF-42
+	 * @group coexistence
+	 * @group scf
+	 */
+	public function test_per_language_notice_is_not_shown_with_the_module_off(): void {
+		self::with_hooks_restored(
+			function () {
+				$this->boot_acf( true, array(), self::per_language() );
+				$this->assert_acf_booted();
+
+				$this->set_language( 'fr' );
+				$this->assertStringContainsString( 'saved for', $this->site_notices(), 'Control: with the module on, the notice is printed.' );
+			}
+		);
+
+		$this->boot_acf( false, array(), self::per_language() );
+		$this->assert_acf_registered_not_booted();
+		$this->set_language( 'fr' );
+		$notices = $this->site_notices();
+		$this->assertStringNotContainsString( 'saved for', $notices, 'With the module off, no per-language notice.' );
+		$this->assertStringNotContainsString( $this->language_name( 'fr' ), $notices, 'With the module off, no notice names Français.' );
+	}
 }
