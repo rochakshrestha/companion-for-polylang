@@ -23,9 +23,13 @@ defined( 'ABSPATH' ) || exit;
 final class ContentTranslator {
 
 	/**
-	 * A block opener with attributes. Same shape as WordPress's block parser delimiter.
+	 * A block opener with attributes. Same shape as WordPress's block parser delimiter, except the
+	 * attributes may not cross a `-->` (DUP-15): an opener whose invalid JSON has no `}` before its
+	 * own `-->` then matches nothing instead of swallowing the next opener, so it is copied unchanged
+	 * and the valid block after it still maps. Valid saved attributes never hold `-->` because
+	 * `serialize_block_attributes()` escapes `--`.
 	 */
-	private const OPENER = '/<!--\s+wp:(?P<name>(?:[a-z][a-z0-9_-]*\/)?[a-z][a-z0-9_-]*)\s+(?P<attrs>\{(?:[^}]+|\}+(?=\})|(?!\}\s+\/?-->).)*+\})\s+\/?-->/s';
+	private const OPENER = '/<!--\s+wp:(?P<name>(?:[a-z][a-z0-9_-]*\/)?[a-z][a-z0-9_-]*)\s+(?P<attrs>\{(?:(?:(?!-->)[^}])++|\}+(?=\})|(?!-->)(?!\}\s+\/?-->).)*+\})\s+\/?-->/s';
 
 	/**
 	 * Media attributes per core block. `ids` holds a list.
