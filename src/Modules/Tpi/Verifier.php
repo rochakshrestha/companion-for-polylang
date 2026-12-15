@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * serves it now (Polylang's front-end context), each in-process in a WP-CLI child, and compares status,
  * `<html lang>`, `<title>`, meta description, the first H1, canonical and the hreflang set.
  *
+ * The TranslatePress address is also asked of Polylang, which must still lead it to the translation.
  * Differences `plan` already lists are not counted:
  * - URLs are compared through the map of every TranslatePress address to its Polylang one, so a kept or
  *   changed slug (a listed URL change) is no difference;
@@ -73,16 +74,17 @@ final class Verifier {
 		$map   = array();
 		$jobs  = array();
 		foreach ( $this->plan->posts as $id ) {
-			$translations = $this->plan->polylang->post_translations( $id );
 			$map[ $this->command->tp_url( $this->plan, $id, $this->plan->default ) ] = (string) get_permalink( $id );
 			foreach ( $this->plan->locales as $locale => $lang ) {
-				$translation = (int) ( $translations[ $lang ] ?? 0 );
+				$translation = (int) $this->plan->polylang_post( $id, $lang );
 				if ( $translation <= 0 ) {
 					continue;
 				}
 				$tp_url                = $this->command->tp_url( $this->plan, $id, $locale );
+				$source_url            = $this->command->tp_url( $this->plan, $id, $locale, true );
 				$pll_url               = (string) get_permalink( $translation );
 				$map[ $tp_url ]        = $pll_url;
+				$map[ $source_url ]    = $pll_url; // What free TranslatePress alone still links to.
 				$key                   = $id . ':' . $locale;
 				$pairs[ $key ]         = array(
 					'source'      => $id,
@@ -90,16 +92,34 @@ final class Verifier {
 					'locale'      => $locale,
 					'pll_url'     => $pll_url,
 				);
-				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url );
+				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url, $source_url );
 				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $pll_url );
+				// The TranslatePress address, asked of Polylang: it must still reach the translation (TPI-44).
+				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $pll_url ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) ) {
+					$jobs[ 'old:' . $key ]  = Command::render_job( 'pll', $tp_url );
+					$pairs[ $key ]['tp_url'] = $tp_url;
+				}
 			}
 		}
 		if ( array() === $pairs ) {
 			return array();
 		}
 
-		$titles  = $this->command->extract( $this->plan, '', true, true );
 		$renders = Spawner::run( $jobs );
+
+		$printed = array();
+		foreach ( $pairs as $key => $pair ) {
+			$tp = $renders[ 'tp:' . $key ] ?? null;
+			if ( is_array( $tp ) ) {
+				$head            = Renderer::head( (string) $tp['html'] );
+				$printed[ $key ] = array(
+					'locale'      => $pair['locale'],
+					'title'       => $head['title'],
+					'description' => $head['description'],
+				);
+			}
+		}
+		$extracted = $this->command->extract( $this->plan, '', true, true, $printed );
 
 		$lines = array();
 		foreach ( $pairs as $key => $pair ) {
@@ -111,6 +131,13 @@ final class Verifier {
 				$lines[] = sprintf( '%s render: %s', $path, __( 'the page could not be rendered', 'companion-for-polylang' ) );
 				continue;
 			}
+			$old = $renders[ 'old:' . $key ] ?? null;
+			if ( isset( $pair['tp_url'] ) ) {
+				$lost = $this->lost( $pair, (int) $tp['status'], $old, $pll );
+				if ( null !== $lost ) {
+					$lines[] = $lost;
+				}
+			}
 			if ( (int) $tp['status'] !== (int) $pll['status'] ) {
 				$lines[] = sprintf( '%s status: TranslatePress %d, Polylang %d', $path, (int) $tp['status'], (int) $pll['status'] );
 				continue;
@@ -119,12 +146,16 @@ final class Verifier {
 			$b = Renderer::head( (string) $pll['html'] );
 
 			$source     = (string) get_post_field( 'post_title', $pair['source'] );
-			$field      = $titles['posts'][ (string) $pair['source'] ][ $pair['locale'] ]['post_title'] ?? null;
+			$field      = $extracted['posts'][ (string) $pair['source'] ][ $pair['locale'] ]['post_title'] ?? null;
 			$translated = is_array( $field ) && ! empty( $field['translated'] ) ? (string) $field['value'] : $source;
 
 			foreach ( array( 'lang', 'title', 'description', 'h1' ) as $name ) {
 				$expected = array( $a[ $name ] );
-				if ( in_array( $name, array( 'title', 'h1' ), true ) && $translated !== $source ) {
+				$head     = $extracted['printed'][ $key ][ $name ] ?? null;
+				if ( is_array( $head ) && ! empty( $head['translated'] ) ) {
+					// Free TranslatePress prints <title> and the description in the source language (TPI-46).
+					$expected = array( (string) $head['value'] );
+				} elseif ( in_array( $name, array( 'title', 'h1' ), true ) && $translated !== $source ) {
 					// As TranslatePress prints a translation: as stored, so WordPress's curled quotes show as typography.
 					$expected[] = str_replace( self::printed( $source ), html_entity_decode( $translated, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $a[ $name ] );
 				}
@@ -161,6 +192,39 @@ final class Verifier {
 			}
 		}
 		return $lines;
+	}
+
+	/**
+	 * The difference line for a TranslatePress address that Polylang no longer leads to the translation:
+	 * neither a 200 showing it nor one 301 to its permalink (TPI-44). Null when it does.
+	 *
+	 * @param array<string, mixed>      $pair   The compared pair.
+	 * @param int                       $status TranslatePress's status.
+	 * @param array<string, mixed>|null $old    Polylang's render of the TranslatePress address.
+	 * @param array<string, mixed>      $pll    Polylang's render of the permalink.
+	 */
+	private function lost( array $pair, int $status, ?array $old, array $pll ): ?string {
+		$path = (string) wp_parse_url( (string) $pair['tp_url'], PHP_URL_PATH );
+		if ( null === $old ) {
+			return sprintf( '%s render: %s', $path, __( 'the page could not be rendered', 'companion-for-polylang' ) );
+		}
+		$permalink = untrailingslashit( (string) $pair['pll_url'] );
+		if ( 301 === (int) $old['status'] && untrailingslashit( (string) ( $old['location'] ?? '' ) ) === $permalink ) {
+			return null;
+		}
+		$suffix = '';
+		if ( 200 === (int) $old['status'] ) {
+			$there = Renderer::head( (string) $old['html'] );
+			$here  = Renderer::head( (string) $pll['html'] );
+			$shows = '' === $there['canonical']
+				? $there === $here
+				: untrailingslashit( $there['canonical'] ) === ( '' === $here['canonical'] ? $permalink : untrailingslashit( $here['canonical'] ) );
+			if ( $shows ) {
+				return null;
+			}
+			$suffix = ', ' . __( 'another page', 'companion-for-polylang' );
+		}
+		return sprintf( '%s status: TranslatePress %d, Polylang %d%s', $path, $status, (int) $old['status'], $suffix );
 	}
 
 	/**

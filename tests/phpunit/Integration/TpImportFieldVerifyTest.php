@@ -67,7 +67,6 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-43
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_verify_renders_the_translated_translatepress_addresses(): void {
 		$this->set_permalink_structure( '/%category%/%postname%/' );
@@ -100,7 +99,6 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-44
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_a_lost_translatepress_address_is_a_status_difference(): void {
 		$about = $this->renamed_about();
@@ -117,7 +115,6 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-44
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_an_old_address_showing_another_page_is_a_status_difference(): void {
 		$about = $this->renamed_about();
@@ -141,7 +138,6 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-44
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_an_old_address_that_reaches_the_translation_passes(): void {
 		$about     = $this->renamed_about();
@@ -170,7 +166,6 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-44
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_a_listed_url_change_without_a_redirect_stays_ignored(): void {
 		$stored                    = get_option( Options::OPTION_NAME );
@@ -208,7 +203,6 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-46
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_verify_expects_the_dictionary_translation_of_seo_values(): void {
 		$title       = 'Wool from Patan - My Shop';

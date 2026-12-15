@@ -81,6 +81,9 @@ final class Command {
 		}
 
 		self::section( __( 'URL changes:', 'companion-for-polylang' ), $plan->url_changes );
+		/* translators: heading of a list of "type source-ID (language): missing-ID" lines. */
+		$stale = __( 'Translation groups that list a deleted post or term; run creates the translation again: source (language): missing ID', 'companion-for-polylang' );
+		self::section( $stale, $plan->stale );
 
 		$relational = Options::is_module_enabled( 'acf' ) ? 0 : $plan->relational_count();
 		if ( $relational > 0 ) {
@@ -476,9 +479,11 @@ final class Command {
 	 * @param string $seo     Active SEO plugin.
 	 * @param bool   $no_meta Whether custom fields are left out.
 	 * @param bool   $titles  Only post titles (verify).
+	 * @param array<string, array{locale: string, title: string, description: string}> $printed Head values to
+	 *                        translate too, as `verify` got them from TranslatePress's pages (TPI-46).
 	 * @return array<string, mixed>|null
 	 */
-	public function extract( Plan $plan, string $seo, bool $no_meta, bool $titles = false ): ?array {
+	public function extract( Plan $plan, string $seo, bool $no_meta, bool $titles = false, array $printed = array() ): ?array {
 		$heads = array();
 		if ( '' !== $seo && ! $no_meta && ! $titles ) {
 			$jobs = array();
@@ -510,6 +515,7 @@ final class Command {
 						'seo'     => $heads,
 						'meta'    => ! $no_meta && ! $titles,
 						'titles'  => $titles,
+						'printed' => $printed,
 					),
 				),
 			)
@@ -522,14 +528,18 @@ final class Command {
 	 *
 	 * @param string $context `tp` (TranslatePress) or `pll` (Polylang).
 	 * @param string $url     URL.
+	 * @param string $source  TranslatePress only: the URL with the source's slugs, which finds the content
+	 *                        when `$url` has translated ones and no add-on is there to read them.
 	 * @return array{require: string, url: string, command: list<string>}
 	 */
-	public static function render_job( string $context, string $url ): array {
+	public static function render_job( string $context, string $url, string $source = '' ): array {
 		return 'tp' === $context
 			? array(
 				'require' => __DIR__ . '/tp-context.php',
 				'url'     => $url,
-				'command' => array( 'cfpll-tpi-child', 'render', '{out}' ),
+				'command' => '' === $source || $source === $url
+					? array( 'cfpll-tpi-child', 'render', '{out}' )
+					: array( 'cfpll-tpi-child', 'render', '{out}', $source ),
 			)
 			: array(
 				'require' => __DIR__ . '/pll-context.php',
@@ -539,21 +549,26 @@ final class Command {
 	}
 
 	/**
-	 * The URL TranslatePress served a source post at in a language: the source's path, under the
-	 * language's URL slug.
+	 * The URL TranslatePress served a source post at in a language: under the language's URL slug, with
+	 * the translated slugs of the source's path (TPI-43).
 	 *
 	 * @param Plan   $plan   Plan.
 	 * @param int    $id     Source post.
 	 * @param string $locale Locale.
+	 * @param bool   $source Keep the source's path, as free TranslatePress alone serves it.
 	 */
-	public function tp_url( Plan $plan, int $id, string $locale ): string {
+	public function tp_url( Plan $plan, int $id, string $locale, bool $source = false ): string {
 		$home = untrailingslashit( home_url() );
 		$path = substr( (string) get_permalink( $id ), strlen( $home ) );
 		$lang = (string) $this->polylang->default_language();
 		if ( str_starts_with( $path, '/' . $lang . '/' ) ) {
 			$path = substr( $path, strlen( $lang ) + 1 );
 		}
-		$path    = '' === $path ? '/' : $path;
+		$path = '' === $path ? '/' : $path;
+		$post = get_post( $id );
+		if ( ! $source && $locale !== $plan->default && $post instanceof \WP_Post ) {
+			$path = $plan->tp_path( $post, $path, $locale );
+		}
 		$default = $locale === $plan->default && ! $plan->default_subdirectory;
 		return $default ? $home . $path : $home . '/' . ( $plan->tp_slugs[ $locale ] ?? '' ) . $path;
 	}
