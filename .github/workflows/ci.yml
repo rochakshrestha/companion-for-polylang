@@ -126,22 +126,49 @@ jobs:
       matrix: ${{ fromJSON( github.event_name == 'pull_request' && '{"include":[{"php":"8.3","wp":"6.8","polylang":"3.9","coverage":false},{"php":"8.3","wp":"latest","polylang":"3.9.1","coverage":true}]}' || '{"include":[{"php":"8.3","wp":"6.8","polylang":"3.9","coverage":false},{"php":"8.3","wp":"latest","polylang":"3.9.1","coverage":true},{"php":"8.3","wp":"latest","polylang":"latest","coverage":false},{"php":"8.4","wp":"trunk","polylang":"latest","coverage":false,"experimental":true},{"php":"8.5","wp":"latest","polylang":"latest","coverage":false,"experimental":true}]}' ) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect relevant changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          echo "Changed files:"; printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -Eq '^(src/|tests/phpunit/|tests/fixtures/|tests/stubs/|companion-for-polylang\.php$|uninstall\.php$|\.wp-env\.json$|bin/wp-env-after-start\.sh$|composer\.(json|lock)$|phpunit\.xml\.dist$|package(-lock)?\.json$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip (no relevant PHP paths changed)
+        if: steps.changes.outputs.run != 'true'
+        run: echo "No product, PHPUnit or wp-env changes in this PR; skipping PHPUnit."
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
       - uses: shivammathur/setup-php@v2
+        if: steps.changes.outputs.run == 'true'
         with:
           php-version: '8.3'
           coverage: none
       - uses: actions/cache@v4
+        if: steps.changes.outputs.run == 'true'
         with:
           path: ~/.cache/composer/files
           key: composer-${{ runner.os }}-${{ hashFiles('composer.json') }}
           restore-keys: composer-${{ runner.os }}-
-      - run: composer install --no-interaction --no-progress
-      - run: npm ci
+      - if: steps.changes.outputs.run == 'true'
+        run: composer install --no-interaction --no-progress
+      - if: steps.changes.outputs.run == 'true'
+        run: npm ci
       - name: wp-env override for this matrix leg
+        if: steps.changes.outputs.run == 'true'
         run: |
           node -e '
             const m = process.env;
@@ -154,11 +181,14 @@ jobs:
           PL_VERSION: ${{ matrix.polylang }}
           PHP_VERSION_LEG: ${{ matrix.php }}
       - name: Start wp-env
+        if: steps.changes.outputs.run == 'true'
         run: npx wp-env start ${{ matrix.coverage && '--xdebug=coverage' || '' }}
       - name: PHP version in the test container
+        if: steps.changes.outputs.run == 'true'
         run: npx wp-env run tests-cli php -v
       - name: PHPUnit
         id: phpunit
+        if: steps.changes.outputs.run == 'true'
         run: |
           # Second pass: the tests that need Secure Custom Fields (@group scf), with the plugin loaded.
           # The coverage step counts a line covered by either pass.
@@ -172,7 +202,7 @@ jobs:
           fi
       - name: Coverage >= 80%
         id: coverage
-        if: matrix.coverage
+        if: matrix.coverage && steps.changes.outputs.run == 'true'
         run: node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
       # Report-only steps for the benchmark-summary job: they must never turn this required check red.
       - name: Gate results for the benchmark summary
@@ -195,27 +225,54 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect relevant changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          echo "Changed files:"; printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -Eq '^(src/|tests/e2e/|tests/fixtures/|tests/stubs/|companion-for-polylang\.php$|uninstall\.php$|\.wp-env\.json$|bin/wp-env-after-start\.sh$|package(-lock)?\.json$|playwright\.config\.ts$|\.nvmrc$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip (no relevant E2E paths changed)
+        if: steps.changes.outputs.run != 'true'
+        run: echo "No product, E2E or wp-env changes in this PR; skipping Playwright."
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - if: steps.changes.outputs.run == 'true'
+        run: npm ci
       - uses: actions/cache@v4
+        if: steps.changes.outputs.run == 'true'
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('package-lock.json') }}
       - name: Playwright browser (system packages always; the download is skipped on a cache hit)
+        if: steps.changes.outputs.run == 'true'
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
             npx playwright install-deps chromium
           else
             npx playwright install --with-deps chromium
           fi
-      - run: npx wp-env start
-      - run: npx playwright test
+      - if: steps.changes.outputs.run == 'true'
+        run: npx wp-env start
+      - if: steps.changes.outputs.run == 'true'
+        run: npx playwright test
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() && steps.changes.outputs.run == 'true'
         with:
           name: playwright-report
           path: |
@@ -227,13 +284,38 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect relevant changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          echo "Changed files:"; printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -Eq '^(src/|companion-for-polylang\.php$|uninstall\.php$|\.wp-env\.json$|bin/wp-env-after-start\.sh$|package(-lock)?\.json$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip (no relevant compatibility paths changed)
+        if: steps.changes.outputs.run != 'true'
+        run: echo "No product or wp-env changes in this PR; skipping AI add-on compatibility."
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npx wp-env start
+      - if: steps.changes.outputs.run == 'true'
+        run: npm ci
+      - if: steps.changes.outputs.run == 'true'
+        run: npx wp-env start
       - name: Install each add-on beside Companion, one at a time, and check for PHP notices from Companion
+        if: steps.changes.outputs.run == 'true'
         # One environment for all three add-ons (AutoPoly, EPICWP AI, PolyTranslate AI; wp.org slugs verified).
         # Page requests log to build/wp-debug/debug.log (.wp-env.json), a host file. WP-CLI may still log to
         # wp-content/debug.log in the container, so both are checked. Only lines written while an add-on is
@@ -277,13 +359,38 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect relevant changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          echo "Changed files:"; printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -Eq '^(src/|companion-for-polylang\.php$|uninstall\.php$|languages/|bin/check-i18n\.sh$|composer\.(json|lock)$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip (no translatable PHP changes)
+        if: steps.changes.outputs.run != 'true'
+        run: echo "No PHP or translation changes in this PR; skipping i18n check."
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npx wp-env start
+      - if: steps.changes.outputs.run == 'true'
+        run: npm ci
+      - if: steps.changes.outputs.run == 'true'
+        run: npx wp-env start
       - name: i18n (make-pot exits cleanly, without warnings)
+        if: steps.changes.outputs.run == 'true'
         run: bash bin/check-i18n.sh
 
   # Benchmark gates 14 (Plugin Check on the built zip) and 15 (install, uninstall).
@@ -291,13 +398,38 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect relevant changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          echo "Changed files:"; printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -Eq '^(src/|companion-for-polylang\.php$|uninstall\.php$|bin/build-zip\.sh$|bin/package-smoke\.sh$|\.distignore$|readme\.txt$|languages/|LICENSE$|\.wordpress-org/)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip (no product or packaging changes)
+        if: steps.changes.outputs.run != 'true'
+        run: echo "No product or packaging changes in this PR; skipping Plugin Check and package smoke."
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: bash bin/build-zip.sh
-      - run: bash bin/package-smoke.sh
+      - if: steps.changes.outputs.run == 'true'
+        run: npm ci
+      - if: steps.changes.outputs.run == 'true'
+        run: bash bin/build-zip.sh
+      - if: steps.changes.outputs.run == 'true'
+        run: bash bin/package-smoke.sh
 
   # The bin/benchmark gate table, built from this run's jobs: the PR description links or pastes it
   # (AGENTS.md, definition of done). It only reports; the jobs it reads are the checks that block.

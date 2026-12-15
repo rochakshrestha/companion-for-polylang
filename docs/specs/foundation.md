@@ -5,6 +5,11 @@ Status: implemented
 Owner approval: 2026-11-08, with M0 (this line was added on 2026-11-30, when the spec checker started requiring it). The owner also approved this change (2026-12-10):
 - CORE-04 allows a module that implements `EnabledByDefault` to be on by default (HEALTH, `docs/specs/health.md`).
 
+The owner also approved these test-time tooling changes (2026-12-15):
+- `bin/benchmark` adds `--fast` (static gates + both PHPUnit passes without coverage, including `@group scf`; gates 4, 6, 7, 8, 11, 12, 13 and 14 are recorded as `SKIP`), `--no-coverage` (gate 3 runs both passes with `--no-coverage`, gate 4 is `SKIP`) and `--no-groups` (gates 7, 8, 11, 12 are `SKIP`; their tests still run inside gate 3). `--quick` keeps skipping every wp-env gate. Skipped gates never count as PASS and every gate green in CI remains the definition of done.
+- Playwright can be narrowed locally with `--project=block`, `--grep` or a spec path; CI and the full benchmark still run both `block` and `classic`. `npm run env:start` starts wp-env without Xdebug for normal tests and E2E; `npm run env:start:coverage` is only for coverage.
+- CI jobs `phpunit`, `e2e`, `ai-addons`, `wp-checks` and `package` skip their heavy steps on pull requests that change no relevant paths, while still reporting the required check. No acceptance criterion changed.
+
 Delta over free Polylang: none. This is the plugin shell every module relies on. Boots on Polylang's `pll_init`.
 
 ## Acceptance criteria
