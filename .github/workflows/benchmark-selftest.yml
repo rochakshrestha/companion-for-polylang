@@ -39,7 +39,9 @@ permissions:
 jobs:
   selftest:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # 240 min: the baseline (every gate) takes ~40 min and each gate-6 seed ~25 min; 120 was
+    # cancelled mid-seeds on #163's rerun (Dec 2026) before the gate 7 to 15 seeds ran.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
