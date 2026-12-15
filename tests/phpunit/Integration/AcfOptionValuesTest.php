@@ -105,7 +105,6 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 	 * values write the fr row.
 	 *
 	 * @spec ACF-38
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_by_default_an_options_page_has_one_set_of_values(): void {
@@ -147,7 +146,6 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 	 * A new install (no stored settings at all) also gets shared values.
 	 *
 	 * @spec ACF-38
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_without_stored_settings_values_are_shared(): void {
@@ -166,7 +164,6 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 	 * again once the site goes back to per-language values.
 	 *
 	 * @spec ACF-39
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_per_language_rows_are_kept_and_ignored_while_shared(): void {
@@ -198,7 +195,6 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 	 * through a `LIKE` wildcard, does not count. No row, or per-language values: no such notice.
 	 *
 	 * @spec ACF-41
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_the_acf_tab_names_languages_whose_rows_are_ignored(): void {
@@ -237,7 +233,6 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 	 * In en, and in ne (no row), it does not.
 	 *
 	 * @spec ACF-41
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_the_options_page_says_its_language_rows_are_ignored(): void {
@@ -264,7 +259,6 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 	 * and not in fr when values are shared.
 	 *
 	 * @spec ACF-42
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_per_language_options_page_says_where_values_are_saved(): void {
@@ -305,7 +299,6 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 	 * features stay. Control: with per-language values, the `acf/decode_post_id` callback is added.
 	 *
 	 * @spec ACF-43
-	 * @group pending
 	 * @group coexistence
 	 * @group scf
 	 */
@@ -340,7 +333,6 @@ class AcfOptionValuesTest extends WP_UnitTestCase {
 	 * page, and none on a front-end request or another admin page.
 	 *
 	 * @spec ACF-44
-	 * @group pending
 	 * @group performance
 	 * @group scf
 	 */
