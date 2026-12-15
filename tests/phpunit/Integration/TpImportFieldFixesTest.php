@@ -80,7 +80,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-40
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_other_slugs_give_translated_page_addresses(): void {
 		$this->tpi_slug( 'other', 'company', 'fr_FR', 'entreprise' );
@@ -104,7 +103,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-40
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_an_applied_bundle_gives_the_same_other_slugs(): void {
 		$this->tpi_slug( 'other', 'company', 'fr_FR', 'entreprise' );
@@ -120,7 +118,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 * A `post` row wins over an `other` row, an untranslated `other` row is ignored, and terms take none.
 	 *
 	 * @spec TPI-41
-	 * @group pending
 	 */
 	public function test_a_post_row_wins_and_terms_take_no_other_row(): void {
 		$shop = $this->tpi_post(
@@ -165,7 +162,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 * An `other` slug over 200 bytes is handled as a `post` slug is.
 	 *
 	 * @spec TPI-41
-	 * @group pending
 	 */
 	public function test_a_long_other_slug_is_stored_for_the_redirect(): void {
 		$long = str_repeat( 'histoire-', 25 ) . 'fin';
@@ -183,7 +179,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 * An `other` slug that cannot be shared is handled as a `post` slug is.
 	 *
 	 * @spec TPI-41
-	 * @group pending
 	 */
 	public function test_a_taken_other_slug_is_stored_with_share_slugs_off(): void {
 		$stored                        = get_option( Options::OPTION_NAME );
@@ -226,7 +221,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-42
 	 * @group seo
-	 * @group pending
 	 *
 	 * @dataProvider data_seo_plugins
 	 *
@@ -288,7 +282,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 * `plan` lists group members that no longer exist, and writes nothing.
 	 *
 	 * @spec TPI-45
-	 * @group pending
 	 */
 	public function test_plan_lists_stale_group_members(): void {
 		$this->stale_members();
@@ -308,7 +301,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 * `run` treats a stale member as missing: it creates the translation and repairs the group.
 	 *
 	 * @spec TPI-45
-	 * @group pending
 	 */
 	public function test_run_replaces_stale_group_members(): void {
 		$this->stale_members();
@@ -322,7 +314,6 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	 * `apply` does the same.
 	 *
 	 * @spec TPI-45
-	 * @group pending
 	 */
 	public function test_apply_replaces_stale_group_members(): void {
 		$this->stale_members();

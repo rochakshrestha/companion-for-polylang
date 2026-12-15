@@ -23,9 +23,10 @@ final class Renderer {
 	 * standard output, which TranslatePress's buffer would translate. Every database write of the render
 	 * is rolled back.
 	 *
-	 * @param string $file Output file.
+	 * @param string $file   Output file.
+	 * @param string $source TranslatePress context: the URL with the source's slugs, or ''.
 	 */
-	public static function to_file( string $file ): void {
+	public static function to_file( string $file, string $source = '' ): void {
 		if ( '' === $file ) {
 			return;
 		}
@@ -34,6 +35,11 @@ final class Renderer {
 		// none, which in the TranslatePress context are rules without Polylang's languages.
 		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		try {
+			// Without the SEO Pack add-on nothing reads translated slugs: WordPress would find the imported
+			// Polylang page at that address, or nothing. TranslatePress took the language when it loaded.
+			if ( '' !== $source && ! class_exists( 'TRP_Slug_Query', false ) ) {
+				$_SERVER['REQUEST_URI'] = (string) wp_parse_url( $source, PHP_URL_PATH );
+			}
 			$result = self::render();
 		} finally {
 			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery

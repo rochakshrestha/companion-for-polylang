@@ -33,7 +33,7 @@ final class Child {
 		$out = $args[2] ?? '';
 
 		if ( 'render' === $op ) {
-			Renderer::to_file( $in );
+			Renderer::to_file( $in, $args[2] ?? '' );
 			return;
 		}
 
@@ -101,6 +101,7 @@ final class Child {
 					$fields[ 'seo:' . $name ] = array(
 						'value' => $value,
 						'mode'  => 'text',
+						'raw'   => true, // A head prints them as they are, not texturized (TPI-42).
 					);
 				}
 			}
@@ -131,7 +132,25 @@ final class Child {
 			}
 		}
 
+		$printed = array();
+		foreach ( (array) ( $request['printed'] ?? array() ) as $key => $head ) {
+			$locale = (string) ( $head['locale'] ?? '' );
+			$fields = array();
+			foreach ( array( 'title', 'description' ) as $name ) {
+				if ( '' !== (string) ( $head[ $name ] ?? '' ) ) {
+					$fields[ $name ] = array(
+						'value' => (string) $head[ $name ],
+						'mode'  => 'text',
+						'raw'   => true,
+					);
+				}
+			}
+			$translator               = new ContentTranslator( static fn( string $html ): string => TranslatePress::translate( $html, $locale ) );
+			$printed[ (string) $key ] = array() === $fields ? array() : $translator->translate( $fields );
+		}
+
 		return array(
+			'printed'         => $printed,
 			'posts'           => $posts,
 			'paths'           => $paths,
 			'terms'           => $terms,
