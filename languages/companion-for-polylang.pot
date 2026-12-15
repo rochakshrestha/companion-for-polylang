@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-14T07:40:54+00:00\n"
-"Project-Id-Version: Companion for Polylang 1.4.0\n"
+"POT-Creation-Date: 2026-12-15T01:13:04+00:00\n"
+"Project-Id-Version: Companion for Polylang 1.4.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -108,44 +108,82 @@ msgstr ""
 msgid "This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab."
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:37
+#: src/Modules/Acf/AcfModule.php:38
 msgid "ACF fields and blocks"
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:44
+#: src/Modules/Acf/AcfModule.php:45
 msgid "Keeps ACF fields working in translations: copies their field references, points image, file, post and term fields at the translated objects, and does the same for the IDs in ACF blocks and in Query Loop, Latest Posts and Page List blocks when content is duplicated."
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:125
+#. translators: %s: list of language names.
+#: src/Modules/Acf/AcfModule.php:147
+#, php-format
+msgid "Options pages have values saved separately for %s. They are not used while options pages have the same values in every language. Nothing was deleted: choose \"Separate values for each language\" below to use them again."
+msgstr ""
+
+#: src/Modules/Acf/AcfModule.php:154
+msgid "Same values in every language"
+msgstr ""
+
+#: src/Modules/Acf/AcfModule.php:155
+msgid "Separate values for each language"
+msgstr ""
+
+#: src/Modules/Acf/AcfModule.php:158
 msgid "Sync like other custom fields"
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:126
+#: src/Modules/Acf/AcfModule.php:159
 msgid "Keep each translation's own text"
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:133
+#: src/Modules/Acf/AcfModule.php:166
 msgid "Text fields in live sync"
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:142
+#: src/Modules/Acf/AcfModule.php:175
 msgid "Applies when Polylang syncs custom fields (Languages → Settings → Synchronization → Custom fields). With \"Sync like other custom fields\", a change to an ACF text, text area, WYSIWYG or link field is written to every translation, replacing its translated text."
 msgstr ""
 
-#: src/Modules/Acf/AcfModule.php:143
+#: src/Modules/Acf/AcfModule.php:176
 msgid "Pick \"Keep each translation's own text\" when translations have their own text. Text then reaches a translation only where it has none yet, and new rows are still added. Images, files, links to posts and choices keep syncing. In a repeater or flexible content field that contains text, rows a translation already has are its own: reordering or deleting rows, or changing an image inside an existing row, has to be done on each translation too."
 msgstr ""
 
+#: src/Modules/Acf/AcfModule.php:182
+msgid "Options pages"
+msgstr ""
+
+#: src/Modules/Acf/AcfModule.php:191
+msgid "Applies to ACF options pages. With \"Same values in every language\", an options page has one set of values, whichever language is selected in the admin bar, as without this module."
+msgstr ""
+
+#: src/Modules/Acf/AcfModule.php:192
+msgid "Pick \"Separate values for each language\" when options pages hold text to translate. The values you save while a language is selected in the admin bar then belong to that language only, and a field never saved in a language shows the default language's value. Switching back keeps the separate values; they are used again when you switch to separate values."
+msgstr ""
+
 #. translators: 1: language name, 2: name of the default language.
-#: src/Modules/Acf/OptionLanguage.php:125
+#: src/Modules/Acf/OptionLanguage.php:127
+#, php-format
+msgid "The values on this page are saved for %1$s only. Other languages keep their own values. A field never saved in %1$s shows the value of the default language, %2$s."
+msgstr ""
+
+#. translators: 1: language name, 2: name of the default language.
+#: src/Modules/Acf/OptionLanguage.php:137
 #, php-format
 msgid "The values on this page cannot be kept separately for %1$s, so the values of the default language, %2$s, are shown and saved."
 msgstr ""
 
 #. translators: %s: name of the default language.
-#: src/Modules/Acf/OptionLanguage.php:131
+#: src/Modules/Acf/OptionLanguage.php:143
 #, php-format
 msgid "All languages are selected, so the values on this page are saved for the default language, %s. Choose a language in the admin bar to edit its values."
+msgstr ""
+
+#. translators: %s: language name.
+#: src/Modules/Acf/OptionRows.php:105
+#, php-format
+msgid "Values saved separately for %s on this page are not used: this page shows and saves the values that every language shares. To use the separate values again, choose \"Separate values for each language\" for options pages under Languages > Companion > ACF fields and blocks. Nothing was deleted."
 msgstr ""
 
 #: src/Modules/BlockIds/BlockIdsModule.php:33
