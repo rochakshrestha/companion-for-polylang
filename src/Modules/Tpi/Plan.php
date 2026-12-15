@@ -563,7 +563,10 @@ final class Plan {
 			foreach ( is_array( $attached ) ? $attached : array() as $term ) {
 				$terms[ $term->slug ] = true;
 				foreach ( get_ancestors( $term->term_id, $taxonomy, 'taxonomy' ) as $ancestor ) {
-					$terms[ (string) get_term_field( 'slug', (int) $ancestor, $taxonomy ) ] = true;
+					$ancestor_term = get_term( (int) $ancestor, $taxonomy );
+					if ( $ancestor_term instanceof \WP_Term ) {
+						$terms[ $ancestor_term->slug ] = true;
+					}
 				}
 			}
 		}

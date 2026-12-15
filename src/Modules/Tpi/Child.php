@@ -145,7 +145,7 @@ final class Child {
 					);
 				}
 			}
-			$translator              = new ContentTranslator( static fn( string $html ): string => TranslatePress::translate( $html, $locale ) );
+			$translator               = new ContentTranslator( static fn( string $html ): string => TranslatePress::translate( $html, $locale ) );
 			$printed[ (string) $key ] = array() === $fields ? array() : $translator->translate( $fields );
 		}
 

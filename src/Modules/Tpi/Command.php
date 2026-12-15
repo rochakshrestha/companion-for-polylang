@@ -475,10 +475,10 @@ final class Command {
 	/**
 	 * Runs the TranslatePress context once for every post and term in scope.
 	 *
-	 * @param Plan   $plan    Plan.
-	 * @param string $seo     Active SEO plugin.
-	 * @param bool   $no_meta Whether custom fields are left out.
-	 * @param bool   $titles  Only post titles (verify).
+	 * @param Plan                                                                     $plan    Plan.
+	 * @param string                                                                   $seo     Active SEO plugin.
+	 * @param bool                                                                     $no_meta Whether custom fields are left out.
+	 * @param bool                                                                     $titles  Only post titles (verify).
 	 * @param array<string, array{locale: string, title: string, description: string}> $printed Head values to
 	 *                        translate too, as `verify` got them from TranslatePress's pages (TPI-46).
 	 * @return array<string, mixed>|null

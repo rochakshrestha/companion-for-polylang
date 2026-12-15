@@ -96,7 +96,7 @@ final class Verifier {
 				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $pll_url );
 				// The TranslatePress address, asked of Polylang: it must still reach the translation (TPI-44).
 				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $pll_url ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) ) {
-					$jobs[ 'old:' . $key ]  = Command::render_job( 'pll', $tp_url );
+					$jobs[ 'old:' . $key ]   = Command::render_job( 'pll', $tp_url );
 					$pairs[ $key ]['tp_url'] = $tp_url;
 				}
 			}
