@@ -673,7 +673,7 @@ final class Writer {
 	 * @param string $lang    Language slug.
 	 */
 	private function translated_post( int $post_id, string $lang ): int {
-		return $post_id > 0 ? (int) ( $this->plan->polylang->post_translations( $post_id )[ $lang ] ?? 0 ) : 0;
+		return $post_id > 0 ? (int) $this->plan->polylang_post( $post_id, $lang ) : 0;
 	}
 
 	/**
