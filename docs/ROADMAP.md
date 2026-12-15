@@ -29,6 +29,9 @@ Done in 1.4.0:
 - **BLK** Navigation links and submenus in duplicated content point to the translated page, post or category.
 - **HEALTH** The check reports sampled pages that redirect or return an error.
 
+Done in 1.4.1:
+- **ACF** Options pages have the same values in every language again by default; separate values per language are a choice on the module's tab (issue #149).
+
 Still planned: string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder compatibility, optional machine translation with your own API key.
 
 ## Phase 3
