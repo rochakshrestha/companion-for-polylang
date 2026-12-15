@@ -1,6 +1,6 @@
 # TranslatePress import: field-report fixes (TPI-40 to TPI-46)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-14. The owner approved the spec text in the task, with both recommendations under "Open questions". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 
