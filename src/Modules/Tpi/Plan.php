@@ -74,6 +74,13 @@ final class Plan {
 	public array $url_changes = array();
 
 	/**
+	 * Translation group members that no longer exist (TPI-45), one line each.
+	 *
+	 * @var list<string>
+	 */
+	public array $stale = array();
+
+	/**
 	 * Settings worth changing.
 	 *
 	 * @var list<string>
@@ -167,6 +174,7 @@ final class Plan {
 		$this->check_polylang( ! empty( $args['no-meta'] ) || ( array_key_exists( 'meta', $args ) && false === $args['meta'] ) );
 		$this->read_slugs();
 		$this->scope( $args );
+		$this->list_stale();
 		$this->list_url_changes();
 		$this->recommend();
 	}
@@ -392,6 +400,32 @@ final class Plan {
 	}
 
 	/**
+	 * Translation group members of the scope that point at a deleted post or term, as an earlier Polylang
+	 * install can leave them. `run` treats them as missing and replaces them (TPI-45).
+	 */
+	private function list_stale(): void {
+		foreach ( $this->posts as $id ) {
+			$group = $this->polylang->post_translations( $id );
+			foreach ( $this->locales as $lang ) {
+				$member = (int) ( $group[ $lang ] ?? 0 );
+				if ( $member > 0 && null === $this->polylang_post( $id, $lang ) ) {
+					$this->stale[] = sprintf( '%s %d (%s): %d', get_post_type( $id ), $id, $lang, $member );
+				}
+			}
+		}
+		foreach ( $this->terms as $id ) {
+			$term  = get_term( $id );
+			$group = function_exists( 'pll_get_term_translations' ) ? (array) pll_get_term_translations( $id ) : array();
+			foreach ( $this->locales as $lang ) {
+				$member = (int) ( $group[ $lang ] ?? 0 );
+				if ( $term instanceof \WP_Term && $member > 0 && null === $this->polylang_term( $id, $lang ) ) {
+					$this->stale[] = sprintf( '%s %d (%s): %d', $term->taxonomy, $id, $lang, $member );
+				}
+			}
+		}
+	}
+
+	/**
 	 * Addresses Polylang will not serve as TranslatePress did (TPI-01, TPI-11, TPI-12, TPI-15, TPI-16, TPI-23).
 	 */
 	private function list_url_changes(): void {
@@ -498,14 +532,89 @@ final class Plan {
 	}
 
 	/**
+	 * The path TranslatePress served a source post at in a language, built from its slug translations
+	 * segment by segment (TPI-43): the post's and its ancestors' from `post`, else `other`; its terms' from
+	 * `term`; a base from `taxonomy` or `post-type-base`. A segment without a row stays as it is.
+	 *
+	 * @param \WP_Post $post   Source.
+	 * @param string   $path   The source's path, starting with a slash.
+	 * @param string   $locale Locale.
+	 */
+	public function tp_path( \WP_Post $post, string $path, string $locale ): string {
+		$segments = explode( '/', $path );
+		$types    = array();
+
+		// The post's own segment and, right before it, its ancestors'.
+		$own = array_keys( $segments, $post->post_name, true );
+		if ( '' !== $post->post_name && array() !== $own ) {
+			$at    = (int) end( $own );
+			$chain = array_merge( array( $post->ID ), get_post_ancestors( $post ) );
+			foreach ( $chain as $id ) {
+				if ( $at < 0 || get_post_field( 'post_name', $id ) !== $segments[ $at ] ) {
+					break;
+				}
+				$types[ $at-- ] = array( 'post', 'other' );
+			}
+		}
+
+		$terms = array();
+		foreach ( get_object_taxonomies( $post->post_type ) as $taxonomy ) {
+			$attached = wp_get_object_terms( $post->ID, $taxonomy );
+			foreach ( is_array( $attached ) ? $attached : array() as $term ) {
+				$terms[ $term->slug ] = true;
+				foreach ( get_ancestors( $term->term_id, $taxonomy, 'taxonomy' ) as $ancestor ) {
+					$ancestor_term = get_term( (int) $ancestor, $taxonomy );
+					if ( $ancestor_term instanceof \WP_Term ) {
+						$terms[ $ancestor_term->slug ] = true;
+					}
+				}
+			}
+		}
+
+		foreach ( $segments as $i => $segment ) {
+			if ( '' === $segment ) {
+				continue;
+			}
+			foreach ( $types[ $i ] ?? ( isset( $terms[ $segment ] ) ? array( 'term' ) : array( 'taxonomy', 'post-type-base' ) ) as $type ) {
+				$translated = $this->slugs[ $type ][ $segment ][ $locale ] ?? '';
+				if ( '' !== $translated ) {
+					$segments[ $i ] = $translated;
+					break;
+				}
+			}
+		}
+		return implode( '/', $segments );
+	}
+
+	/**
+	 * Whether a path uses a translated base that Polylang will not serve, because the SLUG module is off:
+	 * a URL change without a redirect, which `plan` lists (TPI-23, TPI-44).
+	 *
+	 * @param string $path Path.
+	 * @param string $lang Language slug.
+	 */
+	public function uses_listed_base( string $path, string $lang ): bool {
+		if ( $this->slug_module ) {
+			return false;
+		}
+		$segments = array_map( static fn( string $segment ): string => sanitize_title( rawurldecode( $segment ) ), explode( '/', $path ) );
+		foreach ( $this->bases as $per_lang ) {
+			if ( isset( $per_lang[ $lang ] ) && in_array( $per_lang[ $lang ], $segments, true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The slug a post's translation gets from TranslatePress, before any limit: its translated slug,
-	 * else the source's.
+	 * else the source's. A post or page slug may also be stored as `other` (TPI-40, TPI-41).
 	 *
 	 * @param \WP_Post $post   Source.
 	 * @param string   $locale Locale.
 	 */
 	public function post_slug( \WP_Post $post, string $locale ): string {
-		$translated = $this->slugs['post'][ $post->post_name ][ $locale ] ?? '';
+		$translated = $this->slugs['post'][ $post->post_name ][ $locale ] ?? ( $this->slugs['other'][ $post->post_name ][ $locale ] ?? '' );
 		return '' !== $translated ? $translated : $post->post_name;
 	}
 
@@ -521,14 +630,25 @@ final class Plan {
 	}
 
 	/**
-	 * A term's translation in Polylang, if any.
+	 * A post's translation in Polylang, if it exists. A group member that was deleted is none (TPI-45).
+	 *
+	 * @param int    $post_id Post.
+	 * @param string $lang    Language slug.
+	 */
+	public function polylang_post( int $post_id, string $lang ): ?int {
+		$id = (int) ( $this->polylang->post_translations( $post_id )[ $lang ] ?? 0 );
+		return $id > 0 && get_post( $id ) instanceof \WP_Post ? $id : null;
+	}
+
+	/**
+	 * A term's translation in Polylang, if it exists.
 	 *
 	 * @param int    $term_id Term.
 	 * @param string $lang    Language slug.
 	 */
 	public function polylang_term( int $term_id, string $lang ): ?int {
 		$id = function_exists( 'pll_get_term' ) ? pll_get_term( $term_id, $lang ) : 0;
-		return is_int( $id ) && $id > 0 ? $id : null;
+		return is_int( $id ) && $id > 0 && get_term( $id ) instanceof \WP_Term ? $id : null;
 	}
 
 	/**
