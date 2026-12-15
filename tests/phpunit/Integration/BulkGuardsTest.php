@@ -348,8 +348,11 @@ class BulkGuardsTest extends WP_UnitTestCase {
 		$this->login();
 
 		$front = $this->our_queries( fn() => $this->front_end_request( $p ) );
-		$admin = $this->our_queries( fn() => $this->bulk_actions() );
 		$this->assertSame( array(), $front );
+
+		// The first translation in a request reads the current user's locale from usermeta; warm that core cache.
+		get_user_locale();
+		$admin = $this->our_queries( fn() => $this->bulk_actions() );
 		$this->assertSame( array(), $admin );
 
 		// The action's cost per post does not depend on how many posts the site has.
