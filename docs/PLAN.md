@@ -107,6 +107,22 @@ Gates 7, 8, 11 and 12 are PHPUnit groups. A group with no test reports **N/A**, 
 | 14 | Plugin Check | `wp plugin check` | 0 errors, 0 warnings |
 | 15 | Packaging | `release.yml` dry run | zip installs on fresh site; uninstall leaves no `cfpll_` rows |
 
+## Faster local runs
+Every gate green in CI is the definition of done; `bin/benchmark` runs the same gates locally, and during development the slow parts can be skipped. Skipped gates are reported as `SKIP`, never `PASS`.
+
+| Command | Runs | Skips (recorded as `SKIP`) |
+|---|---|---|
+| `bin/benchmark --quick` | 1, 2, 5, 15 (no Docker) | every wp-env gate |
+| `bin/benchmark --fast` | 1, 2, 3 without coverage (both PHPUnit passes, including `@group scf`), 5, 15 | 4 (`--no-coverage`), 6, 7, 8, 11, 12, 13, 14 |
+| `bin/benchmark --no-coverage` | all, gate 3 without coverage | 4 |
+| `bin/benchmark --no-groups` | all, group tests still run inside gate 3 | 7, 8, 11, 12 (no four extra PHPUnit boots) |
+| `bin/benchmark --no-e2e` | all except Playwright | 6 |
+| `bin/benchmark --gate 3,5` | only the listed gates | the rest |
+| `npx playwright test --project=block --grep ID` | one E2E project / test | the classic project and other specs |
+| `npm run benchmark:selftest -- --quick` | seeds for gates 1, 2, 5, 15 | Docker seeds |
+
+Start wp-env with `npm run env:start` for iteration and E2E; `npm run env:start:coverage` loads Xdebug coverage mode into every request and is only needed for gates 3 and 4. CI jobs `phpunit`, `e2e`, `ai-addons`, `wp-checks` and `package` skip their heavy steps on pull requests that change no relevant paths; the required check still reports success. Gate 5 keeps requiring every gate-tagged criterion to have a test in its group, so `--no-groups` cannot hide missing coverage.
+
 ## Verification
 - `npx wp-env start && bin/benchmark` passes on the M0 skeleton (all modules off) before feature work.
 - Seed check: `bin/benchmark-selftest` (M0.5) applies known-bad patches and confirms each fails its declared gate.

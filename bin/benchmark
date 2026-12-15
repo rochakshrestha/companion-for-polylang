@@ -6,6 +6,10 @@
 # Usage:
 #   bin/benchmark            all local gates (needs Docker for wp-env)
 #   bin/benchmark --quick    static gates only (standards, static analysis, spec traceability, packaging)
+#   bin/benchmark --fast     inner loop: static gates + PHPUnit without coverage, no Playwright,
+#                            no per-group PHPUnit reruns, no i18n, no package smoke
+#   bin/benchmark --no-coverage skip Xdebug coverage; gate 3 runs --no-coverage and gate 4 is SKIP
+#   bin/benchmark --no-groups   skip gates 7, 8, 11, 12 (their tests still run inside gate 3)
 #   bin/benchmark --no-e2e   skip Playwright
 #   bin/benchmark --gate 3,5 only these gates (used by bin/benchmark-selftest). Gate 4 also runs 3
 #                            (it reads 3's coverage report), gate 14 also runs 15 (it checks 15's zip).
@@ -13,15 +17,22 @@
 # Gates 7 (URL/SEO), 8 (coexistence), 11 (performance), 12 (security) are PHPUnit groups that run
 # inside gate 3 and are also reported separately (N/A while a group has no test). Gates 9 (AI add-ons) and 10 (version
 # matrix) run in CI only. A summary is written to build/benchmark-summary.md (bin/benchmark-selftest reads it).
+# Only the full run is the definition of done: skipped gates are recorded as SKIP, never PASS.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
 QUICK=0
+FAST=0
 E2E=1
+NO_COVERAGE=0
+NO_GROUPS=0
 ONLY=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--quick) QUICK=1 ;;
+		--fast) FAST=1; E2E=0; NO_COVERAGE=1; NO_GROUPS=1 ;;
+		--no-coverage) NO_COVERAGE=1 ;;
+		--no-groups) NO_GROUPS=1 ;;
 		--no-e2e) E2E=0 ;;
 		--gate)
 			[[ "${2:-}" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "--gate needs a list like 3,5"; exit 2; }
@@ -86,10 +97,17 @@ group_gate() { # number, name, group
 }
 
 # Gate 3: the default PHPUnit pass, then the tests that need Secure Custom Fields (@group scf) with
-# the plugin loaded (tests/phpunit/bootstrap.php). Each pass writes its own Clover report for gate 4.
+# the plugin loaded (tests/phpunit/bootstrap.php). In coverage mode each pass writes its own Clover
+# report for gate 4; with --no-coverage both passes still run, just without Xdebug.
 phpunit_both_passes() {
-	npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml &&
-		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml
+	local mode=${1:-coverage}
+	if [[ "$mode" == "no-coverage" ]]; then
+		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" vendor/bin/phpunit --no-coverage &&
+			npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group scf --exclude-group pending
+	else
+		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml &&
+			npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml
+	fi
 }
 
 # Runs PHP tooling on the host when PHP exists, otherwise inside the wp-env cli container.
@@ -105,6 +123,35 @@ wp_cli() { npx wp-env run cli --env-cwd="$PLUGIN_CWD" wp "$@"; }
 
 have_env() { npx wp-env run cli wp core version >/dev/null 2>&1; }
 
+gate_name() { # number
+	case "$1" in
+		3) echo "Integration tests (+coverage)" ;;
+		4) echo "Coverage >= 80%" ;;
+		6) echo "End-to-end (+axe)" ;;
+		7) echo "URL/SEO output" ;;
+		8) echo "Coexistence" ;;
+		11) echo "Performance" ;;
+		12) echo "Security" ;;
+		13) echo "i18n (make-pot)" ;;
+		14) echo "Plugin Check + package smoke (built zip)" ;;
+	esac
+}
+
+skip_reason() { # number: prints why a gate is skipped by flags, or nothing when it should run
+	case "$1" in
+		4) [[ $NO_COVERAGE -eq 1 ]] && echo "--no-coverage" ;;
+		6)
+			if [[ $FAST -eq 1 ]]; then
+				echo "--fast"
+			elif [[ $E2E -eq 0 ]]; then
+				echo "--no-e2e"
+			fi
+			;;
+		7|8|11|12) [[ $NO_GROUPS -eq 1 ]] && echo "--no-groups" ;;
+		13|14) [[ $FAST -eq 1 ]] && echo "--fast" ;;
+	esac
+}
+
 if [[ ! -d vendor ]] && want_any 1 2 3 4 7 8 11 12; then
 	php_tool composer install --no-interaction --no-progress || { echo "composer install failed"; exit 1; }
 fi
@@ -117,25 +164,63 @@ want 15 && gate 15 "Packaging" bash bin/build-zip.sh
 if ! want_any "${ENV_GATES[@]}"; then
 	:
 elif [[ $QUICK -eq 1 ]]; then
-	for n in "${ENV_GATES[@]}"; do want "$n" && record "$n" "(skipped: --quick)" SKIP ""; done
+	for n in "${ENV_GATES[@]}"; do want "$n" && record "$n" "$(gate_name "$n")" SKIP "--quick"; done
 elif ! have_env; then
-	echo "wp-env is not running. Start it with: npm run env:start:coverage"
-	for n in "${ENV_GATES[@]}"; do want "$n" && record "$n" "(wp-env not running)" FAIL "start wp-env"; done
+	echo "wp-env is not running. Start it with: npm run env:start (use npm run env:start:coverage for gates 3 and 4)"
+	for n in "${ENV_GATES[@]}"; do
+		want "$n" || continue
+		reason=$(skip_reason "$n")
+		if [[ -n "$reason" ]]; then
+			record "$n" "$(gate_name "$n")" SKIP "$reason"
+		else
+			record "$n" "$(gate_name "$n")" FAIL "wp-env not running"
+		fi
+	done
 else
-	want 3 && gate 3 "Integration tests (+coverage)" phpunit_both_passes
-	want 4 && gate 4 "Coverage >= 80%" node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
-	want 7 && group_gate 7 "URL/SEO output" seo
-	want 8 && group_gate 8 "Coexistence" coexistence
-	want 11 && group_gate 11 "Performance" performance
-	want 12 && group_gate 12 "Security" security
-	want 13 && gate 13 "i18n (make-pot)" bash bin/check-i18n.sh
-	want 14 && gate 14 "Plugin Check + package smoke (built zip)" bash bin/package-smoke.sh
-	if ! want 6; then
-		:
-	elif [[ $E2E -eq 1 ]]; then
-		gate 6 "End-to-end (+axe)" npx playwright test
-	else
-		record 6 "End-to-end" SKIP "--no-e2e"
+	if want 3; then
+		if [[ $NO_COVERAGE -eq 1 ]]; then
+			gate 3 "Integration tests" phpunit_both_passes no-coverage
+		else
+			gate 3 "Integration tests (+coverage)" phpunit_both_passes coverage
+		fi
+	fi
+	if want 4; then
+		if [[ $NO_COVERAGE -eq 1 ]]; then
+			record 4 "Coverage >= 80%" SKIP "--no-coverage"
+		else
+			gate 4 "Coverage >= 80%" node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
+		fi
+	fi
+	for spec in "7|URL/SEO output|seo" "8|Coexistence|coexistence" "11|Performance|performance" "12|Security|security"; do
+		IFS='|' read -r n name group <<<"$spec"
+		want "$n" || continue
+		if [[ $NO_GROUPS -eq 1 ]]; then
+			record "$n" "$name" SKIP "--no-groups"
+		else
+			group_gate "$n" "$name" "$group"
+		fi
+	done
+	if want 13; then
+		if [[ $FAST -eq 1 ]]; then
+			record 13 "i18n (make-pot)" SKIP "--fast"
+		else
+			gate 13 "i18n (make-pot)" bash bin/check-i18n.sh
+		fi
+	fi
+	if want 14; then
+		if [[ $FAST -eq 1 ]]; then
+			record 14 "Plugin Check + package smoke (built zip)" SKIP "--fast"
+		else
+			gate 14 "Plugin Check + package smoke (built zip)" bash bin/package-smoke.sh
+		fi
+	fi
+	if want 6; then
+		reason=$(skip_reason 6)
+		if [[ -n "$reason" ]]; then
+			record 6 "End-to-end (+axe)" SKIP "$reason"
+		else
+			gate 6 "End-to-end (+axe)" npx playwright test
+		fi
 	fi
 fi
 

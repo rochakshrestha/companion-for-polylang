@@ -37,18 +37,24 @@ Protected paths (CODEOWNERS): `docs/specs/`, `docs/polylang-api.md`, `tests/`, `
 | Task | Command |
 |---|---|
 | Install | `composer install && npm ci` |
-| Start env (needs Docker) | `npm run env:start:coverage` |
-| Before every push | `bin/benchmark --quick`, plus `--gate N` for each gate your change touches |
+| Start env (needs Docker) | `npm run env:start` (no Xdebug; use `npm run env:start:coverage` only for coverage) |
+| Before every push | `bin/benchmark --quick`, plus `--gate N` for each gate your change touches (or `bin/benchmark --fast` for PHPUnit without coverage) |
+| Fast local loop (needs wp-env running) | `bin/benchmark --fast` (static gates + PHPUnit without coverage; skips the slow gates) |
 | Everything locally (optional; CI runs it) | `npm run benchmark` (or `bin/benchmark`) |
 | Static gates only | `bin/benchmark --quick` |
 | Lint / fix | `composer lint` / `composer lint:fix` |
 | Static analysis | `composer analyse` |
-| PHPUnit | `npm run test:php` |
-| E2E | `npm run test:e2e` |
+| PHPUnit | `npm run test:php` (no coverage) |
+| One PHPUnit file or test | `npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang vendor/bin/phpunit --no-coverage tests/phpunit/Integration/DupContentTest.php` (or `--filter DUP-01`) |
+| E2E | `npm run test:e2e` (full: both `block` and `classic`) |
+| One E2E project / spec | `npx playwright test --project=block tests/e2e/dup.spec.ts` (or `--grep DUP-01`, `--last-failed`) |
 | Spec traceability | `npm run check:specs` |
 | Tests of the benchmark tools | `npm run test:tools` |
 | One gate only | `bin/benchmark --gate 5` (list: `--gate 3,5`) |
+| Benchmark flags | `--fast`, `--quick`, `--no-coverage`, `--no-groups`, `--no-e2e`, `--gate N` |
 | Benchmark self-test (each seed must turn its gate red) | `npm run benchmark:selftest` (`--quick`: no-Docker gates only) |
+
+**Fast local runs.** `bin/benchmark --fast` is for the inner loop: gates 1, 2, 5 and 15, plus gate 3 with `--no-coverage` (both PHPUnit passes, including `@group scf`); gates 4, 6, 7, 8, 11, 12, 13 and 14 are recorded as `SKIP` in the summary. `--no-coverage` skips only gate 4 (gate 3 runs both passes with `--no-coverage`), `--no-groups` skips only gates 7, 8, 11 and 12 (their tests still run inside gate 3), and `--no-e2e` skips only Playwright. Skipped gates never count as PASS: the full `bin/benchmark` and CI remain the definition of done. Start wp-env with `npm run env:start` for iteration and E2E; Xdebug coverage mode slows every PHP request, so use `npm run env:start:coverage` only when you need coverage. CI skips the heavy steps of the `phpunit`, `e2e`, `ai-addons`, `wp-checks` and `package` jobs on pull requests that change no relevant paths, while the required check still reports success.
 
 **Benchmark seeds.** `tests/benchmark-seeds/*.patch` are known-bad changes, at least one per gate, applied by `bin/benchmark-selftest`. Each header names the `Gate:` that must FAIL, an `Expect:` regex its log must match and a `Why:`. When a product change makes a seed stop applying, regenerate the seed's diff with the same mistake; never weaken its `Expect:`. A code PR may not touch `tests/`, so that fix is its own PR touching only `tests/benchmark-seeds/`. The self-test workflow does not run on `src/` changes; its weekly run catches stale seeds.
 
