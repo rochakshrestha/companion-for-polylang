@@ -73,7 +73,7 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 - [x] `bin/benchmark-selftest`: seeded bad patches (`tests/benchmark-seeds/`), each must fail its declared gate for the reason in its `Expect:` line; CI workflow `benchmark-selftest.yml`. Gate 7 has no seed until its first `@group seo` test exists.
 - [x] Playwright fixture failing on console errors and new `debug.log` lines (`tests/e2e/fixtures.ts`; the dev site logs to `build/wp-debug/debug.log`); `classic` project (Classic Editor + Twenty Twenty-One) after the `block` one. Seeds `gate-06-php-notice` and `gate-06-console-error` prove the fixture catches both.
 - [x] Module settings contract (`HasSettings`, one settings tab per module), as CORE-11/12 in `docs/specs/module-settings.md`.
-- [x] Task queue (`docs/TASKS.md`), decision log (`docs/decisions/`). Role separation in AGENTS.md still to do (see TASKS.md).
+- [x] Task queue (`docs/TASKS.md`), decision log (`docs/decisions/`), role separation in AGENTS.md ("Who does what").
 - [x] SLUG, SYNC, MEDIA, COMPAT (AI add-ons) and `compat-seo.md` specs rewritten to the template and implemented.
 - [x] Weekly run against Polylang latest (the `schedule` in `.github/workflows/ci.yml`, plus the wider push matrix).
 - [ ] Coverage baseline vs `main` wired in CI (the checker accepts it; nothing passes a value yet); multisite PHPUnit leg.

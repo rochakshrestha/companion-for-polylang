@@ -15,10 +15,8 @@ decisions in `docs/decisions/`. Ordered by what blocks others.
 
 ## Owner actions (cannot be delegated to agents)
 
-- [ ] Submit the plugin to WordPress.org. Everything is ready: `.wordpress-org/` assets,
-  `readme.txt` (stable tag 1.4.1), screenshots. Steps: submit at wordpress.org/plugins/add →
-  wait for review replies → set the `SVN_USERNAME`/`SVN_PASSWORD` secrets and the `WPORG_DEPLOY`
-  repository variable to `true` → the next tag deploys by itself (`.github/workflows/release.yml`).
+- [ ] Submit the plugin to WordPress.org. Steps, the pre-flight checks and what the reviewer will ask:
+  `docs/wordpress-org-submission.md`.
 - [ ] Validate Phase 1 with 5–10 free-Polylang users on real sites and feed findings back as
   issues (`docs/PLAN.md` "before 1.0" list).
 - [ ] Delete stale local/remote branches once their PRs are closed: `spec/acf-options-notice`,
