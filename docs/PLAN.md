@@ -5,7 +5,7 @@ Free Polylang leaves painful gaps (translated slugs, content duplication, sync, 
 
 This plan follows the product brief; where it differs from earlier answers, the brief wins (see "Changes from the earlier draft"). It records decisions; `AGENTS.md` is the how.
 
-**Status (2026-12-10):** M0 (foundation) is done and CI is green. DUP, SLUG (base and shared slugs), HEALTH, MEDIA, SYNC and the AI-add-on half of COMPAT are merged; releases 0.1.0 to 0.3.0 are tagged on GitHub. What is left for Phase 1 is the Yoast SEO / Rank Math half of COMPAT (`docs/specs/compat-seo.md`, still a draft), the open M0.5 items below, the WordPress.org submission and M6.
+**Status (2026-12-15):** M0 (foundation) is done and CI is green. Phase 1 is complete (DUP, SLUG base and shared slugs, HEALTH, MEDIA, SYNC, COMPAT including `compat-seo.md`), and Phase 2 has shipped BULK, STATUS, ACF (including options pages) and the TranslatePress import; releases up to 1.4.1 are tagged on GitHub. What is left is the rest of Phase 2 (see `docs/TASKS.md`: XLIFF spec drafted, then string translation, taxonomy bulk, page builders, machine translation), the open M0.5 items below, the WordPress.org submission and user validation.
 
 ### Decisions
 - **Name:** display "Companion for Polylang", slug `companion-for-polylang`. WordPress.org does not accept plugin names/slugs that *start* with another product's trademark, so "Polylang Toolkit" would be renamed in review; the "… for Polylang" form is accepted and still credits Polylang. Renamed from "Toolkit for Polylang" on 2026-11-29 because another WordPress.org plugin (`duplicate-content-addon-for-polylang`, 10,000+ installs) already uses that display name.
@@ -73,9 +73,10 @@ AGENTS.md, CLAUDE.md→AGENTS.md    agent rules, commands, definition of done
 - [x] `bin/benchmark-selftest`: seeded bad patches (`tests/benchmark-seeds/`), each must fail its declared gate for the reason in its `Expect:` line; CI workflow `benchmark-selftest.yml`. Gate 7 has no seed until its first `@group seo` test exists.
 - [x] Playwright fixture failing on console errors and new `debug.log` lines (`tests/e2e/fixtures.ts`; the dev site logs to `build/wp-debug/debug.log`); `classic` project (Classic Editor + Twenty Twenty-One) after the `block` one. Seeds `gate-06-php-notice` and `gate-06-console-error` prove the fixture catches both.
 - [x] Module settings contract (`HasSettings`, one settings tab per module), as CORE-11/12 in `docs/specs/module-settings.md`.
-- [ ] Task queue (`docs/TASKS.md`), decision log (`docs/decisions/`), role separation in AGENTS.md.
-- [x] SLUG, SYNC, MEDIA and COMPAT (AI add-ons) specs rewritten to the template. `compat-seo.md` is still to do.
-- [ ] Coverage baseline vs `main`; multisite PHPUnit leg; weekly run against Polylang latest.
+- [x] Task queue (`docs/TASKS.md`), decision log (`docs/decisions/`). Role separation in AGENTS.md still to do (see TASKS.md).
+- [x] SLUG, SYNC, MEDIA, COMPAT (AI add-ons) and `compat-seo.md` specs rewritten to the template and implemented.
+- [x] Weekly run against Polylang latest (the `schedule` in `.github/workflows/ci.yml`, plus the wider push matrix).
+- [ ] Coverage baseline vs `main` wired in CI (the checker accepts it; nothing passes a value yet); multisite PHPUnit leg.
 
 ## How agents work
 1. **Spec first.** `docs/specs/<module>.md`, written from `docs/specs/_template.md`: "Delta over free Polylang", hooks used, settings, data stored, then numbered Given/When/Then criteria with gate tags (`SLUG-03 [seo] …`), fixtures, edge cases and non-goals. You approve before code.
