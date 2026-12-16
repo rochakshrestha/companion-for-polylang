@@ -1,6 +1,6 @@
 # Translation exchange via XLIFF (XLIFF)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-16. The owner approved the spec text in the task. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 
