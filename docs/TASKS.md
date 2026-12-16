@@ -29,8 +29,10 @@ decisions in `docs/decisions/`. Ordered by what blocks others.
 - [ ] Coverage baseline vs `main`: `bin/check-coverage.mjs` accepts `--baseline` /
   `COVERAGE_BASELINE`, but nothing sets it. Recommended: a scheduled workflow run stores main's
   percentage as an artifact and PR jobs download it; never a committed number edited by hand.
-- [ ] Multisite PHPUnit leg: needs a multisite wp-env config and Polylang multisite constants in
-  the test bootstrap before any module claims multisite support. No module currently asserts it.
+- [ ] Multisite PHPUnit leg: blocked in the WordPress test library, not here — its `no_core_tests`
+  multisite install leaves `wp_blogs` empty, so `ms-settings.php` exits before PHPUnit runs. Evidence
+  and the re-test recipe: `docs/decisions/0003-multisite-leg-blocked.md`. No module claims multisite
+  support in the meantime.
 - [ ] Role separation in `AGENTS.md` (which tasks agents may merge vs owner-only) — protected
   path, needs its own PR (`docs/PLAN.md` M0.5).
 
