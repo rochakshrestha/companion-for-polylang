@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-16. The owner approved the spec text in the task. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 Delta over free Polylang: free Polylang has no file exchange for translations, so a translator using a
 CAT tool must copy text through the editor by hand. This module adds a basic XLIFF 1.2 export and
 import for posts: the site exports the title, content, excerpt and an allow-list of custom fields of
