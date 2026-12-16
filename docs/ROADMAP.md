@@ -32,6 +32,10 @@ Done in 1.4.0:
 Done in 1.4.1:
 - **ACF** Options pages have the same values in every language again by default; separate values per language are a choice on the module's tab (issue #149).
 
+Done in 1.4.2:
+- **TPI** Field-report fixes from a real TranslatePress migration: page slugs stored outside the post slug rows are kept, SEO titles/descriptions match as printed, `verify` checks the translated addresses, and stale translation-group members are repaired instead of failing the import (issues #153–#157).
+- **DUP/ACF** Blocks after a broken block opener map their IDs again instead of keeping the source-language ones.
+
 Still planned: string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder compatibility, optional machine translation with your own API key.
 
 ## Phase 3

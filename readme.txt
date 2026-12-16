@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,10 @@ No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
 
 == Changelog ==
+
+= 1.4.2 =
+* Fix: TranslatePress import keeps translated page slugs that TranslatePress stored outside the post slug rows, so those URLs no longer answer 404. SEO titles and descriptions are matched as printed instead of after text formatting, so translated pages no longer keep the English title and description. The `verify` command now also checks the translated addresses TranslatePress served, so lost URLs are reported instead of passing. A translation group that still lists a deleted post or term no longer stops the import with "Empty Term."; `plan` lists the stale entries and the import creates the translation again.
+* Fix: When content duplication or ACF block mapping copies a post, a valid block after a broken block opener (invalid JSON) has its IDs mapped to the translation again instead of keeping the source-language IDs. The broken block itself is copied unchanged.
 
 = 1.4.1 =
 * Changed: ACF options pages have the same values in every language again, as before 1.4.0. In 1.4.0 they switched to separate values per language on update, so a page saved while another language was selected in the admin bar stopped following the default language. To keep separate values per language, choose "Separate values for each language" under Languages > Companion > ACF fields and blocks. Values already saved per language are kept: the tab and the options page name the languages that have them, and they are used again when you switch.
