@@ -20,6 +20,7 @@
 #   bin/benchmark-selftest               every seed (needs Docker for wp-env, like bin/benchmark)
 #   bin/benchmark-selftest --quick       only seeds for gates that need no wp-env (1, 2, 5, 15)
 #   bin/benchmark-selftest --gate 5,15   only seeds for these gates
+#   bin/benchmark-selftest --seed gate-06-end-to-end   only this seed (the CI matrix runs one per job)
 # A summary is written to build/selftest-summary.md; gate logs per seed go to build/selftest/<seed>/.
 set -uo pipefail
 
@@ -30,12 +31,16 @@ STATIC_GATES=",1,2,5,15,"
 LOCAL_GATES=(1 2 3 4 5 6 7 8 11 12 13 14 15)
 QUICK=0
 ONLY=""
+ONLY_SEEDS=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--quick) QUICK=1 ;;
 		--gate)
 			[[ "${2:-}" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "--gate needs a list like 5,15"; exit 2; }
 			ONLY="$2"; shift ;;
+		--seed)
+			[[ "${2:-}" =~ ^[a-z0-9][a-z0-9,-]*$ ]] || { echo "--seed needs a seed name like gate-06-end-to-end"; exit 2; }
+			ONLY_SEEDS="$2"; shift ;;
 		*) echo "Unknown option: $1"; exit 2 ;;
 	esac
 	shift
@@ -69,7 +74,9 @@ for seed in "$SEEDS_DIR"/*.patch; do
 		continue
 	fi
 	SEEDED[$gate]=1
-	selected "$gate" && SEEDS+=("$seed")
+	if selected "$gate" && { [[ -z "$ONLY_SEEDS" ]] || [[ ",$ONLY_SEEDS," == *",$(basename "$seed" .patch),"* ]]; }; then
+		SEEDS+=("$seed")
+	fi
 done
 
 START_STATUS=$(git status --porcelain)
@@ -184,6 +191,7 @@ done
 	[[ ${#unseeded[@]} -gt 0 ]] && echo "Gates without a seed: ${unseeded[*]}. Gates 9 and 10 run only in CI."
 	[[ $QUICK -eq 1 ]] && echo "--quick: only seeds for gates 1, 2, 5 and 15 ran."
 	[[ -n "$ONLY" ]] && echo "--gate $ONLY: only seeds for these gates ran."
+	[[ -n "$ONLY_SEEDS" ]] && echo "--seed $ONLY_SEEDS: only this seed ran."
 } >build/selftest-summary.md
 
 echo
