@@ -116,7 +116,6 @@ class AcfBlocksTest extends WP_UnitTestCase {
 	 * Control: the valid blocks alone map the same way.
 	 *
 	 * @spec ACF-25
-	 * @group pending
 	 * @group scf
 	 */
 	public function test_blocks_after_a_broken_opener_are_mapped(): void {

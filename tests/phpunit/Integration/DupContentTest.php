@@ -118,7 +118,6 @@ class DupContentTest extends WP_UnitTestCase {
 	 * attachment `B`, is copied byte for byte. Control: the valid block alone maps the same way.
 	 *
 	 * @spec DUP-15
-	 * @group pending
 	 */
 	public function test_an_image_after_a_broken_opener_is_mapped(): void {
 		$this->boot_dup();
