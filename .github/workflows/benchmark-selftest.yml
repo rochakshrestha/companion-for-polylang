@@ -1,8 +1,11 @@
 name: Benchmark self-test
 
 # Applies each known-bad seed in tests/benchmark-seeds/ and checks the benchmark gate it targets
-# goes red for the expected reason (bin/benchmark-selftest). Runs when the benchmark, its seeds or
-# a gate's config changes, weekly (product changes can make a seed stale), and on demand.
+# goes red for the expected reason (bin/benchmark-selftest). One matrix job per seed
+# (`--seed <name>`), so the seeds run in parallel and the workflow's wall time is the slowest
+# single seed (a gate-6 seed: baseline e2e + seeded e2e) instead of every seed in sequence.
+# Runs when the benchmark, its seeds or a gate's config changes, weekly (product changes can make
+# a seed stale), and on demand.
 # Of tests/e2e/ only the shared harness the gate 6 seeds depend on triggers it: the fixture that
 # catches console errors and PHP notices, setup/teardown, and settings.spec.ts (disclaimer check).
 # Module spec files and their site helpers do not; the weekly run still covers them.
@@ -37,11 +40,33 @@ permissions:
   contents: read
 
 jobs:
-  selftest:
+  seeds:
     runs-on: ubuntu-24.04
-    # 240 min: the baseline (every gate) takes ~40 min and each gate-6 seed ~25 min; 120 was
-    # cancelled mid-seeds on #163's rerun (Dec 2026) before the gate 7 to 15 seeds ran.
-    timeout-minutes: 240
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          names = sorted(p.rsplit('/', 1)[-1][:-len('.patch')] for p in glob.glob('tests/benchmark-seeds/*.patch'))
+          matrix = json.dumps({ 'seed': names })
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
+              fh.write(f'matrix={matrix}\n')
+          print(matrix)
+          PY
+
+  selftest:
+    needs: [ seeds ]
+    runs-on: ubuntu-24.04
+    name: seed ${{ matrix.seed }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.seeds.outputs.matrix) }}
+    # Slowest seeds are the three gate-6 ones: baseline e2e plus seeded e2e, about 45 min
+    # together. 90 leaves headroom for a flaky retry inside the run.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,12 +80,24 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx wp-env start --xdebug=coverage
-      - name: Every seed must turn its gate red
-        run: bash bin/benchmark-selftest
+      - name: This seed must turn its gate red
+        run: bash bin/benchmark-selftest --seed ${{ matrix.seed }}
       - if: always()
         run: cat build/selftest-summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: benchmark-selftest-logs
+          name: benchmark-selftest-${{ matrix.seed }}
           path: build/selftest/
+
+  selftest-result:
+    name: selftest
+    needs: [ selftest ]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULT: ${{ needs.selftest.result }}
+        run: |
+          echo "Per-seed self-test jobs: $RESULT"
+          if [ "$RESULT" != "success" ]; then exit 1; fi
