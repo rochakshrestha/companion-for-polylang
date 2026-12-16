@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,4 +52,26 @@ test( 'a missing report fails', () => {
 	const r = run( clover( { 'src/A.php': { 2: 1 } } ), join( tmpdir(), 'cfpll-none', 'clover.xml' ) );
 	assert.equal( r.status, 1 );
 	assert.match( r.stderr, /not found/ );
+} );
+
+test( '--json writes the percentage main publishes as the baseline', () => {
+	const out = join( mkdtempSync( join( tmpdir(), 'cfpll-json-' ) ), 'nested', 'baseline.json' );
+	const r = run( clover( { 'src/A.php': { 2: 1, 3: 0, 4: 0, 5: 0 } } ), '--min', '10', '--json', out );
+	assert.equal( r.status, 0, r.stderr );
+	assert.deepEqual( JSON.parse( readFileSync( out, 'utf8' ) ), { percent: 25, covered: 1, statements: 4 } );
+} );
+
+test( '--json is written even when the gate fails, so main still records its number', () => {
+	const out = join( mkdtempSync( join( tmpdir(), 'cfpll-json-' ) ), 'baseline.json' );
+	const r = run( clover( { 'src/A.php': { 2: 1, 3: 0 } } ), '--min', '90', '--json', out );
+	assert.equal( r.status, 1 );
+	assert.equal( JSON.parse( readFileSync( out, 'utf8' ) ).percent, 50 );
+} );
+
+test( '--baseline fails a drop of more than 0.1 point and allows a smaller one', () => {
+	const report = clover( { 'src/A.php': { 2: 1, 3: 0 } } );
+	assert.equal( run( report, '--min', '10', '--baseline', '50.1' ).status, 0, 'A 0.1 point drop is within tolerance.' );
+	const dropped = run( report, '--min', '10', '--baseline', '50.2' );
+	assert.equal( dropped.status, 1 );
+	assert.match( dropped.stderr, /dropped from 50\.20% on main/ );
 } );

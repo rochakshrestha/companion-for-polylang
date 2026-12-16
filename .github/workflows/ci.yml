@@ -117,6 +117,10 @@ jobs:
   phpunit:
     name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, Polylang ${{ matrix.polylang }})
     runs-on: ubuntu-24.04
+    # actions: read lets the coverage leg download main's published baseline artifact.
+    permissions:
+      contents: read
+      actions: read
     # WordPress trunk on PHP 8.4 and WordPress latest on PHP 8.5 can break on upstream deprecations; they report but do not block.
     continue-on-error: ${{ matrix.experimental == true }}
     strategy:
@@ -200,10 +204,43 @@ jobs:
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang vendor/bin/phpunit --no-coverage
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group scf --exclude-group pending
           fi
+      - name: Coverage baseline from main
+        id: baseline
+        if: matrix.coverage && steps.changes.outputs.run == 'true' && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Gate 4 compares against main's published percentage, so nobody edits a number by hand.
+          run_id=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run_id" ]; then
+            echo "No successful main run yet: gate 4 checks the minimum only."
+            exit 0
+          fi
+          mkdir -p build/coverage-baseline
+          if gh run download "$run_id" -n coverage-baseline -D build/coverage-baseline; then
+            if [ -f build/coverage-baseline/coverage-baseline.json ]; then
+              echo "Baseline from main run $run_id: $(cat build/coverage-baseline/coverage-baseline.json)"
+              echo "coverage_baseline=$(jq -r .percent build/coverage-baseline/coverage-baseline.json)" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Main run $run_id has no baseline artifact (it ran before this step existed): minimum only."
+          fi
       - name: Coverage >= 80%
         id: coverage
         if: matrix.coverage && steps.changes.outputs.run == 'true'
-        run: node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml
+        env:
+          # Empty on a PR before main has one: the checker then enforces the minimum alone.
+          COVERAGE_BASELINE: ${{ steps.baseline.outputs.coverage_baseline }}
+        run: node bin/check-coverage.mjs build/coverage/clover.xml build/coverage/clover-scf.xml --json build/coverage-baseline/coverage-baseline.json
+      - name: Publish the coverage baseline
+        if: matrix.coverage && github.event_name == 'push' && steps.changes.outputs.run == 'true' && !cancelled()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-baseline
+          path: build/coverage-baseline/coverage-baseline.json
+          if-no-files-found: ignore
       # Report-only steps for the benchmark-summary job: they must never turn this required check red.
       - name: Gate results for the benchmark summary
         if: matrix.coverage && !cancelled()
