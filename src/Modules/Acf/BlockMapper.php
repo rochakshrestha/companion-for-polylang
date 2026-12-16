@@ -25,9 +25,13 @@ defined( 'ABSPATH' ) || exit;
 final class BlockMapper {
 
 	/**
-	 * A block opener with attributes. Same shape as WordPress's block parser delimiter (and DUP's).
+	 * A block opener with attributes. Same shape as WordPress's block parser delimiter (and DUP's),
+	 * except the attributes may not cross a `-->` (ACF-25): an opener whose invalid JSON has no `}`
+	 * before its own `-->` then matches nothing instead of swallowing the next opener, so it is
+	 * copied unchanged and the valid block after it still maps. Valid saved attributes never hold
+	 * `-->` because `serialize_block_attributes()` escapes `--`.
 	 */
-	private const OPENER = '/<!--\s+wp:(?P<name>(?:[a-z][a-z0-9_-]*\/)?[a-z][a-z0-9_-]*)\s+(?P<attrs>\{(?:[^}]+|\}+(?=\})|(?!\}\s+\/?-->).)*+\})\s+\/?-->/s';
+	private const OPENER = '/<!--\s+wp:(?P<name>(?:[a-z][a-z0-9_-]*\/)?[a-z][a-z0-9_-]*)\s+(?P<attrs>\{(?:(?:(?!-->)[^}])++|\}+(?=\})|(?!-->)(?!\}\s+\/?-->).)*+\})\s+\/?-->/s';
 
 	/**
 	 * Core blocks whose attributes hold IDs.

@@ -1,6 +1,6 @@
 # Content duplication: blocks after an invalid block opener (DUP-15, ACF-25)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-12. The owner approved the spec text in the task, as in PR #104. The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 
