@@ -66,6 +66,31 @@ Protected paths (CODEOWNERS): `docs/specs/`, `docs/polylang-api.md`, `tests/`, `
 
 **Branch protection.** `main` accepts changes only through a pull request whose required checks pass. That applies to admins too, and there are no direct pushes. Required checks: `static`, `red-first`, `protected-paths`, `package`, `wp-checks`, `e2e`, `phpunit (PHP 8.3, WP 6.8, Polylang 3.9)` and `phpunit (PHP 8.3, WP latest, Polylang 3.9.1)`. A PR that renames or removes one of these jobs (for example by changing a matrix version) must tell the owner to update branch protection when it merges. Otherwise every later PR waits on a check that never reports. Never merge a PR yourself unless the owner asked you to in this task.
 
+## Who does what
+
+This restates the rules above in one place; it adds no new powers to either side. When in doubt the
+rule quoted here wins.
+
+**An agent may:** draft a spec, write the tests PR (pending, red first), write the code PR, run the
+gates and the benchmark, open pull requests, comment on issues and PRs, and update `docs/TASKS.md`
+and `docs/decisions/`. It may regenerate a benchmark seed only in its own `tests/`-only PR
+(`tests/benchmark-seeds/`), never inside a code PR.
+
+**An agent must not, without the owner asking in that task:**
+- add or change an `Owner approval:` line, or set `Status: approved` (gate 5 depends on both);
+- merge a pull request, tag a release, or edit branch protection;
+- touch `WPORG_DEPLOY`, the SVN secrets, or submit to WordPress.org;
+- change the plugin name, slug, text domain, or any of the load-bearing `tkpll` strings listed above;
+- widen a module's scope past its approved spec.
+
+**The owner:** approves spec text (and is the only one who may), decides the open questions a spec
+lists, merges PRs, tags releases, submits to WordPress.org, validates with real users, and changes
+branch protection or secrets. The owner also decides anything that changes what the plugin promises
+users — a new module, a new default, or a claim written in `readme.txt`.
+
+When an agent believes a rule, test or criterion is wrong, it stops and says so in the PR rather than
+working around it.
+
 ## Definition of done
 Every required CI check passes. CI runs all 15 gates (see `docs/PLAN.md`), and its `benchmark-summary` job writes the gate table to the run's summary page and to the `benchmark-summary` artifact (`gh run download <run-id> -n benchmark-summary`). Once CI finishes, paste that table into the PR description along with the spec IDs covered.
 
