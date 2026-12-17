@@ -84,7 +84,8 @@ final class XliffModule implements HasSettings {
 	 */
 	public function sanitize_settings( mixed $input ): array {
 		$input = is_array( $input ) ? $input : array();
-		$lines = preg_split( '/\R/', (string) ( is_scalar( $input['meta_keys'] ?? '' ) ? $input['meta_keys'] : '' ) );
+		$raw   = $input['meta_keys'] ?? '';
+		$lines = preg_split( '/\R/', is_scalar( $raw ) ? (string) $raw : '' );
 		$keys  = array();
 		foreach ( is_array( $lines ) ? $lines : array() as $key ) {
 			$key = trim( $key );

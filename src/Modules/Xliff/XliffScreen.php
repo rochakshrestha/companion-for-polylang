@@ -27,7 +27,7 @@ final class XliffScreen {
 		$languages = self::languages();
 		?>
 		<div class="wrap">
-			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+			<h1><?php echo esc_html__( 'Translation exchange (XLIFF)', 'companion-for-polylang' ); ?></h1>
 			<?php $this->notice(); ?>
 			<?php if ( count( $languages ) < 2 ) : ?>
 				<p><?php esc_html_e( 'Add at least two languages in Languages to exchange translations.', 'companion-for-polylang' ); ?></p>
@@ -63,12 +63,34 @@ final class XliffScreen {
 	 */
 	public function export(): void {
 		$this->guard( XliffModule::EXPORT_ACTION );
+		$this->send_export( $this->export_document() );
+	}
+
+	/**
+	 * The document an export request asks for, or null when the two languages are missing or equal.
+	 * Separated from sending it so the request handling is testable (the download ends the request).
+	 */
+	public function export_document(): ?string {
 		$source = self::request_language( 'source_lang' );
 		$target = self::request_language( 'target_lang' );
 		if ( '' === $source || '' === $target || $source === $target ) {
+			return null;
+		}
+		return Exporter::export( $source, $target );
+	}
+
+	/**
+	 * Sends the document as a download, or goes back with a notice.
+	 *
+	 * @param string|null $xml Document, or null.
+	 * @return never
+	 */
+	private function send_export( ?string $xml ) {
+		if ( null === $xml ) {
 			$this->back( 'bad_languages' );
 		}
-		$xml = Exporter::export( $source, $target );
+		$source = self::request_language( 'source_lang' );
+		$target = self::request_language( 'target_lang' );
 		nocache_headers();
 		header( 'Content-Type: application/xliff+xml; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="translations-' . $source . '-' . $target . '.xliff"' );
@@ -81,15 +103,37 @@ final class XliffScreen {
 	 */
 	public function import(): void {
 		$this->guard( XliffModule::IMPORT_ACTION );
+		$this->finish_import( $this->import_report() );
+	}
+
+	/**
+	 * The report of an imported file, or null when no target language or uploaded file is given.
+	 * Separated from the redirect so the request handling is testable.
+	 *
+	 * @return array{errors: string[], updated: int, skipped: int}|null
+	 */
+	public function import_report(): ?array {
 		$target = self::request_language( 'target_lang' );
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- guard() checked the nonce; the uploaded file is read from its temporary path and its name is never used.
 		$file = isset( $_FILES['xliff_file'] ) && is_array( $_FILES['xliff_file'] ) ? $_FILES['xliff_file'] : array();
 		$tmp  = isset( $file['tmp_name'] ) && is_string( $file['tmp_name'] ) ? $file['tmp_name'] : '';
 		if ( '' === $target || '' === $tmp || ! is_uploaded_file( $tmp ) ) {
+			return null;
+		}
+		$xml = (string) file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading the uploaded temporary file.
+		return Importer::import( $xml, $target );
+	}
+
+	/**
+	 * Goes back to the page with the report, or with the missing-file notice.
+	 *
+	 * @param array{errors: string[], updated: int, skipped: int}|null $report Import report, or null.
+	 * @return never
+	 */
+	private function finish_import( ?array $report ) {
+		if ( null === $report ) {
 			$this->back( 'no_file' );
 		}
-		$xml    = (string) file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading the uploaded temporary file.
-		$report = Importer::import( $xml, $target );
 		$this->back(
 			array() === $report['errors'] ? 'imported' : 'import_error',
 			array(
