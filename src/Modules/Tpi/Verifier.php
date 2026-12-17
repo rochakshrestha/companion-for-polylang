@@ -155,7 +155,7 @@ final class Verifier {
 				$head     = $extracted['printed'][ $key ][ $name ] ?? null;
 				if ( is_array( $head ) && ! empty( $head['translated'] ) ) {
 					// Free TranslatePress prints <title> and the description in the source language (TPI-46).
-					$expected[] = (string) $head['value'];
+					$expected = array( (string) $head['value'] );
 				} elseif ( in_array( $name, array( 'title', 'h1' ), true ) && $translated !== $source ) {
 					// As TranslatePress prints a translation: as stored, so WordPress's curled quotes show as typography.
 					$expected[] = str_replace( self::printed( $source ), html_entity_decode( $translated, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $a[ $name ] );
