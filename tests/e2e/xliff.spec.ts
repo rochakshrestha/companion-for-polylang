@@ -67,12 +67,16 @@ test.describe( 'XLIFF translation exchange', () => {
 		expect( xml ).toContain( `id="${ en }:price"` );
 		expect( xml ).toContain( 'target-language="fr"' );
 
-		// Fill the title target, as a translator would, and import the file.
-		const edited = xml
-			.split( '\n' )
-			.map( ( line ) => ( line.includes( `id="${ en }:title"` ) ? line.replace( '<target></target>', '<target>Titre importé</target>' ) : line ) )
-			.join( '\n' );
-		expect( edited ).not.toBe( xml );
+		// Import a translator's file for the same post: one filled title target, one empty content target.
+		const edited = `<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+<file source-language="en" target-language="fr" datatype="plaintext">
+<body>
+<trans-unit id="${ en }:title"><source>${ TITLE }</source><target>Titre importé</target></trans-unit>
+<trans-unit id="${ en }:content"><source>${ CONTENT }</source><target></target></trans-unit>
+</body>
+</file>
+</xliff>`;
 		await page.goto( TOOLS_URL );
 		await page.locator( '#cfpll-xliff-file' ).setInputFiles( {
 			name: 'edited.xliff',
@@ -83,7 +87,10 @@ test.describe( 'XLIFF translation exchange', () => {
 		await page.getByRole( 'button', { name: 'Import translations' } ).click();
 
 		await expect( page.getByText( 'The translations were imported.' ) ).toBeVisible();
-		expect( wpCli( 'eval', `echo get_post_field( 'post_title', ${ fr } );` ) ).toBe( 'Titre importé' );
+		const notice = await page.locator( '.notice' ).innerText();
+		expect( notice, notice ).toContain( '1 updated, 1 skipped' );
+		const frTitle = wpCli( 'eval', `echo get_post_field( 'post_title', ${ fr } );` );
+		expect( frTitle, notice ).toBe( 'Titre importé' );
 		expect( wpCli( 'eval', `echo get_post_field( 'post_title', ${ en } );` ) ).toBe( TITLE );
 		expect( wpCli( 'eval', `echo get_post_meta( ${ en }, 'price', true );` ), 'Polylang sync does not write the source post' ).toBe( '10' );
 	} );
