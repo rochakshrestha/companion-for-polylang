@@ -90,7 +90,11 @@ test.describe( 'XLIFF translation exchange', () => {
 		const notice = await page.locator( '.notice' ).innerText();
 		expect( notice, notice ).toContain( '1 updated, 1 skipped' );
 		const frTitle = wpCli( 'eval', `echo get_post_field( 'post_title', ${ fr } );` );
-		expect( frTitle, notice ).toBe( 'Titre importé' );
+		const diagnostic = wpCli(
+			'eval',
+			`echo 'lookup=' . (int) pll_get_post( ${ en }, 'fr' ) . ' fr=' . ${ fr } . ' fr_lang=' . pll_get_post_language( ${ fr } ) . ' en_title=' . get_post_field( 'post_title', ${ en } );`
+		);
+		expect( frTitle, `${ notice } | ${ diagnostic }` ).toBe( 'Titre importé' );
 		expect( wpCli( 'eval', `echo get_post_field( 'post_title', ${ en } );` ) ).toBe( TITLE );
 		expect( wpCli( 'eval', `echo get_post_meta( ${ en }, 'price', true );` ), 'Polylang sync does not write the source post' ).toBe( '10' );
 	} );
