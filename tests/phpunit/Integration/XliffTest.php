@@ -237,7 +237,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-01
-	 * @group pending
 	 */
 	public function test_export_holds_one_unit_per_field_in_order(): void {
 		$this->boot_xliff();
@@ -298,36 +297,39 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-01
-	 * @group pending
 	 */
 	public function test_export_replaces_an_invalid_utf8_field_with_an_empty_pair(): void {
-		$this->boot_xliff();
+		$this->boot_xliff( true, 'price' );
 		$this->assert_xliff_booted();
 		$this->login();
-		$p1 = $this->source_post(
-			array(
-				'post_title'   => 'Good title',
-				'post_excerpt' => 'Good excerpt',
-			)
+		$p1 = $this->source_post( array( 'post_excerpt' => 'Good excerpt' ) );
+		update_post_meta( $p1, 'price', '42' );
+		// MariaDB refuses invalid UTF-8 in a utf8mb4 column, so the broken bytes are served from memory
+		// through the documented get_post_metadata filter, as a corrupted import would serve them.
+		add_filter(
+			'get_post_metadata',
+			static function ( $value, $object_id, $meta_key, $single ) use ( $p1 ) {
+				if ( $p1 === $object_id && 'price' === $meta_key && $single ) {
+					return "Bad \xC3\x28 value";
+				}
+				return $value;
+			},
+			10,
+			4
 		);
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the fixture needs bytes wp_insert_post sanitizes away.
-		$wpdb->update( $wpdb->posts, array( 'post_title' => "Bad \xC3\x28 title" ), array( 'ID' => $p1 ) );
-		clean_post_cache( $p1 );
 
 		$units = $this->units( Exporter::export( 'en', 'fr', array( $p1 ) ) );
 		$by_id = array();
 		foreach ( $units as $unit ) {
 			$by_id[ $unit['id'] ] = $unit;
 		}
-		$this->assertSame( '', $by_id[ $p1 . ':title' ]['source'] );
-		$this->assertSame( '', $by_id[ $p1 . ':title' ]['target'] );
+		$this->assertSame( '', $by_id[ $p1 . ':price' ]['source'] );
+		$this->assertSame( '', $by_id[ $p1 . ':price' ]['target'] );
 		$this->assertSame( 'Good excerpt', $by_id[ $p1 . ':excerpt' ]['source'], 'The other fields still export.' );
 	}
 
 	/**
 	 * @spec XLIFF-02
-	 * @group pending
 	 */
 	public function test_export_only_source_language_posts_of_translated_types(): void {
 		$this->boot_xliff();
@@ -370,7 +372,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-03
-	 * @group pending
 	 */
 	public function test_export_respects_the_meta_allow_list(): void {
 		$this->boot_xliff( true, "price\nmissing_key" );
@@ -390,7 +391,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-04
-	 * @group pending
 	 */
 	public function test_import_writes_targets_to_the_translation_only(): void {
 		$this->boot_xliff( true, 'price' );
@@ -424,7 +424,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-05
-	 * @group pending
 	 */
 	public function test_import_skips_a_post_whose_translation_does_not_exist(): void {
 		$this->boot_xliff();
@@ -477,7 +476,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-05
-	 * @group pending
 	 */
 	public function test_import_skips_a_trashed_translation(): void {
 		$this->boot_xliff();
@@ -496,7 +494,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-06
-	 * @group pending
 	 */
 	public function test_import_empty_target_keeps_the_current_value(): void {
 		$this->boot_xliff();
@@ -526,7 +523,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_import_refuses_malformed_foreign_and_xxe_documents(): void {
 		$this->boot_xliff();
@@ -556,7 +552,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-08
 	 * @group security
-	 * @group pending
 	 */
 	public function test_handlers_refuse_low_capability_and_bad_nonce(): void {
 		$this->boot_xliff();
@@ -608,7 +603,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-09
 	 * @group security
-	 * @group pending
 	 */
 	public function test_import_first_duplicate_unit_wins(): void {
 		$this->boot_xliff();
@@ -634,7 +628,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-10
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_off_and_pro_offer_no_screen_or_handler(): void {
 		// Off: registered, not booted, no handler.
@@ -661,7 +654,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-11
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_front_page_adds_no_query_or_front_hook(): void {
 		global $wpdb;
@@ -676,21 +668,21 @@ class XliffTest extends WP_UnitTestCase {
 		$measure     = function () use ( $wpdb ): int {
 			wp_cache_flush();
 			$before = $wpdb->num_queries;
-			$this->go_to_home();
+			$this->go_to( home_url( '/' ) );
 			return $wpdb->num_queries - $before;
 		};
 
 		// Off: warm, then measure the front page and the front-end hook stack.
 		$this->boot_xliff( false );
 		$this->login();
-		$this->go_to_home();
+		$this->go_to( home_url( '/' ) );
 		$off_hooks   = $count_hooks();
 		$off_queries = $measure();
 
 		// On: the same front page must cost the same, and no front-end hook may appear.
 		$this->boot_xliff( true );
 		$this->assert_xliff_booted();
-		$this->go_to_home();
+		$this->go_to( home_url( '/' ) );
 		$this->assertSame( $off_hooks, $count_hooks(), 'The module registers no front-end hook.' );
 		$this->assertSame( $off_queries, $measure(), 'The module adds no database query to the front page.' );
 
@@ -700,7 +692,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-12
-	 * @group pending
 	 */
 	public function test_export_is_byte_identical_when_repeated(): void {
 		$this->boot_xliff( true, 'price' );
@@ -730,7 +721,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider fixture_cases
 	 * @spec XLIFF-03 XLIFF-04
-	 * @group pending
 	 *
 	 * @param string $name Fixture case name.
 	 */
@@ -768,9 +758,11 @@ class XliffTest extends WP_UnitTestCase {
 				'post_excerpt' => 'English excerpt',
 			),
 			array(
-				'post_title'   => '',
-				'post_content' => '',
-				'post_excerpt' => '',
+				// Not empty: WordPress refuses a post whose title, content and excerpt are all empty,
+				// even on update. The import overwrites all three.
+				'post_title'   => 'Titre à traduire',
+				'post_content' => 'Contenu à traduire',
+				'post_excerpt' => 'Résumé à traduire',
 			)
 		);
 		$report          = Importer::import( str_replace( '{{post:p1}}', (string) $en, $input ), 'fr' );

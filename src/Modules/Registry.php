@@ -14,6 +14,7 @@ use CompanionForPolylang\Modules\Bulk\BulkModule;
 use CompanionForPolylang\Modules\Status\StatusModule;
 use CompanionForPolylang\Modules\Tpi\TpiBundleModule;
 use CompanionForPolylang\Modules\Tpi\TpiModule;
+use CompanionForPolylang\Modules\Xliff\XliffModule;
 use CompanionForPolylang\Modules\Dup\DupModule;
 use CompanionForPolylang\Modules\Health\HealthModule;
 use CompanionForPolylang\Modules\Media\MediaModule;
@@ -106,6 +107,7 @@ final class Registry {
 			new StatusModule(),
 			new TpiModule(),
 			new TpiBundleModule(),
+			new XliffModule(),
 		);
 	}
 
