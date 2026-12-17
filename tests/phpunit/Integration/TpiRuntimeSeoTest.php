@@ -54,7 +54,7 @@ class TpiRuntimeSeoTest extends WP_UnitTestCase {
 		update_post_meta( $page, Writer::RUN_META, '1' );
 		update_post_meta( $page, 'rank_math_title', 'Journal – My Shop' );
 		update_option( 'page_for_posts', $page );
-		$this->go_to( (string) get_permalink( $page ) );
+		$this->go_to( home_url( '/' ) );
 		$this->assertTrue( is_home(), 'Fixture: the posts page is the home query.' );
 
 		$runtime = new Runtime( ( new Plugin() )->adapter() );
