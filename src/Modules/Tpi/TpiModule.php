@@ -7,6 +7,7 @@
 
 namespace CompanionForPolylang\Modules\Tpi;
 
+use CompanionForPolylang\Compat\TranslatePress\Adapter as TranslatePress;
 use CompanionForPolylang\Modules\HasSettings;
 use CompanionForPolylang\Options;
 use CompanionForPolylang\Polylang\Adapter;
@@ -96,6 +97,7 @@ final class TpiModule implements HasSettings {
 	 * @param string               $name_prefix Field name prefix.
 	 */
 	public function render_settings( array $values, string $name_prefix ): void {
+		$this->render_guide();
 		$fields = array(
 			'literal_seo'      => array(
 				__( 'Print imported SEO titles and descriptions exactly as stored', 'companion-for-polylang' ),
@@ -122,5 +124,57 @@ final class TpiModule implements HasSettings {
 			<p class="description" id="<?php echo esc_attr( $id . '-description' ); ?>"><?php echo esc_html( $help ); ?></p>
 			<?php
 		}
+	}
+
+	/**
+	 * The migration guide, last-run summary and warnings above the settings.
+	 */
+	private function render_guide(): void {
+		$commands = array(
+			'wp cfpll tp-import plan',
+			'wp cfpll tp-import run',
+			'wp cfpll tp-import verify',
+			'wp cfpll tp-import undo',
+		);
+		$runs     = get_option( Writer::RUNS_OPTION, array() );
+		$runs     = is_array( $runs ) ? $runs : array();
+		$last     = array() === $runs ? null : $runs[ max( array_map( 'intval', array_keys( $runs ) ) ) ];
+		?>
+		<div class="cfpll-tpi-guide">
+			<h3><?php esc_html_e( 'How to migrate', 'companion-for-polylang' ); ?></h3>
+			<ol>
+				<?php foreach ( $commands as $command ) : ?>
+					<li><code><?php echo esc_html( $command ); ?></code></li>
+				<?php endforeach; ?>
+			</ol>
+			<p class="description"><?php esc_html_e( 'These settings only change front-end display and redirects. They do not start or change an import.', 'companion-for-polylang' ); ?></p>
+			<?php if ( TranslatePress::loaded() ) : ?>
+				<div class="notice notice-warning inline"><p><?php esc_html_e( 'TranslatePress is active. Deactivate it before you run the import.', 'companion-for-polylang' ); ?></p></div>
+			<?php endif; ?>
+			<h3><?php esc_html_e( 'Last import run', 'companion-for-polylang' ); ?></h3>
+			<?php if ( ! is_array( $last ) ) : ?>
+				<p><?php esc_html_e( 'No import run yet.', 'companion-for-polylang' ); ?></p>
+			<?php else : ?>
+				<?php $counts = is_array( $last['counts'] ?? null ) ? $last['counts'] : array(); ?>
+				<p>
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: 1: run ID, 2: date and time, 3: posts created, 4: posts updated. */
+							__( 'Run %1$d on %2$s: %3$d posts created, %4$d posts updated. Undo: wp cfpll tp-import undo', 'companion-for-polylang' ),
+							(int) ( $last['id'] ?? 0 ),
+							wp_date( (string) get_option( 'date_format' ) . ' ' . (string) get_option( 'time_format' ), (int) ( $last['time'] ?? 0 ) ),
+							(int) ( $counts['created'] ?? 0 ),
+							(int) ( $counts['updated'] ?? 0 )
+						)
+					);
+					?>
+				</p>
+			<?php endif; ?>
+			<?php if ( Options::is_module_enabled( TpiBundleModule::ID ) ) : ?>
+				<p><a href="<?php echo esc_url( admin_url( 'tools.php?page=' . TpiBundleModule::PAGE_SLUG ) ); ?>"><?php esc_html_e( 'Open Tools → Apply TranslatePress bundle', 'companion-for-polylang' ); ?></a></p>
+			<?php endif; ?>
+		</div>
+		<?php
 	}
 }

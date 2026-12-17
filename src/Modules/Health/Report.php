@@ -260,7 +260,7 @@ final class Report {
 	public static function panel( bool $finished ): void {
 		$stored = self::stored();
 		?>
-		<div class="cfpll-health">
+		<div class="cfpll-health" id="cfpll-health">
 			<h2><?php esc_html_e( 'Multilingual check', 'companion-for-polylang' ); ?></h2>
 			<?php if ( $finished ) : ?>
 				<div class="notice notice-success inline"><p><?php esc_html_e( 'The multilingual check finished.', 'companion-for-polylang' ); ?></p></div>
@@ -292,7 +292,7 @@ final class Report {
 				</p>
 				<?php echo self::issue_list( $run['issues'], $run['more'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts in issue_list(). ?>
 			<?php endforeach; ?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="cfpll-health-form">
 				<input type="hidden" name="action" value="cfpll_health_check" />
 				<?php wp_nonce_field( 'cfpll_health_check' ); ?>
 				<p>
@@ -303,6 +303,9 @@ final class Report {
 					<a href="<?php echo esc_url( admin_url( 'site-health.php' ) ); ?>"><?php esc_html_e( 'Open Tools → Site Health', 'companion-for-polylang' ); ?></a>
 				</p>
 			</form>
+			<script>
+				(function(){var f=document.getElementById('cfpll-health-form'),b=document.getElementById('cfpll-health-check');if(!f||!b){return;}f.addEventListener('submit',function(){b.disabled=true;b.value='<?php echo esc_js( __( 'Checking…', 'companion-for-polylang' ) ); ?>';f.setAttribute('aria-busy','true');});})();
+			</script>
 		</div>
 		<?php
 	}
@@ -321,7 +324,18 @@ final class Report {
 		}
 		$out = '<ul>';
 		foreach ( $issues as $issue ) {
-			$out .= '<li><code>' . self::show_url( $issue['url'] ) . '</code> — ' . esc_html( $issue['message'] ) . '</li>';
+			$url  = $issue['url'];
+			$link = Scanner::is_absolute( $url )
+				? '<a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a>'
+				: '<code>' . esc_html( $url ) . '</code>';
+			$id   = Scanner::is_absolute( $url ) ? (int) url_to_postid( $url ) : 0;
+			if ( $id > 0 && current_user_can( 'edit_post', $id ) ) {
+				$edit = get_edit_post_link( $id, 'raw' );
+				if ( is_string( $edit ) && '' !== $edit ) {
+					$link .= ' (<a href="' . esc_url( $edit ) . '">' . esc_html__( 'Edit', 'companion-for-polylang' ) . '</a>)';
+				}
+			}
+			$out .= '<li>' . $link . ' — ' . esc_html( $issue['message'] ) . '</li>';
 		}
 		$out .= '</ul>';
 		if ( $more > 0 ) {
@@ -341,15 +355,6 @@ final class Report {
 			_n( 'and %d more issue', 'and %d more issues', $more, 'companion-for-polylang' ),
 			$more
 		);
-	}
-
-	/**
-	 * A URL for display: esc_url() when it is an address, esc_html() otherwise.
-	 *
-	 * @param string $url URL.
-	 */
-	private static function show_url( string $url ): string {
-		return Scanner::is_absolute( $url ) ? esc_url( $url ) : esc_html( $url );
 	}
 
 	/**

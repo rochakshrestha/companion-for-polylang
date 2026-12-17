@@ -499,7 +499,8 @@ final class BundleScreen {
 			'ajax'    => admin_url( 'admin-ajax.php' ),
 			'nonce'   => wp_create_nonce( self::ACTION ),
 			'working' => __( 'Applying…', 'companion-for-polylang' ),
-			'failed'  => __( 'A request failed. Open the page again to continue.', 'companion-for-polylang' ),
+			'failed'  => __( 'A request failed. Click the button again to continue.', 'companion-for-polylang' ),
+			'confirm' => __( 'Apply this bundle to this site? It creates and updates posts and terms.', 'companion-for-polylang' ),
 		);
 		$js     = 'var c=' . wp_json_encode( $config ) . ';'
 			. 'var b=document.getElementById("cfpll-tpi-bundle-apply"),o=document.getElementById("cfpll-tpi-bundle-progress");if(!b){return;}'
@@ -509,7 +510,7 @@ final class BundleScreen {
 			. 'if(!r||!r.success){f(r&&r.data&&r.data.message?r.data.message:c.failed);return;}'
 			. 'b.setAttribute("data-step","continue");o.textContent=r.data.message;if(r.data.done){b.hidden=true;return;}send("continue");'
 			. '}).catch(function(){f(c.failed);});}'
-			. 'b.addEventListener("click",function(){b.disabled=true;o.textContent=c.working;send(b.getAttribute("data-step"));});';
+			. 'b.addEventListener("click",function(){var s=b.getAttribute("data-step");if(s==="apply"&&!window.confirm(c.confirm)){return;}b.disabled=true;o.textContent=c.working;send(s);});';
 		wp_register_script( 'cfpll-tpi-bundle', false, array(), CFPLL_VERSION, true );
 		wp_enqueue_script( 'cfpll-tpi-bundle' );
 		wp_add_inline_script( 'cfpll-tpi-bundle', '(function(){' . $js . '})();' );

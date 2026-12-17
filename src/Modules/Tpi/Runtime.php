@@ -214,20 +214,50 @@ final class Runtime {
 	 * @param string[] $keys Meta keys.
 	 */
 	private function literal( array $keys ): ?string {
-		if ( ! is_singular() ) {
-			return null;
-		}
 		$id = (int) get_queried_object_id();
+		if ( ! is_singular() ) {
+			if ( ! is_home() ) {
+				return null;
+			}
+			if ( $id <= 0 ) {
+				$id = (int) get_option( 'page_for_posts' );
+			}
+		}
 		if ( $id <= 0 || '' === (string) get_post_meta( $id, Writer::RUN_META, true ) ) {
 			return null;
 		}
 		foreach ( $keys as $key ) {
 			$value = get_post_meta( $id, $key, true );
 			if ( is_string( $value ) && '' !== $value ) {
-				return preg_match( '/%%?[a-z_]+(\([^)]*\))?%%?/i', $value ) ? null : $value;
+				if ( preg_match( '/%%?[a-z_]+(\([^)]*\))?%%?/i', $value ) ) {
+					return null;
+				}
+				// A value kept from the source (no translation) lets Rank Math and Yoast print it as they
+				// do on the source, for example with their Capitalize Titles setting.
+				if ( $this->from_source( $id, $key, $value ) ) {
+					return null;
+				}
+				return $value;
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether a stored SEO value is the source post's value, not a translation.
+	 *
+	 * @param int    $id    Imported post.
+	 * @param string $key   Meta key.
+	 * @param string $value Stored value.
+	 */
+	private function from_source( int $id, string $key, string $value ): bool {
+		$translations = $this->polylang->post_translations( $id );
+		$default      = (string) $this->polylang->default_language();
+		if ( isset( $translations[ $default ] ) && $translations[ $default ] !== $id ) {
+			$source = get_post_meta( $translations[ $default ], $key, true );
+			return is_string( $source ) && $source === $value;
+		}
+		return false;
 	}
 
 	/**
