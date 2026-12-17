@@ -174,7 +174,7 @@ final class HealthModule implements EnabledByDefault {
 			Report::store( Report::result( $test, $scan ) );
 		}
 
-		wp_safe_redirect( add_query_arg( 'cfpll_health', 'done', admin_url( 'admin.php?page=' . Settings::PAGE_SLUG ) ) );
+		wp_safe_redirect( add_query_arg( 'cfpll_health', 'done', admin_url( 'admin.php?page=' . Settings::PAGE_SLUG ) ) . '#cfpll-health' );
 		exit;
 	}
 

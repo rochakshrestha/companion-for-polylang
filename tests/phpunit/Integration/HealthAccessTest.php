@@ -10,6 +10,7 @@ namespace CompanionForPolylang\Tests\Integration;
 
 use CompanionForPolylang\Admin\Settings;
 use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\Health\Report;
 use CompanionForPolylang\Options;
 use CompanionForPolylang\Plugin;
 use CompanionForPolylang\Tests\Fixtures\HealthSite;
@@ -286,6 +287,46 @@ class HealthAccessTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Not run yet', $text );
 		$this->assertStringNotContainsString( '<script>alert(1)</script>', $html );
 		$this->assertStringNotContainsString( '"><script', $html );
+	}
+
+	/**
+	 * Absolute issue URLs link to the page, with Edit when the user can edit it; relative URLs stay code.
+	 *
+	 * @spec HEALTH-15
+	 */
+	public function test_issue_links_point_to_the_page_and_its_edit_screen(): void {
+		$this->boot_health();
+		$this->assert_health_booted();
+		$this->login();
+		$url = (string) get_permalink( $this->p['en'] );
+		set_transient(
+			Report::TRANSIENT,
+			array(
+				'cfpll_hreflang' => array(
+					'time'   => time(),
+					'pages'  => 1,
+					'status' => 'recommended',
+					'label'  => 'Some links need attention',
+					'issues' => array(
+						array(
+							'url'     => $url,
+							'message' => 'Missing self link',
+						),
+						array(
+							'url'     => '/fr/missing/',
+							'message' => 'Relative path',
+						),
+					),
+					'more'   => 0,
+				),
+			)
+		);
+
+		$html = $this->render_modules_tab();
+
+		$this->assertStringContainsString( 'href="' . esc_url( $url ) . '"', $html );
+		$this->assertStringContainsString( '>Edit</a>', $html );
+		$this->assertStringContainsString( '<code>/fr/missing/</code>', $html );
 	}
 
 	/**

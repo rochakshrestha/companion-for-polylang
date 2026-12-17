@@ -161,6 +161,7 @@ final class Settings {
 				</p>
 			</div>
 
+			<?php $this->render_summary( $tab ); ?>
 			<?php
 			$this->render_tab_links( $tab );
 			$with_settings = $this->plugin->registry()->with_settings();
@@ -183,7 +184,12 @@ final class Settings {
 		$base = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
 		$tabs = array( self::MODULES_TAB => array( __( 'Modules', 'companion-for-polylang' ), $base ) );
 		foreach ( $this->plugin->registry()->with_settings() as $id => $module ) {
-			$tabs[ $id ] = array( $module->title(), add_query_arg( 'tab', $id, $base ) );
+			$label = $module->title();
+			if ( ! Options::is_module_enabled( (string) $id ) ) {
+				/* translators: %s: module title. */
+				$label = sprintf( __( '%s (off)', 'companion-for-polylang' ), $label );
+			}
+			$tabs[ $id ] = array( $label, add_query_arg( 'tab', $id, $base ) );
 		}
 		?>
 		<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Companion settings', 'companion-for-polylang' ); ?>">
@@ -215,6 +221,26 @@ final class Settings {
 			$this->render_tab_field( self::MODULES_TAB );
 			?>
 			<h2><?php esc_html_e( 'Modules', 'companion-for-polylang' ); ?></h2>
+			<?php
+			$on = 0;
+			foreach ( array_keys( $modules ) as $id ) {
+				if ( $registry->switched_on( $settings['modules'], $id ) ) {
+					++$on;
+				}
+			}
+			?>
+			<p class="cfpll-modules-count">
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: modules on, 2: total modules. */
+						__( '%1$d of %2$d modules on.', 'companion-for-polylang' ),
+						$on,
+						count( $modules )
+					)
+				);
+				?>
+			</p>
 
 			<?php if ( empty( $modules ) ) : ?>
 				<p class="cfpll-no-modules"><?php esc_html_e( 'No modules are available yet.', 'companion-for-polylang' ); ?></p>
@@ -245,6 +271,9 @@ final class Settings {
 									<?php if ( $blocked ) : ?>
 										<strong><?php esc_html_e( 'Off while Polylang Pro is active.', 'companion-for-polylang' ); ?></strong>
 									<?php endif; ?>
+									<?php if ( $module instanceof HasSettings ) : ?>
+										<a href="<?php echo esc_url( add_query_arg( 'tab', $id, admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) ); ?>"><?php esc_html_e( 'Settings', 'companion-for-polylang' ); ?></a>
+									<?php endif; ?>
 								</p>
 							</td>
 						</tr>
@@ -253,14 +282,8 @@ final class Settings {
 				</table>
 				<?php submit_button(); ?>
 			<?php endif; ?>
-		</form>
+					</form>
 		<?php
-		/**
-		 * Fires below the module switches on the Modules tab, outside their form, so a module can add its own section.
-		 *
-		 * @param Plugin $plugin The plugin instance.
-		 */
-		do_action( 'cfpll_settings_modules_tab', $this->plugin );
 	}
 
 	/**
@@ -304,5 +327,78 @@ final class Settings {
 			esc_attr( Options::OPTION_NAME . '[_tab]' ),
 			esc_attr( $tab )
 		);
+	}
+	/**
+	 * The "At a glance" panel: Polylang and language status, modules on, and the multilingual check panel.
+	 *
+	 * @param string $tab Current tab.
+	 */
+	private function render_summary( string $tab ): void {
+		$settings = Options::get();
+		$registry = $this->plugin->registry();
+		$modules  = $registry->all();
+		$on       = 0;
+		foreach ( array_keys( $modules ) as $id ) {
+			if ( $registry->switched_on( $settings['modules'], $id ) ) {
+				++$on;
+			}
+		}
+		$version   = defined( 'POLYLANG_VERSION' ) ? (string) POLYLANG_VERSION : '';
+		$languages = function_exists( 'pll_languages_list' ) ? count( (array) pll_languages_list() ) : 0;
+		?>
+		<div class="cfpll-summary">
+			<h2><?php esc_html_e( 'At a glance', 'companion-for-polylang' ); ?></h2>
+			<ul>
+				<li>
+					<?php
+					echo esc_html(
+						'' !== $version
+							? sprintf(
+								/* translators: %s: Polylang version. */
+								__( 'Polylang: active, version %s.', 'companion-for-polylang' ),
+								$version
+							)
+							: __( 'Polylang: active.', 'companion-for-polylang' )
+					);
+					?>
+				</li>
+				<li>
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %d: number of languages. */
+							_n( '%d language.', '%d languages.', $languages, 'companion-for-polylang' ),
+							$languages
+						)
+					);
+					?>
+				</li>
+				<li>
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: 1: modules on, 2: total modules. */
+							__( '%1$d of %2$d modules on.', 'companion-for-polylang' ),
+							$on,
+							count( $modules )
+						)
+					);
+					?>
+				</li>
+				<?php if ( $registry->switched_on( $settings['modules'], 'status' ) ) : ?>
+					<li><a href="<?php echo esc_url( admin_url( 'admin.php?page=' . \CompanionForPolylang\Modules\Status\StatusModule::PAGE_SLUG ) ); ?>"><?php esc_html_e( 'Open Translation status', 'companion-for-polylang' ); ?></a></li>
+				<?php endif; ?>
+			</ul>
+			<?php if ( array() !== $registry->blocked_by_pro() ) : ?>
+				<p><?php esc_html_e( 'Some modules are switched off while Polylang Pro is active.', 'companion-for-polylang' ); ?></p>
+			<?php endif; ?>
+			<?php
+			if ( self::MODULES_TAB === $tab ) {
+				/** This action is documented in src/Modules/Health/HealthModule.php. */
+				do_action( 'cfpll_settings_modules_tab', $this->plugin );
+			}
+			?>
+		</div>
+		<?php
 	}
 }

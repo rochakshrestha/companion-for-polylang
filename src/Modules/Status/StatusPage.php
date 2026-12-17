@@ -139,8 +139,14 @@ final class StatusPage {
 			echo '<th scope="col">' . esc_html( $name ) . ' (' . esc_html( $slug ) . ')</th>';
 		}
 		echo '<th scope="col">' . esc_html__( 'Groups', 'companion-for-polylang' ) . '</th></tr></thead><tbody>';
+		$totals = array_fill_keys( array_keys( $names ), 0 );
+		$groups = 0;
 		foreach ( $types as $type => $object ) {
-			$scan = $scans[ $type ];
+			$scan    = $scans[ $type ];
+			$groups += $scan['groups'];
+			foreach ( $totals as $slug => $count ) {
+				$totals[ $slug ] = $count + count( $scan['missing'][ $slug ] ?? array() );
+			}
 			echo '<tr><th scope="row">' . esc_html( $object->labels->name );
 			if ( $scan['total'] > $scan['read'] ) {
 				echo '<br><small>' . esc_html(
@@ -185,6 +191,18 @@ final class StatusPage {
 				)
 			) . '</td></tr>';
 		}
+		echo '<tr><th scope="row">' . esc_html__( 'Total', 'companion-for-polylang' ) . '</th>';
+		foreach ( $totals as $count ) {
+			$percent = $groups > 0 ? (int) round( 100 * ( $groups - $count ) / $groups ) : 100;
+			echo '<td>' . esc_html( sprintf( '%d (%d%%)', $count, $percent ) ) . '</td>';
+		}
+		echo '<td>' . esc_html(
+			sprintf(
+				/* translators: %d: number of translation groups. */
+				_n( '%d group', '%d groups', $groups, 'companion-for-polylang' ),
+				$groups
+			)
+		) . '</td></tr>';
 		echo '</tbody></table>';
 	}
 

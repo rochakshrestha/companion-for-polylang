@@ -138,7 +138,8 @@ final class Verifier {
 					$lines[] = $lost;
 				}
 			}
-			if ( (int) $tp['status'] !== (int) $pll['status'] ) {
+			$moved = isset( $pair['tp_url'] ) && $this->redirects_to( $old, (string) $pair['pll_url'] );
+			if ( ! $moved && (int) $tp['status'] !== (int) $pll['status'] ) {
 				$lines[] = sprintf( '%s status: TranslatePress %d, Polylang %d', $path, (int) $tp['status'], (int) $pll['status'] );
 				continue;
 			}
@@ -209,7 +210,7 @@ final class Verifier {
 			return sprintf( '%s render: %s', $path, __( 'the page could not be rendered', 'companion-for-polylang' ) );
 		}
 		$permalink = untrailingslashit( (string) $pair['pll_url'] );
-		if ( 301 === (int) $old['status'] && untrailingslashit( (string) ( $old['location'] ?? '' ) ) === $permalink ) {
+		if ( $this->redirects_to( $old, $permalink ) ) {
 			return null;
 		}
 		$suffix = '';
@@ -225,6 +226,31 @@ final class Verifier {
 			$suffix = ', ' . __( 'another page', 'companion-for-polylang' );
 		}
 		return sprintf( '%s status: TranslatePress %d, Polylang %d%s', $path, $status, (int) $old['status'], $suffix );
+	}
+
+	/**
+	 * Whether a render is a 301 to the given address, allowing encoding and trailing-slash differences.
+	 *
+	 * @param array<string, mixed>|null $render  Polylang's render of the old address.
+	 * @param string                    $address Target address.
+	 */
+	private function redirects_to( ?array $render, string $address ): bool {
+		if ( null === $render || 301 !== (int) ( $render['status'] ?? 0 ) ) {
+			return false;
+		}
+		$location = trim( (string) ( $render['location'] ?? '' ) );
+		return '' !== $location && self::same_url( $location, $address );
+	}
+
+	/**
+	 * The same address, after decoding percent-escapes and dropping a trailing slash.
+	 *
+	 * @param string $a Address.
+	 * @param string $b Address.
+	 */
+	private static function same_url( string $a, string $b ): bool {
+		return untrailingslashit( html_entity_decode( rawurldecode( trim( $a ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) )
+			=== untrailingslashit( html_entity_decode( rawurldecode( trim( $b ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 	}
 
 	/**
