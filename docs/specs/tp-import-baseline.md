@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-17. The owner approved the spec text in the task, including all recommendations under "Open questions". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 <!-- An amendment to docs/specs/tp-import.md (TPI-20, TPI-37, TPI-38) and
 docs/specs/tp-import-bundle.md, both implemented. It adds new IDs so existing tests stay as they are.
 Source: GitHub issue #187.
@@ -105,7 +107,12 @@ None. The baseline is JSON data built in each test; page HTML comes from the exi
 ## Open questions (answer before approval)
 
 1. **How the snapshot reads pages.** Draft fetches public URLs with `wp_remote_get()` as a logged-out visitor, from the site or from `--base`. That works while TranslatePress is active and captures what visitors saw. The alternative is to render the TranslatePress context in a child process, which needs the child and TranslatePress data but avoids loopback failures. Recommendation: HTTP fetch, because production parity means the rendered public page, and it does not load TranslatePress code.
+   Answer (owner, 2026-12-17): HTTP fetch, the recommendation.
 2. **Sitemap input.** Draft reads the WordPress core sitemap at `home_url( '/wp-sitemap.xml' )` by default and lets `--sitemap=<url>` name Rank Math's or Yoast's sitemap index. It reads the XML only as data and does not read plugin code. Is core sitemap plus an explicit `--sitemap` URL enough for the production sitemap set? Recommendation: yes.
+   Answer (owner, 2026-12-17): yes, core sitemap plus an explicit `--sitemap` URL, the recommendation.
 3. **Default exit code with expected non-goals.** Draft exits 1 by default when `Expected non-goals` is not empty, and `--content-only` makes only `Content differences` fail. Should the default instead already ignore expected non-goals, and have `--strict` count them? Recommendation: keep the explicit `--content-only` switch, so a default baseline run still shows every visible difference as a failure unless the user accepts non-goals.
+   Answer (owner, 2026-12-17): keep the explicit `--content-only` switch, the recommendation.
 4. **Recognising unimported page chrome.** Draft puts a chrome difference under `Expected non-goals` only when the baseline value equals a dictionary or gettext translation from `plan->chrome()` for that language and Polylang prints the source original. A chrome difference that cannot be matched that way stays a content difference. Is that strict enough, or should every difference in a known chrome string be a non-goal? Recommendation: keep the dictionary/gettext match, so a real content difference is not hidden as chrome.
+   Answer (owner, 2026-12-17): keep the dictionary/gettext match, the recommendation.
 5. **Baseline host matching.** Draft matches baseline URLs to the current site by path after the TPI-20/TPI-44 map. Should a baseline from another host be accepted only with an explicit flag, to avoid comparing the wrong site? Recommendation: keep path matching but report the baseline `home` in the summary and require `format` 1; add a flag only if the owner wants one.
+   Answer (owner, 2026-12-17): keep path matching, report the baseline `home` and require `format` 1; no extra flag, the recommendation.

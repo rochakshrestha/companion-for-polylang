@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-17. The owner approved the spec text in the task, including all recommendations under "Open questions". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 <!-- An amendment to docs/specs/tp-import.md and docs/specs/tp-import-bundle.md, both implemented.
 It adds new IDs so existing tests stay as they are. Source: GitHub issue #186.
 
@@ -75,6 +77,10 @@ None. No content transformation changes. The existing TPI fixtures and seeded te
 ## Open questions (answer before approval)
 
 1. **How many archive pages per term.** Draft compares page 1 of each term archive and checks the translated pagination URL of page 2 by TPI-52, without crawling further pages. Recommendation: keep it there; crawling every page could multiply the child renders.
+   Answer (owner, 2026-12-17): keep it there; no crawling of further pages, the recommendation.
 2. **Terms with no published posts.** Draft verifies every term in `plan` scope, including an empty archive. Should empty archives be skipped instead? Recommendation: verify them, because a translated term can be linked before it has posts.
+   Answer (owner, 2026-12-17): verify them, the recommendation.
 3. **Term URL-change format.** Draft lists one line per changed term URL under the existing `URL changes:` section, with old address, new address or reason, and taxonomy/term ID. Should these lines identify terms by slug instead of ID? Recommendation: keep taxonomy and term ID, as TPI-01/TPI-45 identify terms.
+   Answer (owner, 2026-12-17): keep taxonomy and term ID, the recommendation.
 4. **Pagination words on term archives.** Draft relies on TPI-13's existing redirect and checks the translated word on a term archive under `verify`. Does TPI-13 need any change for term archives, or is the existing URL-wide `parse_request` check enough? Recommendation: existing TPI-13 is enough; no change.
+   Answer (owner, 2026-12-17): existing TPI-13 is enough; no change, the recommendation.

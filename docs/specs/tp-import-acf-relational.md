@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-17. The owner approved the spec text in the task, including all recommendations under "Open questions". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 <!-- An amendment to docs/specs/tp-import-bundle.md (TPI-33 to TPI-39), which is implemented. It adds
 new IDs so existing tests stay as they are. Source: GitHub issue #185.
 
@@ -68,5 +70,8 @@ None. No content transformation changes; the existing TPI fixtures and the ACF f
 ## Open questions (answer before approval)
 
 1. **Blocking or recommended.** When ACF relational fields exist and the ACF module is off, should `run` stop, or only print the recommendation and continue? The issue allows either. Recommendation: recommendation only, because TPI-34's existing test expects `run` to succeed with the module off and copy values unchanged, and a site may import text first.
+   Answer (owner, 2026-12-17): recommendation only, the recommendation.
 2. **Miss row path and text.** Draft uses one row per relational field per post and language, field path `acf:<path>` (same path style as TPI-35) and the stored ID or ID list as text. Should the row instead use the meta key, or a fixed phrase such as `(relational value)`? Recommendation: `acf:<path>` and the stored ID/list, so the row names the field and shows what points where.
+   Answer (owner, 2026-12-17): `acf:<path>` and the stored ID/list, the recommendation.
 3. **`--no-meta`.** Draft writes no relational rows with `--no-meta`. Should they still be listed because the values are not mapped, even though no custom fields are imported? Recommendation: no; `--no-meta` already leaves all custom fields alone.
+   Answer (owner, 2026-12-17): no; `--no-meta` already leaves all custom fields alone, the recommendation.

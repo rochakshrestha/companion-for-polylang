@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-17. The owner approved the spec text in the task, including all recommendations under "Open questions". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
+
 Delta over free Polylang: free Polylang translates posts, pages and terms, but it does not translate template parts, navigation menus, synced patterns, theme or plugin strings, or archive headings kept in block templates. Its language switcher block links to translated pages, but its labels come from Polylang and cannot be changed per language. This module adds a per-language string dictionary that `wp cfpll tp-import export-strings` can load (issue #184), applies it to rendered front-end chrome in non-default languages only, rewrites links inside translated chrome to the translated posts or terms, adds a server-rendered language switcher block and shortcode whose labels can come from the same dictionary, and shows a read-only audit of missing strings per language (issue #188). It does not translate post content, titles or excerpts: Polylang already does that. It does not rebuild Polylang's string API, its translation groups or its hreflang output.
 
 ## Polylang hooks and functions used
@@ -102,8 +104,14 @@ Golden cases in `tests/fixtures/chrome/`, each `<case>.input.html` (rendered blo
 ## Open questions (answer before approval)
 
 1. **One module for #184 and #188.** Draft combines both issues into one module `chrome`, because both need the same dictionary, front-end block filter, link rewriting and audit. Recommendation: keep one module. Should the block-theme specifics (switcher block, template parts) be part of v1 or a later spec?
+   Answer (owner, 2026-12-17): keep one module; the switcher block and template-part behaviour stay in v1.
 2. **Which blocks are translated.** Draft translates rendered blocks outside `core/post-content` and `core/post-title` for non-default languages. Should the filter also skip other blocks, or only allow a named list (template-part, navigation, synced pattern, heading, paragraph, button)? Recommendation: all rendered blocks outside post content and post title.
+   Answer (owner, 2026-12-17): all rendered blocks outside post content and post title, the recommendation.
 3. **Switcher form.** Draft provides both a server-rendered `cfpll/language-switcher` block and `[cfpll_language_switcher]` shortcode, sharing one renderer and no JavaScript. Is a block needed in v1, or is the shortcode enough? Recommendation: both, server-rendered only.
+   Answer (owner, 2026-12-17): both, server-rendered only, the recommendation.
 4. **Where the dictionary lives.** Draft stores one non-autoloaded option `cfpll_chrome` with all languages, read at most once per non-default request. Should stored dictionaries be per-language options instead, or a file loaded from a configured directory? Recommendation: one option; the directory is only an import source.
+   Answer (owner, 2026-12-17): one option; the directory is only an import source, the recommendation.
 5. **Link rewriting scope.** Draft maps links whose `href` is the permalink/term link of a source object with a translation, on the same host, and keeps query and fragment. Should relative links and links inside ordinary post content also be rewritten? Recommendation: no; only inside translated chrome.
+   Answer (owner, 2026-12-17): no; only inside translated chrome, the recommendation.
 6. **Admin audit size.** Draft shows at most 100 missing originals per language on the settings tab, with the full list from `wp cfpll chrome audit`. Is a cap acceptable, and is the module settings tab the right place? Recommendation: yes.
+   Answer (owner, 2026-12-17): yes, the recommendation.
