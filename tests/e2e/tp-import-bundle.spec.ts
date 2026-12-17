@@ -185,6 +185,12 @@ async function upload( page: Page, text = bundleText() ): Promise< void > {
 	await expect( page.getByRole( 'button', { name: /^apply/i } ) ).toBeVisible();
 }
 
+/** Clicks Apply and accepts the confirmation dialog. */
+async function apply( page: Page ): Promise< void > {
+	page.once( 'dialog', ( dialog ) => dialog.accept() );
+	await page.getByRole( 'button', { name: /^apply/i } ).click();
+}
+
 /** Waits until the screen's apply has finished: its stored state is gone (spec, "Data stored"). */
 async function finished(): Promise< void > {
 	await expect.poll( () => getOption( 'cfpll_tpi_bundle' ), { timeout: 120_000, intervals: [ 1000 ] } ).toBeNull();
@@ -433,7 +439,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			await upload( page );
 			await expect( page.locator( '#wpbody' ), 'the dry-run summary names the language' ).toContainText( /\bfr\b/ );
 			expect( translationOf( 'post', ids.about, 'fr' ), 'the summary writes nothing' ).toBe( 0 );
-			await page.getByRole( 'button', { name: /^apply/i } ).click();
+			await apply( page );
 			await finished();
 
 			expect( imported( [ ids.company, ids.about, ids.home, ids.story ] ) ).toEqual( byCli );
@@ -494,7 +500,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 				await openScreen( page );
 				await upload( page );
 				const stopped = await stopAfterOneBatch( page );
-				await page.getByRole( 'button', { name: /^apply/i } ).click();
+				await apply( page );
 				await stopped.aborted;
 				await expect.poll( importedCount, { timeout: 60_000 } ).toBeGreaterThan( 0 );
 				expect( importedCount(), 'Control: one batch of one source does not apply the whole bundle' ).toBeLessThan( total );
@@ -519,7 +525,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 				await openScreen( page );
 				await upload( page );
 				const stoppedAgain = await stopAfterOneBatch( page );
-				await page.getByRole( 'button', { name: /^apply/i } ).click();
+				await apply( page );
 				await stoppedAgain.aborted;
 				await expect.poll( importedCount, { timeout: 60_000 } ).toBeGreaterThan( 0 );
 				await page.unroute( '**/wp-admin/admin-ajax.php' );
@@ -580,7 +586,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 
 			await openScreen( page );
 			await upload( page );
-			await page.getByRole( 'button', { name: /^apply/i } ).click();
+			await apply( page );
 			await finished();
 			expect( translationOf( 'post', ids.about, 'fr' ), 'Control: the administrator, through the screen and its nonce, writes' ).toBeGreaterThan( 0 );
 		} );
@@ -595,7 +601,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			try {
 				await openScreen( page );
 				await upload( page );
-				await page.getByRole( 'button', { name: /^apply/i } ).click();
+				await apply( page );
 				await finished();
 				const filtered = getPost( frPost( id ) ).post_content;
 				expect( filtered, 'Control: the paragraph is imported' ).toContain( 'Laine douce.' );
@@ -607,7 +613,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			ok( 'undo' );
 			await openScreen( page );
 			await upload( page );
-			await page.getByRole( 'button', { name: /^apply/i } ).click();
+			await apply( page );
 			await finished();
 			expect( getPost( frPost( id ) ).post_content, 'with unfiltered_html, the markup is kept' ).toBe( content.replace( 'Soft wool.', 'Laine douce.' ) );
 		} );
@@ -626,7 +632,7 @@ test.describe( 'TP-IMPORT bundles and amendments', () => {
 			try {
 				await openScreen( page );
 				await upload( page );
-				await page.getByRole( 'button', { name: /^apply/i } ).click();
+				await apply( page );
 				await finished();
 				expect( translationOf( 'post', ids.about, 'fr' ), 'applied with POLYLANG_PRO defined' ).toBeGreaterThan( 0 );
 			} finally {
