@@ -1,0 +1,109 @@
+<?php
+/**
+ * Translating rendered chrome with the dictionary (docs/specs/chrome.md, CHROME-04 and CHROME-06).
+ *
+ * @package CompanionForPolylang
+ */
+
+namespace CompanionForPolylang\Tests\Integration;
+
+use CompanionForPolylang\Modules\Chrome\Translator;
+use CompanionForPolylang\Tests\Fixtures\DupSite;
+use WP_UnitTestCase;
+
+/**
+ * Applies a dictionary to a rendered HTML fragment: text nodes only, tags and attributes untouched.
+ */
+class ChromeTranslateTest extends WP_UnitTestCase {
+
+	use DupSite;
+
+	/**
+	 * Languages.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->set_up_dup_site();
+	}
+
+	/**
+	 * Restores Polylang.
+	 */
+	public function tear_down(): void {
+		$this->tear_down_dup_site();
+		parent::tear_down();
+	}
+
+	/**
+	 * Golden cases in tests/fixtures/chrome/ (docs/specs/chrome.md, "Fixtures").
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function fixture_cases(): array {
+		return array(
+			'template-part' => array( 'template-part' ),
+		);
+	}
+
+	/**
+	 * A rendered template part is translated and its markup stays byte-identical.
+	 *
+	 * @dataProvider fixture_cases
+	 * @spec CHROME-04
+	 * @group pending
+	 *
+	 * @param string $name Fixture case.
+	 */
+	public function test_fixture( string $name ): void {
+		$dir        = dirname( __DIR__, 2 ) . '/fixtures/chrome/';
+		$input      = rtrim( (string) file_get_contents( $dir . $name . '.input.html' ), "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a fixture.
+		$expected   = rtrim( (string) file_get_contents( $dir . $name . '.expected.html' ), "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a fixture.
+		$dictionary = json_decode( (string) file_get_contents( $dir . $name . '.dictionary.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a fixture.
+		$this->assertIsArray( $dictionary );
+
+		$this->assertSame( $expected, Translator::apply( $input, $dictionary ) );
+	}
+
+	/**
+	 * A dictionary key whose value is another key applies once, not twice.
+	 *
+	 * @spec CHROME-04
+	 * @group pending
+	 */
+	public function test_a_chain_applies_once(): void {
+		$out = Translator::apply(
+			'<p>A</p>',
+			array(
+				'A' => 'B',
+				'B' => 'C',
+			)
+		);
+		$this->assertSame( '<p>B</p>', $out );
+	}
+
+	/**
+	 * A translation holding markup is escaped: only an allowed <a href> survives (CHROME-06).
+	 *
+	 * @spec CHROME-06
+	 * @group security
+	 * @group pending
+	 */
+	public function test_a_translation_is_escaped_and_keeps_only_safe_links(): void {
+		$dictionary = array(
+			'Title'    => '<script>alert(1)</script>',
+			'Subtitle' => '<a href="https://example.org/fr/" onmouseover="alert(1)">Lien</a>',
+			'Quote'    => 'Fish & chips < fresh',
+			'Evil'     => '"><img src=x onerror=alert(1)>',
+		);
+
+		$out = Translator::apply( '<h2>Title</h2><p>Subtitle</p><p>Quote</p><p>Evil</p>', $dictionary );
+
+		$this->assertStringNotContainsString( '<script', $out );
+		$this->assertStringNotContainsString( 'onmouseover', $out );
+		$this->assertStringNotContainsString( '<img', $out );
+		$this->assertStringNotContainsString( 'onerror', $out );
+		$this->assertStringContainsString( '<a href="https://example.org/fr/">Lien</a>', $out );
+		$this->assertStringContainsString( 'Fish &amp; chips &lt; fresh', $out );
+		$this->assertStringContainsString( '<h2>', $out, 'The surrounding markup is untouched.' );
+	}
+}
