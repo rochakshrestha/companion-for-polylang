@@ -40,6 +40,7 @@ Done after 1.4.2 on `main` (unreleased):
 - **TPI** Term archives in `verify` and term URL changes in `plan`, baseline snapshot and parity `verify`, relational ACF values, and the `verify` parity fixes for issues #180–#182.
 - **XLIFF** Basic XLIFF 1.2 export/import for posts, with an allow-list of custom fields (PR #198).
 - **CHROME** Block-theme chrome and string translation: the `cfpll_chrome` dictionary loaded from `tp-import export-strings`, front-end block/gettext translation, link rewriting, the server-rendered language switcher block/shortcode and the read-only missing-string audit tab (issues #184 and #188).
+- **HEALTH** Languages → SEO audit screen: an overall readiness banner, five check cards, per-language cards, a URL table and configuration summary from the existing HEALTH scan.
 
 Done in the same cycle:
 - **BULK** Bulk create missing term translations for translated taxonomies, with parent ordering, copy_content and the add-on hook.

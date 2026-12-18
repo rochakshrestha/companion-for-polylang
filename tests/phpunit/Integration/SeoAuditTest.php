@@ -125,7 +125,6 @@ class SeoAuditTest extends WP_UnitTestCase {
 	 *
 	 * @spec SEO-01
 	 * @group security
-	 * @group pending
 	 */
 	public function test_screen_menu_and_permissions(): void {
 		$this->boot_health();
@@ -147,7 +146,6 @@ class SeoAuditTest extends WP_UnitTestCase {
 	 *
 	 * @spec SEO-02, SEO-06, SEO-09
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_empty_state_and_configuration_summary(): void {
 		$this->boot_health();
@@ -199,7 +197,6 @@ class SeoAuditTest extends WP_UnitTestCase {
 	 * @spec SEO-03, SEO-04, SEO-05, SEO-07
 	 * @group seo
 	 * @group security
-	 * @group pending
 	 */
 	public function test_clean_run_renders_summary_checks_languages_urls_and_stores_results(): void {
 		$this->boot_health();
@@ -248,7 +245,6 @@ class SeoAuditTest extends WP_UnitTestCase {
 	 *
 	 * @spec SEO-03, SEO-04
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_check_categories_and_language_status_follow_the_scan(): void {
 		$urls = $this->urls( $this->p );
@@ -286,7 +282,6 @@ class SeoAuditTest extends WP_UnitTestCase {
 	 *
 	 * @spec SEO-08, SEO-09
 	 * @group security
-	 * @group pending
 	 */
 	public function test_snapshot_values_are_escaped_and_structure_is_accessible(): void {
 		$this->boot_health();
@@ -364,7 +359,6 @@ class SeoAuditTest extends WP_UnitTestCase {
 	 *
 	 * @spec SEO-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_run_audit_refuses_bad_requests_and_get_never_scans(): void {
 		$this->boot_health();
@@ -403,7 +397,6 @@ class SeoAuditTest extends WP_UnitTestCase {
 	 *
 	 * @spec SEO-10
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_audit_cost_and_transient_autoload(): void {
 		$this->boot_health();
@@ -426,7 +419,6 @@ class SeoAuditTest extends WP_UnitTestCase {
 	 *
 	 * @spec SEO-11
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_health_switch_and_coexistence(): void {
 		$builtin = array_values( array_filter( \CompanionForPolylang\Modules\Registry::builtin(), static fn( $m ) => 'health' === $m->id() ) );
