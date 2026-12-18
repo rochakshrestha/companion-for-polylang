@@ -101,6 +101,53 @@ final class Verifier {
 				}
 			}
 		}
+
+		// Term archives, by the same rules as posts (TPI-49), plus the translated pagination address (TPI-52).
+		$per_page = max( 1, (int) get_option( 'posts_per_page' ) );
+		foreach ( $this->plan->terms as $term_id ) {
+			$term = get_term( $term_id );
+			if ( ! $term instanceof \WP_Term || ! pll_is_translated_taxonomy( $term->taxonomy ) ) {
+				continue;
+			}
+			$source_link = get_term_link( $term );
+			if ( is_string( $source_link ) ) {
+				$map[ $this->plan->tp_term_path( $term, $this->plan->default ) ] = $source_link;
+			}
+			foreach ( $this->plan->locales as $locale => $lang ) {
+				$translation = $this->plan->polylang_term( $term_id, $lang );
+				if ( null === $translation ) {
+					continue;
+				}
+				$link   = get_term_link( $translation );
+				$tp_url = $this->plan->tp_term_path( $term, $locale );
+				if ( ! is_string( $link ) || '' === $tp_url ) {
+					continue;
+				}
+				$source_url            = $this->plan->tp_term_path( $term, $locale, true );
+				$key                   = 'term' . $term_id . ':' . $locale;
+				$map[ $tp_url ]        = $link;
+				$map[ $source_url ]    = $link;
+				$pairs[ $key ]         = array(
+					'source'      => $term_id,
+					'translation' => $translation,
+					'locale'      => $locale,
+					'pll_url'     => $link,
+					'term'        => $term_id,
+				);
+				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url, $source_url );
+				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $link );
+				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $link ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) ) {
+					$jobs[ 'old:' . $key ]   = Command::render_job( 'pll', $tp_url );
+					$pairs[ $key ]['tp_url'] = $tp_url;
+				}
+				$word = $this->plan->pagination[ $lang ] ?? '';
+				if ( $term->count > $per_page && '' !== $word ) {
+					$pairs[ $key ]['page_url'] = trailingslashit( $tp_url ) . $word . '/2/';
+					$pairs[ $key ]['pll_page'] = trailingslashit( $link ) . 'page/2/';
+					$jobs[ 'page:' . $key ]    = Command::render_job( 'pll', $pairs[ $key ]['page_url'] );
+				}
+			}
+		}
 		if ( array() === $pairs ) {
 			return array();
 		}
@@ -120,6 +167,10 @@ final class Verifier {
 			}
 		}
 		$extracted = $this->command->extract( $this->plan, '', true, true, $printed );
+		$extracted = is_array( $extracted ) ? $extracted : array(
+			'posts'   => array(),
+			'printed' => array(),
+		);
 
 		$lines = array();
 		foreach ( $pairs as $key => $pair ) {
@@ -146,9 +197,13 @@ final class Verifier {
 			$a = Renderer::head( (string) $tp['html'] );
 			$b = Renderer::head( (string) $pll['html'] );
 
-			$source     = (string) get_post_field( 'post_title', $pair['source'] );
-			$field      = $extracted['posts'][ (string) $pair['source'] ][ $pair['locale'] ]['post_title'] ?? null;
-			$translated = is_array( $field ) && ! empty( $field['translated'] ) ? (string) $field['value'] : $source;
+			$source     = '';
+			$translated = '';
+			if ( ! isset( $pair['term'] ) ) {
+				$source     = (string) get_post_field( 'post_title', $pair['source'] );
+				$field      = $extracted['posts'][ (string) $pair['source'] ][ $pair['locale'] ]['post_title'] ?? null;
+				$translated = is_array( $field ) && ! empty( $field['translated'] ) ? (string) $field['value'] : $source;
+			}
 
 			foreach ( array( 'lang', 'title', 'description', 'h1' ) as $name ) {
 				$expected = array( $a[ $name ] );
@@ -156,7 +211,7 @@ final class Verifier {
 				if ( is_array( $head ) && ! empty( $head['translated'] ) ) {
 					// Free TranslatePress prints <title> and the description in the source language (TPI-46).
 					$expected = array( (string) $head['value'] );
-				} elseif ( in_array( $name, array( 'title', 'h1' ), true ) && $translated !== $source ) {
+				} elseif ( ! isset( $pair['term'] ) && in_array( $name, array( 'title', 'h1' ), true ) && $translated !== $source ) {
 					// As TranslatePress prints a translation: as stored, so WordPress's curled quotes show as typography.
 					$expected[] = str_replace( self::printed( $source ), html_entity_decode( $translated, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $a[ $name ] );
 				}
@@ -190,6 +245,16 @@ final class Verifier {
 			$have = self::languages( $b['hreflang'], array() );
 			if ( $want !== $have ) {
 				$lines[] = sprintf( '%s hreflang: TranslatePress %s, Polylang %s', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
+			}
+
+			// TPI-52: the translated pagination word must reach page 2, by a 301 or a 200.
+			if ( isset( $pair['page_url'], $pair['pll_page'] ) ) {
+				$page = $renders[ 'page:' . $key ] ?? null;
+				if ( ! is_array( $page ) ) {
+					$lines[] = sprintf( '%s render: %s', (string) $pair['page_url'], __( 'the page could not be rendered', 'companion-for-polylang' ) );
+				} elseif ( 200 !== (int) $page['status'] && ! $this->redirects_to( $page, (string) $pair['pll_page'] ) ) {
+					$lines[] = sprintf( '%s status: %d, expected a 301 to %s or a 200', (string) $pair['page_url'], (int) $page['status'], (string) $pair['pll_page'] );
+				}
 			}
 		}
 		return $lines;
