@@ -34,8 +34,12 @@ Check the zip's contents (`bash bin/build-zip.sh`): `vendor/`, `node_modules/`, 
    email, often a few weeks.
 2. Answer the reviewer's questions by reply. The two most likely ones:
    - *Trademark:* point at the "… for Polylang" naming rule and the non-affiliation disclaimer.
-   - *External service:* there is none. The TranslatePress import reads the site's own database, and
-     nothing sends data out (the API-key machine translation idea is still unbuilt).
+   - *External services:* none are used by default. The optional Machine translation module sends a
+     selected post's title, content and excerpt to Google Cloud Translation or Gemini when the site
+     owner saves an API key and runs its explicit bulk action; this is documented under "External
+     services" and "Privacy" in `readme.txt`, together with the providers' terms and privacy links.
+     The health check and TranslatePress baseline snapshot only fetch the site's own URLs (or the
+     `--base` host the user provides), and there is no telemetry or usage tracking.
 3. When accepted, the reviewer creates the SVN repository.
 4. Add the secrets `SVN_USERNAME` and `SVN_PASSWORD` (Settings → Secrets → Actions) and set the
    repository variable `WPORG_DEPLOY` to `true` (Settings → Variables → Actions).

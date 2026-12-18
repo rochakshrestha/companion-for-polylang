@@ -74,6 +74,27 @@ No. It does not run when visitors load your pages. It runs when you open Tools >
 = Is it affiliated with Polylang? =
 No. It is an independent plugin. Polylang is a product of WP SYNTEX.
 
+= Does Companion send data to external services? =
+Only the optional Machine translation module, and only when you save an API key, choose Google Cloud Translation or Gemini, and explicitly run its "Create machine translations" bulk action. The plugin has no telemetry, analytics or usage tracking. See "External services" and "Privacy" below.
+
+== External services ==
+
+Companion for Polylang does not send data to the plugin author or to any analytics service. The only requests to external services are:
+
+* **Google Cloud Translation.** Used only when you select Google Cloud Translation in the optional Machine translation module and run its "Create machine translations" bulk action. The request goes to `https://translation.googleapis.com/language/translate/v2` and sends the API key you saved, the source and target language codes, and the selected posts' non-empty title, content and excerpt fields. Google returns the translated text. Terms of service: https://cloud.google.com/terms. Privacy notice: https://cloud.google.com/terms/cloud-privacy-notice
+* **Gemini.** Used only when you select Gemini in the optional Machine translation module and run its "Create machine translations" bulk action. The request goes to `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` and sends the API key you saved, the source and target language codes, and the selected posts' non-empty title, content and excerpt fields in a prompt. Google returns the translated text. Terms of service: https://ai.google.dev/gemini-api/terms. Privacy policy: https://policies.google.com/privacy
+* **Your own site.** The multilingual health check (Tools > Site Health, its REST route and the SEO audit screen) fetches a sample of pages from your own site to check hreflang, canonicals and page languages. The TranslatePress `snapshot` command fetches URLs from your site home or the `--base` host you provide. Those requests go to the site you configured, not to a third party.
+
+== Privacy ==
+
+Companion for Polylang does not create accounts, collect personal data, send telemetry, or load tracking scripts or external assets. Your site content remains in your WordPress database. The optional machine translation action sends only the selected posts' title, content and excerpt to the provider you choose, as described above. Plugin settings and data are stored in WordPress options and are removed when you uninstall the plugin; the machine translation API key is stored in the non-autoloaded `cfpll_secrets` option and can be removed from the Machine translation tab without running a translation.
+
+== Development ==
+
+Source code, issue tracker and development documentation: https://github.com/rochakshrestha/companion-for-polylang
+
+The distributed zip contains readable PHP source and needs no build step. Development tools (Composer, PHPCS, PHPStan, PHPUnit and Playwright) are described in `AGENTS.md` and `docs/PLAN.md` in the repository and are not included in the plugin zip.
+
 == Screenshots ==
 
 1. The Companion page: one switch per module, and the result of the multilingual check.

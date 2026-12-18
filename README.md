@@ -56,6 +56,10 @@ Not every site has the budget for a premium licence. Personal sites, small shops
 
 Page builder support and more are planned in the [roadmap](docs/ROADMAP.md).
 
+## Privacy and external services
+
+Companion for Polylang collects no telemetry or usage data and loads no external assets. The optional Machine translation module sends a selected post's title, content and excerpt to Google Cloud Translation or Gemini only when you configure your own API key and run its bulk action. The health check and the TranslatePress baseline snapshot only request pages from your own site (or the `--base` host you provide). See the [WordPress.org readme](readme.txt) for the full external-services and privacy details.
+
 ## Get involved
 
 Running free Polylang on a real site? Your feedback shapes what we build first: open an issue and tell us what slows you down.
