@@ -132,7 +132,9 @@ final class TpiModule implements HasSettings {
 	private function render_guide(): void {
 		$commands = array(
 			'wp cfpll tp-import plan',
-			'wp cfpll tp-import run',
+			'wp cfpll tp-import snapshot --file=baseline.json',
+			'wp cfpll tp-import run --misses=misses.csv',
+			'wp cfpll tp-import verify --baseline=baseline.json --content-only',
 			'wp cfpll tp-import verify',
 			'wp cfpll tp-import undo',
 		);
@@ -147,6 +149,9 @@ final class TpiModule implements HasSettings {
 					<li><code><?php echo esc_html( $command ); ?></code></li>
 				<?php endforeach; ?>
 			</ol>
+			<p class="description"><?php esc_html_e( 'Take the production snapshot before the import: pass --base=https://your-production-site.example with the URL list or sitemap so the file remembers the production home. On the copy, verify --baseline compares Polylang with that snapshot without the TranslatePress context, and --content-only fails only on content differences, not on expected non-goals.', 'companion-for-polylang' ); ?></p>
+			<p class="description"><?php esc_html_e( 'If production used the TranslatePress Business or SEO Pack add-ons, keep their plugin files installed on the copy: verify loads them in its TranslatePress context so translated SEO titles and descriptions render as production did. Otherwise compare SEO titles with verify --baseline, or expect differences for them.', 'companion-for-polylang' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Cache plugins such as LiteSpeed purge on every save and print a line per imported post, which can fill the import log with thousands of lines. Suspend the cache plugin during the import, or expect that output, and flush its cache afterwards.', 'companion-for-polylang' ); ?></p>
 			<p class="description"><?php esc_html_e( 'These settings only change front-end display and redirects. They do not start or change an import.', 'companion-for-polylang' ); ?></p>
 			<?php if ( TranslatePress::loaded() ) : ?>
 				<div class="notice notice-warning inline"><p><?php esc_html_e( 'TranslatePress is active. Deactivate it before you run the import.', 'companion-for-polylang' ); ?></p></div>

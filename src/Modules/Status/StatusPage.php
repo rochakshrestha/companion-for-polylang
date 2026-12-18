@@ -194,7 +194,14 @@ final class StatusPage {
 		echo '<tr><th scope="row">' . esc_html__( 'Total', 'companion-for-polylang' ) . '</th>';
 		foreach ( $totals as $count ) {
 			$percent = $groups > 0 ? (int) round( 100 * ( $groups - $count ) / $groups ) : 100;
-			echo '<td>' . esc_html( sprintf( '%d (%d%%)', $count, $percent ) ) . '</td>';
+			echo '<td>' . esc_html(
+				sprintf(
+					/* translators: 1: number of groups missing the language, 2: complete percentage. */
+					__( '%1$d (%2$d%% complete)', 'companion-for-polylang' ),
+					$count,
+					$percent
+				)
+			) . '</td>';
 		}
 		echo '<td>' . esc_html(
 			sprintf(
