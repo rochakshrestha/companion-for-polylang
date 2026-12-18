@@ -618,7 +618,7 @@ test.describe( 'TP-IMPORT', () => {
 			expect( differs.out ).toMatch( /title/i );
 		} );
 
-		test.fixme( 'TPI-59 @seo the TranslatePress render shows the source post after the import, not the imported translation', () => {
+		test( 'TPI-59 @seo the TranslatePress render shows the source post after the import, not the imported translation', () => {
 			dict( FR, [
 				{ original: 'About us', translated: 'À propos' },
 				{ original: 'Company', translated: 'Entreprise' },

@@ -338,7 +338,6 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-58
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_identical_printed_values_are_no_difference_unless_source(): void {
 		$this->dictionary(

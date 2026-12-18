@@ -7,6 +7,8 @@
 
 namespace CompanionForPolylang\Modules\Tpi;
 
+use CompanionForPolylang\Compat\TranslatePress\Adapter as TranslatePress;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -59,6 +61,14 @@ final class Verifier {
 	 * @var array<string, array{dictionary: array<string, string>, gettext: array<string, string>}>|null
 	 */
 	private ?array $chrome = null;
+
+	/**
+	 * Dictionary translations per locale, read once per locale: translated values keyed by normalized
+	 * text, to tell a printed translation from a printed source value (TPI-58).
+	 *
+	 * @var array<string, array<string, true>>
+	 */
+	private array $translations = array();
 
 	/**
 	 * Constructor.
@@ -213,11 +223,16 @@ final class Verifier {
 			}
 
 			foreach ( array( 'lang', 'title', 'description', 'h1' ) as $name ) {
-				$expected = array( $a[ $name ] );
-				$head     = $extracted['printed'][ $key ][ $name ] ?? null;
+				$expected            = array( $a[ $name ] );
+				$printed_translation = null;
+				$head                = $extracted['printed'][ $key ][ $name ] ?? null;
 				if ( is_array( $head ) && ! empty( $head['translated'] ) ) {
 					// Free TranslatePress prints <title> and the description in the source language (TPI-46).
-					$expected = array( (string) $head['value'] );
+					// A value that is already a dictionary translation is not printed untranslated (TPI-58).
+					if ( ! $this->is_translation( (string) $pair['locale'], (string) $a[ $name ] ) ) {
+						$printed_translation = (string) $head['value'];
+						$expected            = array( $printed_translation );
+					}
 				} elseif ( ! isset( $pair['term'] ) && in_array( $name, array( 'title', 'h1' ), true ) && $translated !== $source ) {
 					// As TranslatePress prints a translation: as stored, so WordPress's curled quotes show as typography.
 					$expected[] = str_replace( self::printed( $source ), html_entity_decode( $translated, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $a[ $name ] );
@@ -229,7 +244,18 @@ final class Verifier {
 					$this->notes[] = sprintf( '%s %s: typography only: TranslatePress "%s", Polylang "%s"', $path, $name, $a[ $name ], $b[ $name ] );
 					continue;
 				}
-				$lines[] = sprintf( '%s %s: TranslatePress "%s", Polylang "%s"', $path, $name, $a[ $name ], $b[ $name ] );
+				if ( null !== $printed_translation && $b[ $name ] === $a[ $name ] ) {
+					// Both print the source value: name the translation the dictionary expected (TPI-58).
+					$lines[] = sprintf(
+						'%s %s: TranslatePress "%s", Polylang prints the same value; expected "%s"',
+						$path,
+						$name,
+						$a[ $name ],
+						$printed_translation
+					);
+				} else {
+					$lines[] = sprintf( '%s %s: TranslatePress "%s", Polylang "%s"', $path, $name, $a[ $name ], $b[ $name ] );
+				}
 			}
 
 			foreach ( array(
@@ -507,6 +533,40 @@ final class Verifier {
 	private static function same_url( string $a, string $b ): bool {
 		return untrailingslashit( html_entity_decode( rawurldecode( trim( $a ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) )
 			=== untrailingslashit( html_entity_decode( rawurldecode( trim( $b ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+	}
+
+	/**
+	 * Whether a printed value is itself a dictionary translation in a language (TPI-58): another row
+	 * translates some original to this value, so TranslatePress already printed a translation rather
+	 * than the source language, and a row that translates this value again (TPI-46) must not count.
+	 *
+	 * @param string $locale Locale.
+	 * @param string $value  Printed value.
+	 */
+	private function is_translation( string $locale, string $value ): bool {
+		if ( ! isset( $this->translations[ $locale ] ) ) {
+			$this->translations[ $locale ] = array();
+			foreach ( TranslatePress::dictionary_rows( $this->plan->default, $locale ) as $row ) {
+				if ( $row['original'] === $row['translated'] ) {
+					continue;
+				}
+				$key = self::text_key( $row['translated'] );
+				if ( '' !== $key ) {
+					$this->translations[ $locale ][ $key ] = true;
+				}
+			}
+		}
+		return isset( $this->translations[ $locale ][ self::text_key( $value ) ] );
+	}
+
+	/**
+	 * Text for comparing a printed value with a dictionary translation: entities decoded, whitespace
+	 * collapsed and typography made plain.
+	 *
+	 * @param string $text Text.
+	 */
+	private static function text_key( string $text ): string {
+		return self::typography( ContentTranslator::visible( $text ) );
 	}
 
 	/**

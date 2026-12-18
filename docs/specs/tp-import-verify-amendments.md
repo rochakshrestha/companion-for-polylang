@@ -1,6 +1,6 @@
 # TranslatePress import: parity fixes for `verify` (TPI-57 to TPI-59)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-18. The owner approved the spec text in the task ("Yes do amendment"), including the recommendations under "Decisions". The status line changes to `approved` in the tests PR, which also changes the tests of TPI-43 and TPI-46 that this spec amends.
 
