@@ -290,6 +290,11 @@ final class Command {
 		if ( '' === trim( $original ) || '' === trim( $translated ) ) {
 			return false;
 		}
+		foreach ( array( get_option( 'blogname' ), get_option( 'blogdescription' ) ) as $identity ) {
+			if ( is_string( $identity ) && '' !== trim( $identity ) && trim( wp_strip_all_tags( $identity ) ) === trim( wp_strip_all_tags( $original ) ) ) {
+				return false;
+			}
+		}
 		if ( mb_strlen( $original ) > 300 || mb_strlen( $translated ) > 300 ) {
 			return false;
 		}
