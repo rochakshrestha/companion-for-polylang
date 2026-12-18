@@ -70,9 +70,11 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A published post in both languages and a French front-end request for it.
+	 * A published post in both languages and a front-end request for one of them (French by default).
+	 *
+	 * @param string $language Language slug of the request.
 	 */
-	private function front_end_fr(): void {
+	private function front_end( string $language = 'fr' ): void {
 		$en = $this->make_post(
 			'en',
 			array(
@@ -100,8 +102,8 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 			$pll->links_model->init();
 		}
 		$pll->links   = new \PLL_Frontend_Links( $pll );
-		$pll->curlang = $pll->model->get_language( 'fr' );
-		$this->go_to( (string) get_permalink( $fr ) );
+		$pll->curlang = $pll->model->get_language( $language );
+		$this->go_to( (string) get_permalink( 'en' === $language ? $en : $fr ) );
 	}
 
 	/**
@@ -165,7 +167,7 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 	 * @group pending
 	 */
 	public function test_shortcode_and_block_render_the_same_switcher_with_dictionary_labels_and_fallback(): void {
-		$this->front_end_fr();
+		$this->front_end();
 		$plugin = $this->boot_chrome( array( 'fr' => array( 'language-switcher:fr' => 'Français choisi' ) ) );
 		$this->assertNotNull( $plugin );
 		$this->assertArrayHasKey( 'chrome', $plugin->registry()->all() );
@@ -209,11 +211,12 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 	/**
 	 * A dictionary label in the switcher is escaped as text and never becomes markup or an attribute.
 	 *
-	 * @spec CHROME-08
+	 * @spec CHROME-06 CHROME-08
+	 * @group security
 	 * @group pending
 	 */
 	public function test_switcher_labels_are_escaped(): void {
-		$this->front_end_fr();
+		$this->front_end();
 		$plugin = $this->boot_chrome(
 			array(
 				'fr' => array(
@@ -247,5 +250,51 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 				$this->assertDoesNotMatchRegularExpression( '/\son[a-z]+\s*=/i', $tag, 'No event handler attribute.' );
 			}
 		}
+	}
+
+	/**
+	 * The default language uses the Polylang names and does not read cfpll_chrome; the switcher
+	 * renders there too (CHROME-09).
+	 *
+	 * @spec CHROME-09
+	 * @group performance
+	 * @group pending
+	 */
+	public function test_the_switcher_reads_no_dictionary_in_the_default_language(): void {
+		$reads = 0;
+		add_filter(
+			'pre_option_cfpll_chrome',
+			static function () use ( &$reads ) {
+				++$reads;
+				return false;
+			}
+		);
+		$this->front_end( 'en' );
+		$plugin = $this->boot_chrome(
+			array(
+				'fr' => array( 'language-switcher:en' => 'French dictionary label' ),
+				'en' => array( 'language-switcher:en' => 'Default dictionary label' ),
+			)
+		);
+		$this->assertContains( 'chrome', $plugin->registry()->booted(), 'Control: the chrome module booted.' );
+		$raw = pll_the_languages( array( 'raw' => true ) );
+		$this->assertIsArray( $raw );
+		$this->assertArrayHasKey( 'en', $raw );
+		$this->assertArrayHasKey( 'fr', $raw );
+
+		$reads     = 0;
+		$shortcode = trim( do_shortcode( '[cfpll_language_switcher]' ) );
+		$block     = trim( do_blocks( '<!-- wp:cfpll/language-switcher /-->' ) );
+
+		$this->assertNotSame( '', $shortcode, 'Control: the switcher rendered in the default language.' );
+		$this->assertSame( $shortcode, $block );
+		$links = $this->links( $shortcode );
+		$this->assertCount( 2, $links );
+		$this->assertSame(
+			(string) $raw['en']['name'],
+			$links[ (string) $raw['en']['url'] ]['text'],
+			'The default language uses the Polylang name, not a dictionary label.'
+		);
+		$this->assertSame( 0, $reads, 'The default language does not read cfpll_chrome.' );
 	}
 }
