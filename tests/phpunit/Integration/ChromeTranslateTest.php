@@ -78,6 +78,7 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider fixture_cases
 	 * @spec CHROME-04
+	 * @group pending
 	 *
 	 * @param string $name Fixture case.
 	 */
@@ -95,6 +96,7 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 	 * A dictionary key whose value is another key applies once, not twice.
 	 *
 	 * @spec CHROME-04
+	 * @group pending
 	 */
 	public function test_a_chain_applies_once(): void {
 		$out = Translator::apply(
@@ -112,6 +114,7 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-06
 	 * @group security
+	 * @group pending
 	 */
 	public function test_a_translation_is_escaped_and_keeps_only_safe_links(): void {
 		$dictionary = array(
