@@ -47,6 +47,9 @@ Done in 1.5.0:
 - **SLUG** Translatable author, search, date archive and feed URL bases, with rewrite rules, redirects, canonical URLs and settings validation.
 - **MT** Optional machine translation with the site's own API key for Google Cloud Translation and Gemini, through an explicit post-list bulk action creating drafts.
 
+Done in 1.5.1:
+- **MT** The Machine translation tab links to the selected provider's API key and usage pages, notes that Google bills the project directly, and offers the Gemini model as a dropdown of supported models.
+
 Still planned: page builder compatibility (the owner will name the first builder).
 
 ## Phase 3

@@ -127,6 +127,26 @@ final class MtModule implements HasSettings {
 	}
 
 	/**
+	 * Gemini models offered in the settings dropdown.
+	 *
+	 * @return list<string>
+	 */
+	private function gemini_models(): array {
+		return array(
+			'gemini-2.5-flash',
+			'gemini-2.5-pro',
+			'gemini-2.5-flash-lite',
+			'gemini-3.1-flash-lite',
+			'gemini-3.5-flash-lite',
+			'gemini-3.6-flash',
+			'gemini-3.8-flash',
+			'gemini-helium',
+			'gemini-4-carbon',
+			'gemini-4-neon',
+		);
+	}
+
+	/**
 	 * Renders the settings tab. The saved key is never printed back.
 	 *
 	 * @param array<string, mixed> $values      Current settings.
@@ -152,7 +172,15 @@ final class MtModule implements HasSettings {
 				<tr>
 					<th scope="row"><label for="cfpll-mt-model"><?php esc_html_e( 'Gemini model', 'companion-for-polylang' ); ?></label></th>
 					<td>
-						<input type="text" class="regular-text code" id="cfpll-mt-model" name="<?php echo esc_attr( $name_prefix . '[model]' ); ?>" value="<?php echo esc_attr( $model ); ?>" />
+						<?php $models = $this->gemini_models(); ?>
+						<select id="cfpll-mt-model" name="<?php echo esc_attr( $name_prefix . '[model]' ); ?>">
+							<?php foreach ( $models as $option ) : ?>
+								<option value="<?php echo esc_attr( $option ); ?>" <?php selected( $model, $option ); ?>><?php echo esc_html( $option ); ?></option>
+							<?php endforeach; ?>
+							<?php if ( ! in_array( $model, $models, true ) ) : ?>
+								<option value="<?php echo esc_attr( $model ); ?>" selected><?php echo esc_html( $model ); ?></option>
+							<?php endif; ?>
+						</select>
 					</td>
 				</tr>
 				<tr>
@@ -167,6 +195,20 @@ final class MtModule implements HasSettings {
 								<input type="checkbox" name="<?php echo esc_attr( $name_prefix . '[remove_api_key]' ); ?>" value="1" />
 								<?php esc_html_e( 'Remove saved API key', 'companion-for-polylang' ); ?>
 							</label>
+						</p>
+						<p class="description">
+							<?php esc_html_e( 'Google bills your project directly. Companion for Polylang does not track usage or costs.', 'companion-for-polylang' ); ?>
+						</p>
+						<p>
+							<?php if ( 'gemini' === $provider ) : ?>
+								<a href="<?php echo esc_url( 'https://aistudio.google.com/apikey' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get a Gemini API key', 'companion-for-polylang' ); ?></a>
+								&middot;
+								<a href="<?php echo esc_url( 'https://console.cloud.google.com/apis/dashboard' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check API usage', 'companion-for-polylang' ); ?></a>
+							<?php else : ?>
+								<a href="<?php echo esc_url( 'https://console.cloud.google.com/apis/credentials' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Create an API key', 'companion-for-polylang' ); ?></a>
+								&middot;
+								<a href="<?php echo esc_url( 'https://console.cloud.google.com/apis/dashboard' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check usage and quotas', 'companion-for-polylang' ); ?></a>
+							<?php endif; ?>
 						</p>
 					</td>
 				</tr>

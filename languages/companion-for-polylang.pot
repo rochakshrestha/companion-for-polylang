@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "POT-Creation-Date: 2026-12-18T16:53:02+00:00\n"
-"Project-Id-Version: Companion for Polylang 1.5.0\n"
+"Project-Id-Version: Companion for Polylang 1.5.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -1057,36 +1057,56 @@ msgstr ""
 msgid "Adds a post-list bulk action that creates draft translations with Google Cloud Translation or Gemini using the site's own API key. It translates only the title, content and excerpt, and never runs on save or page views."
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:144
+#: src/Modules/Mt/MtModule.php:164
 msgid "Provider"
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:147
+#: src/Modules/Mt/MtModule.php:167
 msgid "Google Cloud Translation"
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:148
+#: src/Modules/Mt/MtModule.php:168
 msgid "Gemini"
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:153
+#: src/Modules/Mt/MtModule.php:173
 msgid "Gemini model"
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:159
+#: src/Modules/Mt/MtModule.php:187
 msgid "API key"
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:163
+#: src/Modules/Mt/MtModule.php:191
 msgid "A key is saved. Leave this empty to keep it."
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:163
+#: src/Modules/Mt/MtModule.php:191
 msgid "No key is saved yet."
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:168
+#: src/Modules/Mt/MtModule.php:196
 msgid "Remove saved API key"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:200
+msgid "Google bills your project directly. Companion for Polylang does not track usage or costs."
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:204
+msgid "Get a Gemini API key"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:206
+msgid "Check API usage"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:208
+msgid "Create an API key"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:210
+msgid "Check usage and quotas"
 msgstr ""
 
 #: src/Modules/Mt/MtProvider.php:73

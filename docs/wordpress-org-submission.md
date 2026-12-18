@@ -10,7 +10,7 @@ Owner-only from step 2 onwards. Everything before it can be checked by anyone wi
 - **Non-affiliation disclaimer** in `readme.txt`, `README.md` and the settings page (CORE-08).
 - **`readme.txt`**: description, installation, FAQ, four screenshot captions that match the four
   images in `.wordpress-org/`, changelog, `Requires at least: 6.8`, `Requires PHP: 8.3`,
-  `Tested up to`, `Stable tag: 1.5.0`.
+  `Tested up to`, `Stable tag: 1.5.1`.
 - **Plugin Check and packaging** are CI gates: gate 14 (`wp plugin check` on the built zip) and
   gate 15 (the zip installs on a fresh site; uninstall leaves no `cfpll_` rows).
 - **Deploy pipeline:** `.github/workflows/release.yml` builds the zip on every tag, smoke-tests it,
@@ -43,7 +43,7 @@ Check the zip's contents (`bash bin/build-zip.sh`): `vendor/`, `node_modules/`, 
 3. When accepted, the reviewer creates the SVN repository.
 4. Add the secrets `SVN_USERNAME` and `SVN_PASSWORD` (Settings → Secrets → Actions) and set the
    repository variable `WPORG_DEPLOY` to `true` (Settings → Variables → Actions).
-5. Tag the next release (`1.5.0` after this release). The release workflow deploys the same zip it
+5. Tag the next release (`1.5.1` after this release). The release workflow deploys the same zip it
    attached to the GitHub release, so the two never drift.
 
 ## After approval
