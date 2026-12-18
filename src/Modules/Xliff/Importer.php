@@ -56,7 +56,7 @@ final class Importer {
 			$source      = (int) $match[1];
 			$field       = $match[2];
 			$translation = get_post( $source ) instanceof \WP_Post ? (int) pll_get_post( $source, $target ) : 0;
-			if ( $translation <= 0 || 'trash' === get_post_status( $translation ) ) {
+			if ( $translation <= 0 || 'trash' === get_post_status( $translation ) || ! current_user_can( 'edit_post', $translation ) ) {
 				++$report['skipped'];
 				continue;
 			}

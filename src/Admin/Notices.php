@@ -108,7 +108,7 @@ final class Notices {
 		}
 
 		printf(
-			'<div class="notice notice-%1$s"><p>%2$s</p></div>',
+			'<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>',
 			esc_attr( $notice['type'] ),
 			esc_html( $notice['message'] )
 		);

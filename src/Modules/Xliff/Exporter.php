@@ -89,7 +89,14 @@ final class Exporter {
 			}
 		}
 		$found = get_posts( $args );
-		return array_values( array_filter( is_array( $found ) ? $found : array(), static fn( $post ): bool => $post instanceof \WP_Post ) );
+		return array_values(
+			array_filter(
+				is_array( $found ) ? $found : array(),
+				static fn( $post ): bool => $post instanceof \WP_Post
+					&& current_user_can( 'read_post', $post->ID )
+					&& ( '' === $post->post_password || current_user_can( 'edit_post', $post->ID ) )
+			)
+		);
 	}
 
 	/**

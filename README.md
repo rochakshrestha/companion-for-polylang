@@ -6,7 +6,7 @@ Companion for Polylang is a free add-on for the free [Polylang](https://wordpres
 
 > Not affiliated with or endorsed by WP SYNTEX, the makers of Polylang. For official premium support and advanced features see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-**Status: 1.4.2.** One-click duplication, bulk translations, translated media details, field sync, ACF field and block support, translated URL slugs, a multilingual health check, a translation status report and an import from TranslatePress are ready to use. Download the zip from [Releases](https://github.com/rochakshrestha/companion-for-polylang/releases). **See what's planned next in the [roadmap](docs/ROADMAP.md).**
+**Status: 1.5.0.** One-click duplication, bulk translations, translated media details, field sync, ACF field and block support, translated URL slugs, a multilingual health check with an SEO audit screen, a translation status report, block theme chrome translation, XLIFF exchange, optional machine translation and an import from TranslatePress are ready to use. Download the zip from [Releases](https://github.com/rochakshrestha/companion-for-polylang/releases). **See what's planned next in the [roadmap](docs/ROADMAP.md).**
 
 **Renamed:** this plugin was called Toolkit for Polylang up to 0.1.0. If you installed that release, activate Companion for Polylang first (your settings move over), then delete Toolkit for Polylang.
 
@@ -39,6 +39,10 @@ Not every site has the budget for a premium licence. Personal sites, small shops
 | 🧩 | **ACF fields and blocks** | Advanced Custom Fields and Secure Custom Fields keep working in translations, with images, posts and terms pointing to their translated versions. |
 | 🔄 | **Field sync you choose** | Keep opening hours, phone numbers or other custom fields the same across languages, one field at a time. |
 | 🖼️ | **Translated media details** | Alt text, captions and descriptions carried over to every language, for better accessibility and image search. |
+| 🔍 | **SEO audit** | Languages → SEO audit turns the multilingual health scan into readiness checks, per-language cards and a URL table with a configuration summary. |
+| 🌐 | **Block theme chrome** | Translate template parts, menus, synced patterns and theme strings with a per-language dictionary, plus a server-rendered language switcher block and shortcode. |
+| 🗂️ | **Translation exchange** | Export posts as XLIFF 1.2 for a translator and import the translated file back into the existing translations. |
+| 🤖 | **Machine translation** | An optional post-list action creates draft translations with Google Cloud Translation or Gemini using your own API key. |
 | 🤝 | **Plays well with others** | Works alongside Yoast SEO, Rank Math and popular AI translation add-ons for Polylang. |
 
 ## Our promises
@@ -50,7 +54,11 @@ Not every site has the budget for a premium licence. Personal sites, small shops
 
 ## Coming later
 
-Better string translation management, translation import and export, page builder support, and optional machine translation with your own API key. See the [roadmap](docs/ROADMAP.md).
+Page builder support and more are planned in the [roadmap](docs/ROADMAP.md).
+
+## Privacy and external services
+
+Companion for Polylang collects no telemetry or usage data and loads no external assets. The optional Machine translation module sends a selected post's title, content and excerpt to Google Cloud Translation or Gemini only when you configure your own API key and run its bulk action. The health check and the TranslatePress baseline snapshot only request pages from your own site (or the `--base` host you provide). See the [WordPress.org readme](readme.txt) for the full external-services and privacy details.
 
 ## Get involved
 
