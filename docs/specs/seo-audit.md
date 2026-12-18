@@ -1,6 +1,6 @@
-# Multilingual SEO audit screen (SEO-01 to SEO-14)
+# Multilingual SEO audit screen (SEO-01 to SEO-11)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-18. The owner approved the spec text in the task ("it is approced and also work on this report...").
 
