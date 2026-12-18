@@ -37,7 +37,7 @@ final class XliffScreen {
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="<?php echo esc_attr( XliffModule::EXPORT_ACTION ); ?>" />
 					<?php wp_nonce_field( XliffModule::EXPORT_ACTION ); ?>
-					<?php $this->language_selects( $languages ); ?>
+					<?php $this->language_selects( $languages, 'export' ); ?>
 					<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Download XLIFF file', 'companion-for-polylang' ); ?></button></p>
 				</form>
 
@@ -50,7 +50,7 @@ final class XliffScreen {
 						<label for="cfpll-xliff-file"><?php esc_html_e( 'XLIFF file', 'companion-for-polylang' ); ?></label>
 						<input type="file" id="cfpll-xliff-file" name="xliff_file" accept=".xliff,.xlf,.xml" required />
 					</p>
-					<?php $this->language_selects( $languages, false ); ?>
+					<?php $this->language_selects( $languages, 'import', false ); ?>
 					<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Import translations', 'companion-for-polylang' ); ?></button></p>
 				</form>
 			<?php endif; ?>
@@ -209,19 +209,21 @@ final class XliffScreen {
 	}
 
 	/**
-	 * Two language selects, source and target (or only the target).
+	 * Two language selects, source and target (or only the target), with ids unique per form: both
+	 * forms are on one page, so a shared id would bind a label to the other form's select.
 	 *
 	 * @param array<string, string> $languages slug => name.
+	 * @param string                $prefix    Form prefix for the ids, e.g. `export`.
 	 * @param bool                  $source    Whether to print the source select too.
 	 */
-	private function language_selects( array $languages, bool $source = true ): void {
+	private function language_selects( array $languages, string $prefix, bool $source = true ): void {
 		$default = (string) pll_default_language();
 		$fields  = $source ? array(
 			'source_lang' => __( 'From', 'companion-for-polylang' ),
 			'target_lang' => __( 'To', 'companion-for-polylang' ),
 		) : array( 'target_lang' => __( 'Into', 'companion-for-polylang' ) );
 		foreach ( $fields as $name => $label ) {
-			$id     = 'cfpll-xliff-' . str_replace( '_', '-', $name );
+			$id     = 'cfpll-xliff-' . $prefix . '-' . str_replace( '_', '-', $name );
 			$chosen = 'source_lang' === $name ? $default : '';
 			?>
 			<p>

@@ -812,6 +812,8 @@ class XliffTest extends WP_UnitTestCase {
 			$this->assertStringContainsString( $name, $html, 'Every language is offered.' );
 		}
 		$this->assertMatchesRegularExpression( '/<option value="en"[^>]*selected/', $html, 'The default language is the source.' );
+		$this->assertStringContainsString( 'id="cfpll-xliff-export-target-lang"', $html );
+		$this->assertStringContainsString( 'id="cfpll-xliff-import-target-lang"', $html, 'Both forms are on one page: their ids differ.' );
 		$this->assertStringNotContainsString( 'Add at least two languages', $html );
 	}
 
