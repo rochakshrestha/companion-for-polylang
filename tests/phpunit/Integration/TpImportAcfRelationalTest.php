@@ -70,31 +70,7 @@ class TpImportAcfRelationalTest extends WP_UnitTestCase {
 		update_field( 'field_related', array( $this->ids['R2'] ), $id );
 		$this->assertSame( (string) $this->ids['R'], (string) get_post_meta( $id, 'featured', true ), 'Fixture: the post object value is stored.' );
 		$this->assertSame( '', (string) get_post_meta( $id, 'box', true ), 'Fixture: the group field is empty.' );
-		$this->french( $id );
 		return $id;
-	}
-
-	/**
-	 * A French translation of a post, without ACF values.
-	 *
-	 * @param int $id Source post.
-	 */
-	private function french( int $id ): int {
-		$fr = self::factory()->post->create(
-			array(
-				'post_type'   => get_post_type( $id ),
-				'post_status' => 'publish',
-				'post_title'  => 'Traduction',
-			)
-		);
-		pll_set_post_language( $fr, 'fr' );
-		pll_save_post_translations(
-			array(
-				'en' => $id,
-				'fr' => $fr,
-			)
-		);
-		return $fr;
 	}
 
 	/**
@@ -121,7 +97,7 @@ class TpImportAcfRelationalTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->run_exit, $out );
 		$fr = $this->tpi_translation( $id );
 		$this->assertGreaterThan( 0, $fr, $out );
-		$this->assertSame( (string) $this->ids['A'], (string) get_post_meta( $fr, 'hero', true ), 'With the module off the value is copied unchanged.' );
+		$this->assertSame( (string) $this->ids['R'], (string) get_post_meta( $fr, 'featured', true ), 'With the module off the value is copied unchanged.' );
 
 		// No relational values: no ACF line.
 		$plain = $this->tpi_post( array( 'post_title' => 'Plain' ) );
