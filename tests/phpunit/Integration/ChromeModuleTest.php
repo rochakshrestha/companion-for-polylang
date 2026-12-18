@@ -41,6 +41,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$this->set_up_dup_site();
+		$this->set_permalink_structure( '/%postname%/' ); // So a link with a query and a fragment is a valid URL.
 		$this->previous_curlang = PLL()->curlang ?? null;
 	}
 
@@ -118,7 +119,6 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-03
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_off_by_default_and_held_back_by_pro(): void {
 		delete_option( Options::OPTION_NAME );
@@ -139,7 +139,6 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 * and the default language is unchanged.
 	 *
 	 * @spec CHROME-04
-	 * @group pending
 	 */
 	public function test_rendered_chrome_is_translated(): void {
 		$this->current_language( 'fr' );
@@ -173,7 +172,6 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 * and stay when there is no translation or the target is already in the language.
 	 *
 	 * @spec CHROME-05
-	 * @group pending
 	 */
 	public function test_links_in_chrome_point_to_the_translation(): void {
 		$en    = $this->make_post(
@@ -235,7 +233,6 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 * left alone when another filter already changed it.
 	 *
 	 * @spec CHROME-07
-	 * @group pending
 	 */
 	public function test_gettext_uses_the_dictionary(): void {
 		$this->current_language( 'fr' );
@@ -253,7 +250,6 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-09
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_the_dictionary_is_read_at_most_once_and_never_in_the_default_language(): void {
 		$reads = 0;
@@ -272,6 +268,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 		$this->current_language( 'en' );
 		$this->boot_chrome( true, array( 'fr' => array( 'The Journal' => 'Le Journal' ) ) );
 		$module = $this->chrome_plugin->registry()->all()['chrome'];
+		$reads  = 0;
 		$module->render_block( '<h1>The Journal</h1>', $chrome );
 		$this->assertSame( 0, $reads, 'The default language does not read the dictionary.' );
 
@@ -290,7 +287,6 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-09
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_an_admin_request_adds_no_hooks(): void {
 		set_current_screen( 'dashboard' );
@@ -305,6 +301,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 		$this->current_language( 'fr' );
 		$this->boot_chrome( true, array( 'fr' => array( 'X' => 'Y' ) ) );
 		$this->assert_chrome_booted();
+		$reads = 0;
 
 		$this->assertSame( 0, $this->chrome_callbacks( 'render_block' ) );
 		$this->assertSame( 0, $this->chrome_callbacks( 'gettext' ) );
