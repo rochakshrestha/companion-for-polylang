@@ -5,11 +5,13 @@ decisions in `docs/decisions/`. Ordered by what blocks others.
 
 ## Now
 
-- [ ] XLIFF code PR: the spec is approved and its pending tests landed in #176; implementation
-  follows the tests' API contract when asked for.
-- [ ] Decide the remaining Phase 2 order after XLIFF: string translation management, bulk
-  translation for taxonomies, page builder compatibility, optional machine translation,
-  translatable archive/author/search/feed slug bases.
+- [ ] Remaining Phase 2 specs are drafted and await owner approval, then their tests and code PRs:
+  `docs/specs/bulk-terms.md` (bulk term translations, BULK-18 to BULK-27),
+  `docs/specs/slug-url-bases.md` (translatable archive/author/search/feed bases, SLUG-19 to
+  SLUG-28), and `docs/specs/machine-translation.md` (Google Cloud Translation and Gemini,
+  MT-01 to MT-14).
+- [ ] Page builder compatibility: waiting for the owner to name the first builder (the owner chose
+  "later").
 
 ## Owner actions (cannot be delegated to agents)
 
@@ -31,12 +33,15 @@ decisions in `docs/decisions/`. Ordered by what blocks others.
   multisite install leaves `wp_blogs` empty, so `ms-settings.php` exits before PHPUnit runs. Evidence
   and the re-test recipe: `docs/decisions/0003-multisite-leg-blocked.md`. No module claims multisite
   support in the meantime.
-- [ ] Role separation in `AGENTS.md` (which tasks agents may merge vs owner-only) — protected
+- [x] Role separation in `AGENTS.md` (which tasks agents may merge vs owner-only) — protected
   path, needs its own PR (`docs/PLAN.md` M0.5).
 
 ## Done
 
 - PR #168 (DUP-15, ACF-25: map the valid block after a broken opener) landed 2026-12-16.
 - 1.4.2 tagged (TPI field-report fixes #167, DUP-15/ACF-25 #168).
+- XLIFF module implemented (PR #198).
+- Chrome module and audit/switcher landed (PRs #210 to #219; issues #184 and #188 closed).
+- TPI verify parity fixes landed (PRs #220 and #221; issue #182 closed).
 
-See `docs/ROADMAP.md` for shipped features and git tags for releases (0.1.0 – 1.4.1).
+See `docs/ROADMAP.md` for shipped features and git tags for releases (0.1.0 – 1.4.2).
