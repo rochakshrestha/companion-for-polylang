@@ -85,15 +85,6 @@ final class Command {
 		$stale = __( 'Translation groups that list a deleted post or term; run creates the translation again: source (language): missing ID', 'companion-for-polylang' );
 		self::section( $stale, $plan->stale );
 
-		$relational = Options::is_module_enabled( 'acf' ) ? 0 : $plan->relational_count();
-		if ( $relational > 0 ) {
-			$lines = array();
-			foreach ( $plan->locales as $lang ) {
-				$lines[] = sprintf( '%s: %d', $lang, $relational );
-			}
-			self::section( __( 'Relational ACF values (images, galleries, post links) that will keep pointing at source-language objects; the ACF module maps them when it is on:', 'companion-for-polylang' ), $lines );
-		}
-
 		$chrome = array();
 		foreach ( $plan->chrome() as $locale => $rows ) {
 			$chrome[] = sprintf(

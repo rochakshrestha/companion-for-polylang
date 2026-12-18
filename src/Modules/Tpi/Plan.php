@@ -566,6 +566,18 @@ final class Plan {
 		if ( ( $slug['x_default'] ?? 'polylang' ) !== 'default_language' ) {
 			$this->recommendations[] = __( 'TranslatePress pointed x-default at the default language on every page: set the SLUG module\'s x-default to "default language" to keep it.', 'companion-for-polylang' );
 		}
+		$relational = Options::is_module_enabled( 'acf' ) ? 0 : $this->relational_count();
+		if ( $relational > 0 ) {
+			$counts = array();
+			foreach ( $this->locales as $lang ) {
+				$counts[] = sprintf( '%s: %d', $lang, $relational );
+			}
+			$this->recommendations[] = sprintf(
+				/* translators: %s: number of values per language, such as "fr: 2, ne: 2". */
+				__( 'Relational ACF values (images, galleries, post links) will keep pointing at source-language objects; turn on the ACF module to map them (%s).', 'companion-for-polylang' ),
+				implode( ', ', $counts )
+			);
+		}
 	}
 
 	/**
