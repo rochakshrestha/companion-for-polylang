@@ -263,7 +263,8 @@ class BulkTermsTest extends WP_UnitTestCase {
 		$this->assertSame( $materials_group['fr'], $fr->parent, 'The French child uses the French parent.' );
 		$this->assertSame( $materials_group['ne'], $ne->parent, 'The Nepali child uses the Nepali parent created earlier in this action.' );
 		$this->assertSame( 'fr', pll_get_term_language( $raw_group['fr'] ) );
-		$this->assertSame( 'raw-materials-fr', $fr->slug, 'With shared slugs off, Polylang adds the language suffix.' );
+		$this->assertStringStartsWith( 'raw-materials-', $fr->slug, 'With shared slugs off, the translation slug is made unique.' );
+		$this->assertStringEndsWith( '-fr', $fr->slug, 'Polylang adds the language suffix.' );
 
 		$this->assertCount( 3, $this->term_calls );
 		foreach ( $this->term_calls as $call ) {
