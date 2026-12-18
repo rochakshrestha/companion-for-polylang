@@ -425,12 +425,22 @@ final class Command {
 	 * [--strict]
 	 * : Also count differences in typography only (quotes, dashes, ellipses, spaces).
 	 *
+	 * [--baseline=<file>]
+	 * : Compare the Polylang site with a baseline file written by `snapshot`, without the TranslatePress context.
+	 *
+	 * [--content-only]
+	 * : With --baseline, only content differences fail the command.
+	 *
 	 * @param string[]             $args  Arguments.
 	 * @param array<string, mixed> $assoc Options.
 	 */
 	public function verify( array $args, array $assoc ): void {
 		unset( $args );
 		$plan = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
+		if ( isset( $assoc['baseline'] ) && is_string( $assoc['baseline'] ) && '' !== $assoc['baseline'] ) {
+			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ) );
+			return;
+		}
 		if ( TranslatePress::loaded() ) {
 			\WP_CLI::error( __( 'TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first.', 'companion-for-polylang' ) );
 		}
@@ -461,6 +471,269 @@ final class Command {
 				$verifier->checked
 			)
 		);
+	}
+
+	/**
+	 * Compares the Polylang site with a baseline written by `snapshot` (TPI-54 to TPI-56): three
+	 * sections, Content differences, Expected non-goals and Planned URL changes.
+	 *
+	 * @param Plan   $plan         Plan.
+	 * @param string $file         Baseline file.
+	 * @param bool   $content_only Whether only content differences fail.
+	 */
+	private function verify_baseline( Plan $plan, string $file, bool $content_only ): void {
+		$baseline = self::read_baseline( $file );
+		if ( null === $baseline ) {
+			/* translators: %s: file. */
+			\WP_CLI::error( sprintf( __( 'The baseline %s is missing, unreadable or not a version 1 baseline.', 'companion-for-polylang' ), $file ) );
+		}
+		$result = ( new Verifier( $plan, $this ) )->against( $baseline );
+		foreach ( array(
+			__( 'Content differences', 'companion-for-polylang' ) => $result['content'],
+			__( 'Expected non-goals', 'companion-for-polylang' )  => $result['non_goals'],
+			__( 'Planned URL changes', 'companion-for-polylang' ) => $result['planned'],
+		) as $title => $lines ) {
+			\WP_CLI::line( sprintf( '%s (%d):', $title, count( $lines ) ) );
+			foreach ( $lines as $line ) {
+				\WP_CLI::line( '  ' . $line );
+			}
+		}
+		$count = count( $result['content'] ) + ( $content_only ? 0 : count( $result['non_goals'] ) );
+		if ( $count > 0 ) {
+			\WP_CLI::error(
+				sprintf(
+					/* translators: %d: number of differences. */
+					_n( '%d difference.', '%d differences.', $count, 'companion-for-polylang' ),
+					$count
+				)
+			);
+		}
+		\WP_CLI::success(
+			sprintf(
+				/* translators: %d: number of URLs. */
+				__( '%d baseline URLs matched.', 'companion-for-polylang' ),
+				$result['matched']
+			)
+		);
+	}
+
+	/**
+	 * A baseline file, validated (TPI-56): format 1, a pages array of arrays whose fields are scalars
+	 * (hreflang an array of scalars).
+	 *
+	 * @param string $file File.
+	 * @return array{home: string, pages: array<int, array<string, mixed>>}|null Null when invalid.
+	 */
+	private static function read_baseline( string $file ): ?array {
+		if ( ! is_readable( $file ) ) {
+			return null;
+		}
+		$json = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a local file.
+		$data = is_string( $json ) ? json_decode( $json, true ) : null;
+		if ( ! is_array( $data ) || 1 !== (int) ( $data['format'] ?? 0 ) || ! isset( $data['pages'] ) || ! is_array( $data['pages'] ) ) {
+			return null;
+		}
+		$pages = array();
+		foreach ( $data['pages'] as $page ) {
+			if ( ! is_array( $page ) ) {
+				return null;
+			}
+			foreach ( $page as $key => $value ) {
+				if ( 'hreflang' === $key ) {
+					if ( ! is_array( $value ) ) {
+						return null;
+					}
+					foreach ( $value as $href ) {
+						if ( ! is_scalar( $href ) ) {
+							return null;
+						}
+					}
+				} elseif ( ! is_scalar( $value ) ) {
+					return null;
+				}
+			}
+			$pages[] = $page;
+		}
+		return array(
+			'home'  => (string) ( $data['home'] ?? '' ),
+			'pages' => $pages,
+		);
+	}
+
+	/**
+	 * Fetches the site's public pages and writes their head fields to a baseline file (TPI-53).
+	 *
+	 * ## OPTIONS
+	 *
+	 * --file=<path>
+	 * : Baseline file to write (mode 0600).
+	 *
+	 * [--urls=<sitemap|file>]
+	 * : `sitemap` (default) or a text file with one URL per line, blank lines and # comments ignored.
+	 *
+	 * [--sitemap=<url>]
+	 * : Sitemap index to read. Default: the site's /wp-sitemap.xml.
+	 *
+	 * [--base=<url>]
+	 * : Only http(s) URLs on this URL's host are fetched. Default: home_url().
+	 *
+	 * [--limit=<n>]
+	 * : Most URLs to fetch. Default: 500.
+	 *
+	 * @param string[]             $args  Arguments.
+	 * @param array<string, mixed> $assoc Options.
+	 */
+	public function snapshot( array $args, array $assoc ): void {
+		unset( $args );
+		$file = isset( $assoc['file'] ) && is_string( $assoc['file'] ) ? $assoc['file'] : '';
+		if ( '' === $file ) {
+			\WP_CLI::error( __( 'Give the baseline file with --file=<path>.', 'companion-for-polylang' ) );
+		}
+		$base  = isset( $assoc['base'] ) && is_string( $assoc['base'] ) ? $assoc['base'] : home_url();
+		$limit = isset( $assoc['limit'] ) && is_numeric( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 500;
+		$host  = (string) wp_parse_url( $base, PHP_URL_HOST );
+
+		$kept = array();
+		$seen = array();
+		$skip = array();
+		foreach ( $this->snapshot_urls( $assoc ) as $url ) {
+			$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+			if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || wp_parse_url( $url, PHP_URL_HOST ) !== $host ) {
+				$skip[] = $url;
+				continue;
+			}
+			if ( isset( $seen[ $url ] ) ) {
+				continue;
+			}
+			$seen[ $url ] = true;
+			$kept[]       = $url;
+		}
+		$over = array_slice( $kept, $limit );
+		$kept = array_slice( $kept, 0, $limit );
+
+		$pages = array();
+		foreach ( $kept as $url ) {
+			$response = wp_remote_get( $url, array( 'timeout' => 20 ) );
+			if ( is_wp_error( $response ) ) {
+				\WP_CLI::error( $response->get_error_message() );
+			}
+			$head     = Renderer::head( (string) wp_remote_retrieve_body( $response ) );
+			$robots   = $head['robots'];
+			$x_robots = wp_remote_retrieve_header( $response, 'x-robots-tag' );
+			if ( is_string( $x_robots ) && '' !== $x_robots ) {
+				$robots = '' === $robots ? $x_robots : $robots . ', ' . $x_robots;
+			}
+			$pages[] = array(
+				'url'         => $url,
+				'status'      => (int) wp_remote_retrieve_response_code( $response ),
+				'lang'        => $head['lang'],
+				'title'       => $head['title'],
+				'description' => $head['description'],
+				'h1'          => $head['h1'],
+				'canonical'   => $head['canonical'],
+				'robots'      => $robots,
+				'hreflang'    => (object) $head['hreflang'],
+			);
+		}
+
+		$error = Bundle::write_private(
+			$file,
+			(string) wp_json_encode(
+				array(
+					'format' => 1,
+					'time'   => gmdate( 'Y-m-d\TH:i:s\Z' ),
+					'home'   => home_url(),
+					'pages'  => $pages,
+				),
+				JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+			) . "\n"
+		);
+		if ( null !== $error ) {
+			\WP_CLI::error( $error );
+		}
+		foreach ( $skip as $url ) {
+			/* translators: 1: host, 2: URL. */
+			\WP_CLI::line( sprintf( __( 'Skipped, not http(s) on %1$s: %2$s', 'companion-for-polylang' ), $host, $url ) );
+		}
+		if ( array() !== $over ) {
+			/* translators: 1: number of URLs, 2: limit. */
+			\WP_CLI::line( sprintf( __( '%1$d URLs over the limit (%2$d) were not fetched.', 'companion-for-polylang' ), count( $over ), $limit ) );
+		}
+		\WP_CLI::success(
+			sprintf(
+				/* translators: 1: number of URLs, 2: file. */
+				__( 'Wrote %1$d URLs to %2$s.', 'companion-for-polylang' ),
+				count( $pages ),
+				$file
+			)
+		);
+	}
+
+	/**
+	 * The URLs to snapshot: the sitemap's, or the lines of the list file.
+	 *
+	 * @param array<string, mixed> $assoc Options.
+	 * @return string[]
+	 */
+	private function snapshot_urls( array $assoc ): array {
+		$urls = isset( $assoc['urls'] ) && is_string( $assoc['urls'] ) ? $assoc['urls'] : 'sitemap';
+		if ( 'sitemap' !== $urls ) {
+			if ( ! is_readable( $urls ) ) {
+				/* translators: %s: file. */
+				\WP_CLI::error( sprintf( __( 'Cannot read %s.', 'companion-for-polylang' ), $urls ) );
+			}
+			$text = (string) file_get_contents( $urls ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a local file.
+			$out  = array();
+			foreach ( explode( "\n", $text ) as $line ) {
+				$line = trim( $line );
+				if ( '' === $line || str_starts_with( $line, '#' ) ) {
+					continue;
+				}
+				$out[] = $line;
+			}
+			return $out;
+		}
+		$sitemap = isset( $assoc['sitemap'] ) && is_string( $assoc['sitemap'] ) ? $assoc['sitemap'] : home_url( '/wp-sitemap.xml' );
+		return $this->sitemap_urls( $sitemap, 0 );
+	}
+
+	/**
+	 * Page URLs of a sitemap index or urlset, read as XML data and following child sitemaps. Only the
+	 * site's own host is read (TPI-56).
+	 *
+	 * @param string $url   Sitemap URL.
+	 * @param int    $depth Recursion depth.
+	 * @return string[]
+	 */
+	private function sitemap_urls( string $url, int $depth ): array {
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( $depth > 3 || wp_parse_url( $url, PHP_URL_HOST ) !== $host ) {
+			/* translators: %s: URL. */
+			\WP_CLI::error( sprintf( __( 'The sitemap %s is on another host than the site.', 'companion-for-polylang' ), $url ) );
+		}
+		$response = wp_remote_get( $url );
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			/* translators: %s: URL. */
+			\WP_CLI::error( sprintf( __( 'Cannot read the sitemap %s.', 'companion-for-polylang' ), $url ) );
+		}
+		$xml = simplexml_load_string( (string) wp_remote_retrieve_body( $response ), 'SimpleXMLElement', LIBXML_NONET );
+		if ( false === $xml ) {
+			/* translators: %s: URL. */
+			\WP_CLI::error( sprintf( __( 'The sitemap %s is not valid XML.', 'companion-for-polylang' ), $url ) );
+		}
+		$locs  = array();
+		$nodes = $xml->xpath( '//*[local-name()="loc"]' );
+		foreach ( is_array( $nodes ) ? $nodes : array() as $node ) {
+			$locs[] = trim( (string) $node );
+		}
+		if ( 'sitemapindex' === $xml->getName() ) {
+			$out = array();
+			foreach ( $locs as $child ) {
+				$out = array_merge( $out, $this->sitemap_urls( $child, $depth + 1 ) );
+			}
+			return $out;
+		}
+		return $locs;
 	}
 
 	/**

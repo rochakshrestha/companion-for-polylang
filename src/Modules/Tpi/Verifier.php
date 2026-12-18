@@ -54,6 +54,13 @@ final class Verifier {
 	public array $notes = array();
 
 	/**
+	 * The plan's page chrome, read on first use in baseline mode.
+	 *
+	 * @var array<string, array{dictionary: array<string, string>, gettext: array<string, string>}>|null
+	 */
+	private ?array $chrome = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plan    $plan    Plan.
@@ -258,6 +265,167 @@ final class Verifier {
 			}
 		}
 		return $lines;
+	}
+
+	/**
+	 * Compares the Polylang site with a baseline (TPI-54, TPI-55): each baseline URL is matched to its
+	 * Polylang URL through the address map (or by path when the hosts differ) and rendered in-process.
+	 * Returns the differences by section.
+	 *
+	 * @param array{home: string, pages: array<int, array<string, mixed>>} $baseline Baseline.
+	 * @return array{content: list<string>, non_goals: list<string>, planned: list<string>, matched: int}
+	 */
+	public function against( array $baseline ): array {
+		$out     = array(
+			'content'   => array(),
+			'non_goals' => array(),
+			'planned'   => array(),
+			'matched'   => 0,
+		);
+		$map     = $this->addresses();
+		$home    = untrailingslashit( home_url() );
+		$jobs    = array();
+		$match   = array();
+		$entries = array();
+		foreach ( $baseline['pages'] as $page ) {
+			$url = (string) ( $page['url'] ?? '' );
+			if ( '' === $url ) {
+				continue;
+			}
+			$pll = $map[ $url ] ?? '';
+			if ( '' === $pll ) {
+				$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+				$pll  = $home . ( '' === $path ? '/' : $path );
+			}
+			$entries[ $url ]        = $page;
+			$match[ $url ]          = $pll;
+			$jobs[ 'base:' . $url ] = Command::render_job( 'pll', $pll );
+		}
+		$out['matched'] = count( $match );
+		if ( array() === $match ) {
+			return $out;
+		}
+		$renders = Spawner::run( $jobs );
+		foreach ( $match as $url => $pll ) {
+			$page   = $entries[ $url ];
+			$path   = (string) wp_parse_url( $pll, PHP_URL_PATH );
+			$render = $renders[ 'base:' . $url ] ?? null;
+			if ( ! is_array( $render ) ) {
+				$out['content'][] = sprintf( '%s render: %s', $path, __( 'the page could not be rendered', 'companion-for-polylang' ) );
+				continue;
+			}
+			$status = (int) ( $render['status'] ?? 0 );
+			$head   = Renderer::head( (string) ( $render['html'] ?? '' ) );
+			$wanted = (int) ( $page['status'] ?? 0 );
+			if ( $status !== $wanted ) {
+				if ( $this->planned_change( $url, $pll ) ) {
+					$out['planned'][] = sprintf( '%s status: baseline %d, Polylang %d (a planned URL change)', $path, $wanted, $status );
+				} else {
+					$out['content'][] = sprintf( '%s status: baseline %d, Polylang %d', $path, $wanted, $status );
+				}
+				continue;
+			}
+			foreach ( array( 'lang', 'title', 'description', 'h1', 'canonical', 'robots' ) as $name ) {
+				$expected = (string) ( $page[ $name ] ?? '' );
+				$have     = (string) $head[ $name ];
+				if ( $have === $expected ) {
+					continue;
+				}
+				if ( self::typography( $have ) === self::typography( $expected ) ) {
+					$out['non_goals'][] = sprintf( '%s %s: typography only: baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
+					continue;
+				}
+				if ( $this->is_chrome( $expected, $have ) ) {
+					$out['non_goals'][] = sprintf( '%s %s: page chrome not imported: baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
+					continue;
+				}
+				$out['content'][] = sprintf( '%s %s: baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
+			}
+			$want = self::languages( (array) ( $page['hreflang'] ?? array() ), $map );
+			$have = self::languages( $head['hreflang'], array() );
+			if ( $want !== $have ) {
+				$out['content'][] = sprintf( '%s hreflang: baseline %s, Polylang %s', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Every TranslatePress address of the plan mapped to its Polylang address (TPI-20, TPI-44).
+	 *
+	 * @return array<string, string>
+	 */
+	private function addresses(): array {
+		$map = array();
+		foreach ( $this->plan->posts as $id ) {
+			$map[ $this->command->tp_url( $this->plan, $id, $this->plan->default ) ] = (string) get_permalink( $id );
+			foreach ( $this->plan->locales as $locale => $lang ) {
+				$translation = (int) $this->plan->polylang_post( $id, $lang );
+				if ( $translation <= 0 ) {
+					continue;
+				}
+				$map[ $this->command->tp_url( $this->plan, $id, $locale ) ]       = (string) get_permalink( $translation );
+				$map[ $this->command->tp_url( $this->plan, $id, $locale, true ) ] = (string) get_permalink( $translation );
+			}
+		}
+		foreach ( $this->plan->terms as $term_id ) {
+			$term = get_term( $term_id );
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			$source_link = get_term_link( $term );
+			if ( is_string( $source_link ) ) {
+				$map[ $this->plan->tp_term_path( $term, $this->plan->default ) ] = $source_link;
+			}
+			foreach ( $this->plan->locales as $locale => $lang ) {
+				$translation = $this->plan->polylang_term( $term_id, $lang );
+				$link        = null === $translation ? false : get_term_link( $translation );
+				if ( ! is_string( $link ) ) {
+					continue;
+				}
+				$map[ $this->plan->tp_term_path( $term, $locale ) ]       = $link;
+				$map[ $this->plan->tp_term_path( $term, $locale, true ) ] = $link;
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * Whether `plan` lists the move from a baseline URL to the current one as a URL change (TPI-55).
+	 *
+	 * @param string $from Baseline URL.
+	 * @param string $to   Polylang URL.
+	 */
+	private function planned_change( string $from, string $to ): bool {
+		$from_path = (string) wp_parse_url( $from, PHP_URL_PATH );
+		$to_path   = (string) wp_parse_url( $to, PHP_URL_PATH );
+		foreach ( $this->plan->url_changes as $line ) {
+			if ( str_contains( $line, $from_path ) && str_contains( $line, $to_path ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a difference is unimported page chrome: the baseline printed TranslatePress's translation
+	 * of a chrome string, and Polylang prints its source original (TPI-55).
+	 *
+	 * @param string $expected Baseline value.
+	 * @param string $have     Polylang value.
+	 */
+	private function is_chrome( string $expected, string $have ): bool {
+		if ( null === $this->chrome ) {
+			$this->chrome = $this->plan->chrome();
+		}
+		foreach ( $this->chrome as $rows ) {
+			foreach ( array_merge( $rows['dictionary'], $rows['gettext'] ) as $original => $translated ) {
+				if ( $expected === (string) $translated && $have === (string) $original ) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**

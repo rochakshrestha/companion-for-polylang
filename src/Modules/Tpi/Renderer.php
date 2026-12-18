@@ -110,7 +110,7 @@ final class Renderer {
 	 * What `verify` compares in a rendered page.
 	 *
 	 * @param string $html Page.
-	 * @return array{lang: string, title: string, description: string, h1: string, canonical: string, hreflang: array<string, string>, og_title: string, og_description: string}
+	 * @return array{lang: string, title: string, description: string, h1: string, canonical: string, robots: string, hreflang: array<string, string>, og_title: string, og_description: string}
 	 */
 	public static function head( string $html ): array {
 		$out = array(
@@ -119,6 +119,7 @@ final class Renderer {
 			'description'    => '',
 			'h1'             => '',
 			'canonical'      => '',
+			'robots'         => '',
 			'hreflang'       => array(),
 			'og_title'       => '',
 			'og_description' => '',
@@ -139,6 +140,8 @@ final class Renderer {
 				$rel   = strtolower( $attrs['rel'] ?? '' );
 				if ( 'description' === $name && '' === $out['description'] ) {
 					$out['description'] = self::text( $attrs['content'] ?? '' );
+				} elseif ( 'robots' === $name && '' === $out['robots'] ) {
+					$out['robots'] = self::text( $attrs['content'] ?? '' );
 				} elseif ( 'og:title' === $name ) {
 					$out['og_title'] = self::text( $attrs['content'] ?? '' );
 				} elseif ( 'og:description' === $name ) {

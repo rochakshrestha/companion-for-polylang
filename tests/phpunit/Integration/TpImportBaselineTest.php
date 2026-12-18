@@ -78,7 +78,6 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	 * fetches only the first n and reports the rest.
 	 *
 	 * @spec TPI-53
-	 * @group pending
 	 */
 	public function test_snapshot_writes_a_baseline_from_a_url_list(): void {
 		$about   = home_url( '/fr/about/' );
@@ -164,7 +163,6 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	 * --urls=sitemap reads the sitemap index and its children, fetching each page once.
 	 *
 	 * @spec TPI-53
-	 * @group pending
 	 */
 	public function test_snapshot_reads_the_sitemap_index(): void {
 		$one   = home_url( '/fr/about/' );
@@ -200,7 +198,6 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-54
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_verify_baseline_compares_the_polylang_site_with_the_file(): void {
 		$url  = (string) get_permalink( $this->run_ids['about'] );
@@ -226,7 +223,6 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	 * (so --content-only passes), a title difference is content (so both exit 1).
 	 *
 	 * @spec TPI-55
-	 * @group pending
 	 */
 	public function test_verify_baseline_separates_content_from_non_goals(): void {
 		$url  = (string) get_permalink( $this->run_ids['about'] );
@@ -276,7 +272,6 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-56
 	 * @group security
-	 * @group pending
 	 */
 	public function test_baseline_input_is_validated(): void {
 		$url   = (string) get_permalink( $this->run_ids['about'] );
