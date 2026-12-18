@@ -101,7 +101,7 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '<script', $out );
 		$this->assertStringNotContainsString( 'onmouseover', $out );
 		$this->assertStringNotContainsString( '<img', $out );
-		$this->assertStringNotContainsString( 'onerror', $out );
+		$this->assertStringContainsString( '&lt;img src=x', $out, 'The payload is escaped text, not markup.' );
 		$this->assertStringContainsString( '<a href="https://example.org/fr/">Lien</a>', $out );
 		$this->assertStringContainsString( 'Fish &amp; chips &lt; fresh', $out );
 		$this->assertStringContainsString( '<h2>', $out, 'The surrounding markup is untouched.' );
