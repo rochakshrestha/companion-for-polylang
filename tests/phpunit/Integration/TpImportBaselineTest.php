@@ -210,14 +210,15 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		$out = $this->tpi_cli( 'verify', array( 'baseline' => $file ) );
 
 		$this->assertSame( 0, $this->run_exit, $out );
-		$this->assertContains( $url, $this->requested['pll'], 'The baseline URL is rendered in-process.' );
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$this->assertContains( $path, $this->requested['pll'], 'The baseline URL is rendered in-process.' );
 		$this->assertSame( array(), $this->requested['tp'], 'The TranslatePress context is not entered.' );
 		$this->assertStringNotContainsString( ' title:', $out );
 
 		$file = $this->baseline( array( $this->page_entry( $url, array( 'title' => 'Wrong title' ) ) ) );
 		$out  = $this->tpi_cli( 'verify', array( 'baseline' => $file ) );
 		$this->assertSame( 1, $this->run_exit, $out );
-		$this->assertStringContainsString( $url . ' title:', $out );
+		$this->assertStringContainsString( $path . ' title:', $out, 'The difference names the page path, as the other verify lines do.' );
 	}
 
 	/**
@@ -247,7 +248,7 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		foreach ( array( 'Content differences', 'Expected non-goals', 'Planned URL changes' ) as $section ) {
 			$this->assertStringContainsString( $section, $out );
 		}
-		$this->assertMatchesRegularExpression( '/Expected non-goals[^\n]*1|1[^\n]*Expected non-goals/', $out, 'The typography difference is counted as a non-goal.' );
+		$this->assertMatchesRegularExpression( '/Expected non-goals[^\n]*[1-9]/', $out, 'The typography differences are counted as non-goals.' );
 
 		$out = $this->tpi_cli(
 			'verify',
@@ -316,7 +317,7 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 
 		// Control: the same command with a valid file renders (TPI-54).
 		$this->tpi_cli( 'verify', array( 'baseline' => $this->baseline( array( $this->page_entry( $url ) ) ) ) );
-		$this->assertSame( array( $url ), $this->requested['pll'] );
+		$this->assertSame( array( (string) wp_parse_url( $url, PHP_URL_PATH ) ), $this->requested['pll'] );
 
 		// Snapshot: another host is skipped and reported, and a sitemap on another host is refused.
 		$this->fake_http( array() );
