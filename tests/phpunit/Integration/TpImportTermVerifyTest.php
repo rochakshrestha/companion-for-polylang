@@ -159,7 +159,8 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	 */
 	public function test_verify_checks_the_translated_term_pagination_address(): void {
 		update_option( 'posts_per_page', 1 );
-		$fr = $this->term_translation( $this->run_ids['raw'] );
+		$fr = $this->term_translation( $this->run_ids['raw'], 'matieres-premieres' );
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
 		foreach ( array( 'First', 'Second' ) as $title ) {
 			$id = $this->tpi_post( array( 'post_title' => $title ) );
 			wp_set_object_terms( $id, array( $this->run_ids['raw'] ), 'category' );
