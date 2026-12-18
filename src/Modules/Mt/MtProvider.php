@@ -140,7 +140,7 @@ final class MtProvider {
 			)
 		);
 		$response = wp_remote_post(
-			'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $model ) . ':generateContent',
+			'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $model ) . ':generateContent', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- WordPress AI Client requires WP 7.0; this plugin supports WP 6.8 and the spec uses the site's own key.
 			array(
 				'timeout'     => 20,
 				'redirection' => 0,

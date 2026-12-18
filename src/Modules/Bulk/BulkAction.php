@@ -229,14 +229,19 @@ final class BulkAction {
 			);
 		}
 		if ( $skipped > 0 ) {
-			$message .= ' ' . sprintf(
-				$is_terms
+			if ( $is_terms ) {
+				$message .= ' ' . sprintf(
 					/* translators: %d: number of terms skipped. */
-					? _n( '%d term was skipped.', '%d terms were skipped.', $skipped, 'companion-for-polylang' )
+					_n( '%d term was skipped.', '%d terms were skipped.', $skipped, 'companion-for-polylang' ),
+					$skipped
+				);
+			} else {
+				$message .= ' ' . sprintf(
 					/* translators: %d: number of posts skipped. */
-					: _n( '%d post was skipped.', '%d posts were skipped.', $skipped, 'companion-for-polylang' ),
-				$skipped
-			);
+					_n( '%d post was skipped.', '%d posts were skipped.', $skipped, 'companion-for-polylang' ),
+					$skipped
+				);
+			}
 		}
 
 		printf(
