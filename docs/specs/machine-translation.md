@@ -1,0 +1,214 @@
+# Optional machine translation with the site's own API key (MT)
+
+Status: draft
+
+<!-- New module: machine translation. The spec is a draft until the owner approves its text and
+proposed decisions. -->
+
+Delta over free Polylang: free Polylang translates posts through the editor or a separate AI add-on
+and has no built-in machine translation. Companion's DUP and BULK copy the source text and leave
+translation to add-ons (`cfpll_duplicate_field` / `cfpll_after_bulk_translation`), and XLIFF exchanges
+text with a CAT tool. This module is an optional explicit action for sites that want Companion
+itself to call a machine-translation provider with the site's own API key. It adds the post-list
+bulk action "Create machine translations": for each selected source post and each missing language
+it sends the post's non-empty title, content and excerpt to Google Cloud Translation or Gemini and
+creates a **draft** translation filled with the returned text, linked into the post's translation
+group with Polylang's normal copy of terms, metas, page template, featured image and sticky state.
+It never runs on save, duplicate, page view or cron, never overwrites an existing translation, and
+does not translate terms, menus, page chrome, ACF fields or page-builder data.
+
+## Third-party APIs used
+
+Both providers are optional choices under the module's `provider` setting; the module calls the one
+selected and never falls back automatically to the other.
+
+| Provider | Fixed request | Authentication |
+|---|---|---|
+| Google Cloud Translation v2 | HTTPS `POST https://translation.googleapis.com/language/translate/v2`, JSON body with `q` (the non-empty source fields in order title, content, excerpt), `source`, `target`, `format` = `html`, and `key` | API key in the request body, never in a URL, log or output |
+| Gemini | HTTPS `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`, JSON body with a prompt holding the non-empty source fields and target language and asking for a JSON object `{title, content, excerpt}`, plus `generationConfig.responseMimeType` = `application/json` | API key in the `x-goog-api-key` request header, never in a URL, log or output |
+
+Language codes sent to either provider are the WordPress locale in lower case with the region
+removed: `fr_FR` → `fr`, `ne_NP` → `ne`, `en_US` → `en`. Responses are read through WordPress's HTTP
+API (`wp_remote_post()`), with a finite timeout (20 seconds); tests mock HTTP with
+`pre_http_request` and never call a real provider. A Google response is JSON
+`data.translations[]` with one `translatedText` per sent field in the same order; a Gemini response
+is JSON `candidates[0].content.parts[0].text` holding a JSON object with string keys `title`,
+`content` and `excerpt`.
+
+## Polylang hooks and functions used
+
+Every Polylang entry is in `docs/polylang-api.md`; those marked **to add** are added by the spec PR.
+
+| Hook or function | Why |
+|---|---|
+| `pll_is_translated_post_type`, `pll_get_post_language`, `pll_get_post_translations`, `pll_languages_list`, `pll_default_language` | Scope selected posts, read their language and existing translations, and iterate target languages. |
+| `pll_insert_post`, `pll_save_post_translations` (through `Adapter::insert_post()` and `Adapter::link_translation()`) | Create each draft translation in its language and link it into the source's translation group. |
+| `Capabilities::get_user()->can_translate()` (through `Adapter::can_translate()`) | Skip a target language the current user may not translate into. |
+| Polylang's normal copy of terms, metas, page template, featured image and sticky state (through `Adapter::copy_to_translation()`, the existing BULK-07 Adapter method) | Give a machine-translated draft the same copied metadata as a BULK draft; the module owns no copy logic. |
+
+WordPress core: `bulk_actions-edit-{$post_type}`, `handle_bulk_actions-edit-{$post_type}`,
+`check_admin_referer( 'bulk-posts' )`, `removable_query_args`, `admin_notices`,
+`current_user_can()`, `get_current_screen()`, `wp_remote_post()`, `get_option()`/`update_option()`/
+`delete_option()`, settings nonce and capability checks (`CORE-12`), and escaping/translatable
+strings.
+
+## Settings
+
+Stored under `cfpll_settings[mt]` (`HasSettings`):
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `provider` | `google` \| `gemini` | `google` | The provider called by the action. Anything else falls back to `google`. |
+| `model` | string | `gemini-2.5-flash` | Gemini model name, sanitized to `[a-z0-9.-]`; ignored for Google. |
+
+The API key is **not** stored in `cfpll_settings`. It is a write-only field on the module's tab,
+stored in the separate option `cfpll_mt_api_key`, not autoloaded. Saving a non-empty key updates
+that option; saving an empty key keeps the existing key; a "Remove saved API key" checkbox deletes
+it. The saved key is never printed back into the settings screen or any other output.
+
+## Data stored
+
+- `cfpll_settings[mt]`: `provider`, `model` (autoloaded with the other settings).
+- `cfpll_mt_api_key`: the site's provider API key, one string, **not autoloaded**; deleted by uninstall.
+- Ordinary posts for created translations. The action's counts travel in the redirect query args
+  `cfpll_mt_created` and `cfpll_mt_skipped` and are never stored. No translation cache, transient or
+  provider response is stored.
+
+## Acceptance criteria
+
+Fixtures: languages en (default), fr and ne; translated post type `post` with rewrite rules; an
+administrator unless a criterion names another user; a configured API key `test-key`; mocked HTTP
+responses for the two providers. `P` is an en post with title `Wool`, content
+`<p>Warm wool.</p>` and excerpt `Soft.`; `P_fr` exists when a criterion says so. Default provider is
+`google`. "Created like a BULK draft" means the new post uses the same creation rules as BULK-02:
+draft status, current author, empty slug, linked into the source group, parent translation rules of
+BULK-17, and Polylang's normal copy of terms, metas, page template, featured image and sticky state.
+
+**Settings and key**
+
+- **MT-01** [security] Given an administrator saves the MT tab with provider `gemini`, model
+  `gemini-test`, and API key `test-key`, then `cfpll_settings[mt]` holds exactly
+  `provider => gemini`, `model => gemini-test`; `cfpll_mt_api_key` holds `test-key` and is not
+  autoloaded. Given the tab is saved again with an empty key field, the saved key stays; given the
+  "Remove saved API key" checkbox is checked, the option is deleted. Given an invalid provider or
+  model, they are sanitized to `google` and `gemini-2.5-flash`. Unknown keys are dropped. A save
+  without the `cfpll-options` nonce or by a user without `manage_options` changes nothing (CORE-12).
+  Control: a valid save persists the values and the settings screen never contains the saved key.
+- **MT-02** [security] Given the module is on, the MT tab is rendered, then the HTML contains a
+  password field (`type="password"`) with no value attribute carrying the stored key and no
+  placeholder equal to the stored key; the saved key does not appear in the output. A plain
+  translation with `&`, `<` or `'` in the provider/model values is escaped and reads back unchanged.
+
+**Action and provider calls**
+
+- **MT-03** Given the module is on, a key is configured and an administrator opens the post list of
+  a translated post type, then the bulk actions dropdown has "Create machine translations". It has
+  no such entry for an untranslated post type, when no API key is configured, or for a user who
+  cannot create posts of that type. Control: with provider `google` and a key, the entry exists.
+- **MT-04** Given provider `google`, the mocked Google response returns `Laine` and
+  `Pauvre laine.` for `P` in fr and `ऊन` / `नरम ऊन।` in ne, and `P` is selected, when an
+  administrator applies the action, then `P` gets fr and ne draft translations with title, content
+  and excerpt equal to those responses, each created like a BULK draft (BULK-02, BULK-07, BULK-17),
+  and the notice reports 2 created and 0 skipped with the query args
+  `cfpll_mt_created`/`cfpll_mt_skipped`. Exactly one HTTPS POST is made to
+  `https://translation.googleapis.com/language/translate/v2` per target language (two total), with
+  source `en`, targets `fr` and `ne`, the API key in the body, `format` `html`, and `q` holding
+  `Wool`, `<p>Warm wool.</p>` and `Soft.` in that order.
+- **MT-05** Given provider `gemini` and model `gemini-test`, the mocked Gemini response
+  returns a JSON object with French `title`/`content`/`excerpt`, and `P` is selected, when the
+  action runs, then a French draft with those fields is created like a BULK draft, exactly one POST
+  is made to
+  `https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent` with the key
+  in the `x-goog-api-key` header and not in the URL, the JSON body asks for a JSON
+  `{title, content, excerpt}` object in `application/json`, and the returned fields are written.
+  Control: selecting provider `google` does not call the Gemini endpoint.
+- **MT-06** Given `P_fr` already exists and `P` has no ne translation, then only `P`'s ne translation
+  is created; `P_fr` is unchanged and not sent to a provider. A post that already has every
+  translation is left alone and is not counted as skipped. Given a selected source post in French,
+  the action creates its missing en/ne translations from the French source fields.
+- **MT-07** Given a source post has an empty excerpt, the provider request includes only the
+  non-empty fields (title and content) in the fixed order; the created translation's excerpt is
+  empty. Given a provider response omits a non-empty source field or returns an empty string for it,
+  that language is treated as a failed request, no translation is created, and its source post
+  counts as skipped.
+- **MT-08** Given the provider returns a `WP_Error`, a non-2xx status, a body that is not the
+  provider's JSON shape, a wrong number of Google translations, or invalid JSON for Gemini, then no
+  translation is created for that language, the source post counts as skipped, other languages and
+  selected posts continue, no PHP warning is raised, and no partial draft post remains. Control:
+  with a valid response the translation is created (MT-04).
+
+**Security and limits**
+
+- **MT-09** [security] Given the action request has a missing or invalid `bulk-posts` nonce, an
+  action key other than its own, IDs that are not posts of the screen's post type, posts in the
+  trash or `auto-draft`, no `read_post` on the source, a password-protected source without
+  `edit_post`, a user who cannot create posts of the type, or a user who cannot translate into a
+  target language, then no translation is created for the refused post/language and no HTTP request
+  is made for it. The handler checks the nonce itself, so this also holds when the handler filter is
+  applied outside `edit.php`. With no API key configured, a forged action request makes no HTTP
+  request and creates nothing. Control: the administrator's valid request creates the translations
+  of MT-04.
+- **MT-10** [security] Given a provider request or a failed provider response, then the API key is
+  sent only over HTTPS to the selected provider's fixed endpoint (Google body `key` or Gemini
+  `x-goog-api-key` header), never to another host, never in a URL/query string, never in a post
+  field, option other than `cfpll_mt_api_key`, admin notice, error output or settings HTML. A
+  provider error response's body is not printed in the notice. Control: the mocked request of
+  MT-04/MT-05 carries the key only in its allowed location and the created post does not contain it.
+- **MT-11** Given a selection of more than 10 posts, then only the first 10 (in the order WordPress
+  sends them) are processed; the rest count as skipped and the notice says so, with the same
+  escaping, removable query args and singular/plural rules as BULK-03. A post counts as skipped
+  when it is refused (MT-09) or when at least one of its missing translations could not be created
+  (MT-06 to MT-08).
+
+**Coexistence, hook and cost**
+
+- **MT-12** [coexistence] The module is off by default and `overlaps_pro()` is true, so it does not
+  boot while `POLYLANG_PRO` is defined. With it off or while Pro is defined, the post list has no
+  machine-translation entry, no provider request is made and no other behavior changes. With it on,
+  BULK's action, DUP, COMPAT and AI add-ons' hooks are unchanged; an existing translation is never
+  overwritten, and the module does not hook `cfpll_duplicate_field` or `cfpll_after_bulk_translation`.
+  Control: with it on and a key, the entry exists and MT-04 creates translations.
+- **MT-13** The action
+  `cfpll_after_machine_translation( int $source_id, int $target_id, string $lang, string $provider )`
+  fires exactly once per created translation, after the post, its language, its translation group
+  and Polylang's copy exist, and never for a skipped or failed one. `$provider` is the setting used
+  (`google` or `gemini`). It does not fire `cfpll_after_bulk_translation`.
+- **MT-14** [performance] Given the module is on, then a front-end request, an admin request that is
+  not a post list, and a post-list request that does not apply the action make no HTTP request and
+  run no database query from the module; `cfpll_mt_api_key` is not autoloaded. Applying the action
+  makes exactly one HTTP request per target language per processed post and no more than 10 posts'
+  requests; it does not cron, schedule or retry in the background.
+
+## Fixtures
+
+None. Provider responses are mocked through `pre_http_request` in the tests; no test calls a real
+API or needs a real API key.
+
+## Edge cases
+
+| Input | Expected |
+|---|---|
+| Provider returns text identical to the source | Stored as returned in the draft; not treated as an error. |
+| Provider key is invalid/expired (401/403) | No translation created, source counted as skipped, generic notice, no key or response body printed. |
+| Network timeout | Same failure path as MT-08; other languages and posts continue. |
+| Selection contains a post with a parent whose translation is missing in a target language, and Polylang syncs `post_parent` | That language is skipped as BULK-17 does, not created with parent 0. |
+| Selection contains a post with no language | Skipped, counted as skipped. |
+| Selection contains a post in the trash or `auto-draft`, or an ID of another type | Skipped; no provider request. |
+| Provider returns extra fields or unknown JSON keys for Gemini | Ignored; only string `title`, `content`, `excerpt` are read. |
+| Provider returns non-string values for a field | Treated as invalid JSON shape/failed response (MT-08). |
+| Google returns HTML entities in `translatedText` | Stored as returned; the provider controls its output format. |
+| Post content has block comments, shortcodes, quotes or multibyte text | The source string is sent as stored; the returned value is stored byte for byte as returned, and markup is not rebuilt by the module. |
+| API key is blank on save | Existing saved key stays; if none was saved, the action remains unavailable. |
+| Both providers are configured? | Only one `provider` value exists; the selected one is called, with no fallback. |
+
+## Non-goals
+
+- Translating terms, taxonomies, menus, widgets, page chrome, site strings, ACF fields or page-builder
+  data. ACF and page-builder compatibility are separate Phase 2 items.
+- Translating comments, media captions, user profiles or WooCommerce data.
+- Automatic translation on save, duplicate, page load, cron, or any background/retry queue.
+- Overwriting, merging or updating an existing translation; selecting target languages or a different
+  status; a UI for editing provider text before it is saved.
+- Translation memory, caching provider responses, glossary management or cost estimates.
+- DeepL or any provider other than Google Cloud Translation and Gemini; fallback between providers.
+- Real provider calls in CI or requiring an API key for the existing test suite.

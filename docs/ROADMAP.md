@@ -36,7 +36,12 @@ Done in 1.4.2:
 - **TPI** Field-report fixes from a real TranslatePress migration: page slugs stored outside the post slug rows are kept, SEO titles/descriptions match as printed, `verify` checks the translated addresses, and stale translation-group members are repaired instead of failing the import (issues #153–#157).
 - **DUP/ACF** Blocks after a broken block opener map their IDs again instead of keeping the source-language ones.
 
-Still planned: string translation management, basic XLIFF export/import, bulk translation for taxonomies, page builder compatibility, optional machine translation with your own API key.
+Done after 1.4.2 on `main` (unreleased):
+- **TPI** Term archives in `verify` and term URL changes in `plan`, baseline snapshot and parity `verify`, relational ACF values, and the `verify` parity fixes for issues #180–#182.
+- **XLIFF** Basic XLIFF 1.2 export/import for posts, with an allow-list of custom fields (PR #198).
+- **CHROME** Block-theme chrome and string translation: the `cfpll_chrome` dictionary loaded from `tp-import export-strings`, front-end block/gettext translation, link rewriting, the server-rendered language switcher block/shortcode and the read-only missing-string audit tab (issues #184 and #188).
+
+Still planned: bulk translation for taxonomies, translatable archive/author/search/feed slug bases, optional machine translation with the site's own API key (Google Cloud Translation and Gemini), and page builder compatibility (the owner will name the first builder).
 
 ## Phase 3
 Advanced sync rules, advanced XLIFF, workflow (assignments, notes), REST and Site Editor enhancements.
