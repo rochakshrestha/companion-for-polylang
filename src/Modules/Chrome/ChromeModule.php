@@ -158,7 +158,7 @@ final class ChromeModule implements ModuleInterface {
 	 */
 	private function active(): bool {
 		$language = (string) pll_current_language();
-		return '' !== $language && $language !== (string) pll_default_language();
+		return '' !== $language && (string) pll_default_language() !== $language;
 	}
 
 	/**
