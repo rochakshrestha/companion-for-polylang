@@ -1,6 +1,6 @@
 # TranslatePress import: baseline snapshot and parity verify (TPI-53 to TPI-56)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-17. The owner approved the spec text in the task, including all recommendations under "Open questions". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 
