@@ -53,7 +53,7 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 		// set_permalink_structure() reinitializes the rewrite object, which drops the permastructs
 		// register_taxonomy() added at init; a real site has them, so add them back.
 		add_permastruct( 'category', 'category/%category%' );
-		add_permastruct( 'post_tag', 'tag/%tag%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
 		TpImportFakes::$child_only = true;
 		$this->requested           = array();
 	}
