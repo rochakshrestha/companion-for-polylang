@@ -57,7 +57,6 @@ class ChromeStringsTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-01
 	 * @group security
-	 * @group pending
 	 */
 	public function test_import_validates_every_file_before_writing(): void {
 		$dir    = $this->export_dir(
@@ -100,7 +99,6 @@ class ChromeStringsTest extends WP_UnitTestCase {
 	 * Replace, merge and one language; status; audit of what a language misses; clear one or all.
 	 *
 	 * @spec CHROME-02
-	 * @group pending
 	 */
 	public function test_import_merge_status_audit_and_clear(): void {
 		if ( ! PLL()->model->get_language( 'ne' ) ) {
