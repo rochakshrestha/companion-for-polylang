@@ -737,6 +737,110 @@ class XliffTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Per-post capability checks: export leaves out other users' drafts, private and password-protected
+	 * posts, and import skips translations the current user cannot edit.
+	 *
+	 * @spec XLIFF-08
+	 * @group security
+	 */
+	public function test_export_and_import_respect_per_post_capabilities(): void {
+		$this->boot_xliff();
+		$this->assert_xliff_booted();
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		$other  = self::factory()->user->create( array( 'role' => 'author' ) );
+
+		wp_set_current_user( $other );
+		$own    = $this->source_post(
+			array(
+				'post_author' => $author,
+				'post_status' => 'draft',
+				'post_title'  => 'Own draft',
+			)
+		);
+		$own_fr = $this->make_post(
+			'fr',
+			wp_slash(
+				array(
+					'post_type'    => self::$book,
+					'post_status'  => 'draft',
+					'post_author'  => $author,
+					'post_title'   => 'Propre brouillon',
+					'post_content' => 'Contenu',
+					'post_excerpt' => '',
+				)
+			)
+		);
+		$this->link_pair( $own, $own_fr );
+		$other_draft     = $this->source_post(
+			array(
+				'post_author' => $other,
+				'post_status' => 'draft',
+				'post_title'  => 'Other draft secret',
+			)
+		);
+		$other_private   = $this->source_post(
+			array(
+				'post_author' => $other,
+				'post_status' => 'private',
+				'post_title'  => 'Other private secret',
+			)
+		);
+		$other_password  = $this->source_post(
+			array(
+				'post_author'   => $other,
+				'post_status'   => 'publish',
+				'post_password' => 'secret',
+				'post_title'    => 'Other password secret',
+			)
+		);
+		$other_published = $this->source_post(
+			array(
+				'post_author' => $other,
+				'post_status' => 'publish',
+				'post_title'  => 'Other published',
+			)
+		);
+		$other_fr        = $this->make_post(
+			'fr',
+			wp_slash(
+				array(
+					'post_type'    => self::$book,
+					'post_status'  => 'publish',
+					'post_author'  => $other,
+					'post_title'   => 'Autre publié',
+					'post_content' => 'Contenu',
+					'post_excerpt' => '',
+				)
+			)
+		);
+		$this->link_pair( $other_published, $other_fr );
+
+		wp_set_current_user( $author );
+		$xml = Exporter::export( 'en', 'fr' );
+		$this->assertStringContainsString( $own . ':title', $xml, 'Control: the author exports their own draft.' );
+		$this->assertStringNotContainsString( 'Other draft secret', $xml, 'Another user\'s draft is not exported.' );
+		$this->assertStringNotContainsString( 'Other private secret', $xml, 'A private post the author cannot read is not exported.' );
+		$this->assertStringNotContainsString( 'Other password secret', $xml, 'A password-protected post the author cannot edit is not exported.' );
+		$this->assertStringNotContainsString( $other_draft . ':title', $xml );
+		$this->assertStringNotContainsString( $other_private . ':title', $xml );
+		$this->assertStringNotContainsString( $other_password . ':title', $xml );
+
+		$report = Importer::import(
+			$this->xliff_doc(
+				array(
+					array( $own . ':title', 'Own draft', 'Propre brouillon mis à jour' ),
+					array( $other_published . ':title', 'Other published', 'Autre publié modifié' ),
+				)
+			),
+			'fr'
+		);
+		$this->assertSame( 1, $report['updated'], 'Only the translation the author may edit is updated.' );
+		$this->assertSame( 1, $report['skipped'], 'Another user\'s published translation is skipped.' );
+		$this->assertSame( 'Propre brouillon mis à jour', $this->snapshot( $own_fr )['title'] );
+		$this->assertSame( 'Autre publié', $this->snapshot( $other_fr )['title'], 'The other translation is unchanged.' );
+	}
+
+	/**
 	 * An empty selection exports an empty document, and import counts units it cannot use as skipped.
 	 *
 	 * @spec XLIFF-02

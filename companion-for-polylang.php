@@ -8,7 +8,7 @@
  * @wordpress-plugin
  * Plugin Name:       Companion for Polylang
  * Plugin URI:        https://github.com/rochakshrestha/companion-for-polylang
- * Description:       Essential extras for free Polylang: translated slugs, content duplication, field sync and better media handling. Not affiliated with WP SYNTEX / Polylang.
+ * Description:       Essential extras for free Polylang: translated slugs, duplication, sync, media, SEO and more. Not affiliated with WP SYNTEX / Polylang.
  * Version:           1.5.0
  * Requires at least: 6.8
  * Requires PHP:      8.3

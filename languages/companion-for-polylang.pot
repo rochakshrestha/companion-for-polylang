@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-18T16:32:01+00:00\n"
+"POT-Creation-Date: 2026-12-18T16:53:02+00:00\n"
 "Project-Id-Version: Companion for Polylang 1.5.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
@@ -29,7 +29,7 @@ msgstr ""
 
 #. Description of the plugin
 #: companion-for-polylang.php:11
-msgid "Essential extras for free Polylang: translated slugs, content duplication, field sync and better media handling. Not affiliated with WP SYNTEX / Polylang."
+msgid "Essential extras for free Polylang: translated slugs, duplication, sync, media, SEO and more. Not affiliated with WP SYNTEX / Polylang."
 msgstr ""
 
 #. Author of the plugin
