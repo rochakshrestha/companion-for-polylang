@@ -29,17 +29,32 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	private array $requested = array();
 
 	/**
-	 * Creates TranslatePress's slug tables.
+	 * TranslatePress's French dictionary table (TranslatePress 3.4.2's columns the import reads). Like
+	 * the slug tables, a real table: `verify` reads the dictionary from it as on a site (TPI-58).
+	 */
+	private const DICTIONARY_TABLE = 'trp_dictionary_en_us_fr_fr';
+
+	/**
+	 * Creates TranslatePress's slug and dictionary tables.
 	 */
 	public static function set_up_before_class(): void {
 		parent::set_up_before_class();
 		self::tpi_create_slug_tables();
+		global $wpdb;
+		$table   = $wpdb->prefix . self::DICTIONARY_TABLE;
+		$collate = $wpdb->get_charset_collate();
+		// phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_query -- Past the test library's CREATE TEMPORARY TABLE filter.
+		mysqli_query( $wpdb->dbh, "CREATE TABLE IF NOT EXISTS `{$table}` ( id bigint(20) AUTO_INCREMENT NOT NULL PRIMARY KEY, original longtext NOT NULL, translated longtext, status int(20) DEFAULT 0 ) ENGINE=InnoDB {$collate}" );
 	}
 
 	/**
 	 * Drops them.
 	 */
 	public static function tear_down_after_class(): void {
+		global $wpdb;
+		$table = $wpdb->prefix . self::DICTIONARY_TABLE;
+		// phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_query
+		mysqli_query( $wpdb->dbh, "DROP TABLE IF EXISTS `{$table}`" );
 		self::tpi_drop_slug_tables();
 		parent::tear_down_after_class();
 	}
@@ -207,8 +222,7 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	public function test_verify_expects_the_dictionary_translation_of_seo_values(): void {
 		$title       = 'Wool from Patan - My Shop';
 		$description = "Visit our shop's workshop.";
-		TpImportFakes::dict(
-			'fr_FR',
+		$this->dictionary(
 			array(
 				array(
 					'original'   => 'About us',
@@ -327,8 +341,7 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 * @group pending
 	 */
 	public function test_identical_printed_values_are_no_difference_unless_source(): void {
-		TpImportFakes::dict(
-			'fr_FR',
+		$this->dictionary(
 			array(
 				array(
 					'original'   => 'Journal',
@@ -358,7 +371,28 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 		$this->seo_pages( array( 'About us', 'Text' ), array( 'About us', 'Text' ) );
 		$out = $this->tpi_cli( 'verify', $ids );
 		$this->assertSame( 1, $this->run_exit, $out );
-		$this->assertStringContainsString( ' title:', $out );
+		$this->assertMatchesRegularExpression( '/title: TranslatePress "About us".*expected "À propos"/', $out, 'The line names the expected translation instead of printing the same value twice.' );
+	}
+
+	/**
+	 * French dictionary rows in both the in-process translator and the dictionary table.
+	 *
+	 * @param array<int, array<string, mixed>> $rows Rows: original, translated, status (default 2).
+	 */
+	private function dictionary( array $rows ): void {
+		TpImportFakes::dict( 'fr_FR', $rows );
+		global $wpdb;
+		foreach ( $rows as $row ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->insert(
+				$wpdb->prefix . self::DICTIONARY_TABLE,
+				array(
+					'original'   => (string) $row['original'],
+					'translated' => (string) $row['translated'],
+					'status'     => (int) ( $row['status'] ?? 2 ),
+				)
+			);
+		}
 	}
 
 	/**
