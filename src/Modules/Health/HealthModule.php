@@ -22,10 +22,19 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HealthModule implements EnabledByDefault {
 
-	public const ID         = 'health';
-	public const REST_NS    = 'cfpll/v1';
-	public const CAPABILITY = 'view_site_health_checks';
-	public const ACTION     = 'cfpll_health_check';
+	public const ID            = 'health';
+	public const REST_NS       = 'cfpll/v1';
+	public const CAPABILITY    = 'view_site_health_checks';
+	public const ACTION        = 'cfpll_health_check';
+	public const AUDIT_ACTION  = 'cfpll_seo_audit';
+	public const SEO_PAGE_SLUG = 'cfpll-seo-audit';
+
+	/**
+	 * Polylang adapter, for the audit screen configuration summary.
+	 *
+	 * @var Adapter|null
+	 */
+	private ?Adapter $polylang = null;
 
 	/**
 	 * Module id.
@@ -58,14 +67,16 @@ final class HealthModule implements EnabledByDefault {
 	/**
 	 * Adds the hooks.
 	 *
-	 * @param Adapter $polylang Polylang adapter (unused: HEALTH uses only the public `pll_*` API).
+	 * @param Adapter $polylang Polylang adapter, used by the audit configuration summary.
 	 */
 	public function register( Adapter $polylang ): void {
-		unset( $polylang );
+		$this->polylang = $polylang;
 		add_filter( 'site_status_tests', array( $this, 'add_tests' ) );
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
 		add_filter( 'debug_information', array( $this, 'add_info' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'check_now' ) );
+		add_action( 'admin_post_' . self::AUDIT_ACTION, array( $this, 'run_audit' ) );
+		add_action( 'admin_menu', array( $this, 'add_page' ), 30 );
 		add_action( 'cfpll_settings_modules_tab', array( $this, 'render_panel' ) );
 	}
 
@@ -175,6 +186,60 @@ final class HealthModule implements EnabledByDefault {
 		}
 
 		wp_safe_redirect( add_query_arg( 'cfpll_health', 'done', admin_url( 'admin.php?page=' . Settings::PAGE_SLUG ) ) . '#cfpll-health' );
+		exit;
+	}
+
+	/**
+	 * Adds the Languages → SEO audit screen.
+	 */
+	public function add_page(): void {
+		if ( ! $this->switched_on() ) {
+			return;
+		}
+		add_submenu_page(
+			Settings::PARENT_SLUG,
+			__( 'SEO audit', 'companion-for-polylang' ),
+			__( 'SEO audit', 'companion-for-polylang' ),
+			'manage_options',
+			self::SEO_PAGE_SLUG,
+			array( $this, 'render_audit_page' )
+		);
+	}
+
+	/**
+	 * Renders the SEO audit screen.
+	 */
+	public function render_audit_page(): void {
+		if ( ! $this->switched_on() || ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'companion-for-polylang' ), '', array( 'response' => 403 ) );
+		}
+		Audit::render( $this->polylang ?? new Adapter() );
+	}
+
+	/**
+	 * `admin-post.php` handler of “Run SEO audit”: one scan, stores the audit and both HEALTH results.
+	 */
+	public function run_audit(): void {
+		check_admin_referer( self::AUDIT_ACTION );
+		if ( ! $this->switched_on() || ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to run the SEO audit.', 'companion-for-polylang' ), '', array( 'response' => 403 ) );
+		}
+		if ( count( (array) pll_languages_list() ) >= 2 ) {
+			$scan = ( new Scanner() )->scan();
+			Audit::store( Audit::build( $scan ) );
+			foreach ( Report::tests() as $test ) {
+				Report::store( Report::result( $test, $scan ) );
+			}
+		}
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'      => self::SEO_PAGE_SLUG,
+					'cfpll_seo' => 'done',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
 		exit;
 	}
 

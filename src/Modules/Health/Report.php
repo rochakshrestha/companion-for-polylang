@@ -38,6 +38,18 @@ final class Report {
 	}
 
 	/**
+	 * Every hreflang issue of a scan, without the truncation of result().
+	 *
+	 * @param array $scan Scan.
+	 * @return list<Issue>
+	 *
+	 * @phpstan-param Scan $scan
+	 */
+	public static function all_hreflang_issues( array $scan ): array {
+		return self::hreflang_issues( $scan );
+	}
+
+	/**
 	 * Short title of a test, for the test list, the Info tab and the panel.
 	 *
 	 * @param string $test Test name.
