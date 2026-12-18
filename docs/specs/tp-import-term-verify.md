@@ -1,6 +1,6 @@
 # TranslatePress import: term archive verification and term URL changes (TPI-49 to TPI-52)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-17. The owner approved the spec text in the task, including all recommendations under "Open questions". The status line changes to `approved` in the tests PR, which adds the pending tests that gate 5 requires for an approved spec.
 

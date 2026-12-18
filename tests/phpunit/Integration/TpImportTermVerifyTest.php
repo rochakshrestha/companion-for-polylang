@@ -72,7 +72,6 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-49
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_verify_renders_translated_term_archives(): void {
 		$this->pages_answer();
@@ -99,7 +98,6 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-50
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_a_term_archive_difference_is_reported() {
 		$fr       = $this->term_translation( $this->run_ids['raw'] );
@@ -129,7 +127,6 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-51
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_plan_lists_term_url_changes(): void {
 		$fr = $this->term_translation( $this->run_ids['raw'], 'matiere' );
@@ -155,7 +152,6 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-52
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_verify_checks_the_translated_term_pagination_address(): void {
 		update_option( 'posts_per_page', 1 );
