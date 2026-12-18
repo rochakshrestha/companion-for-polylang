@@ -182,8 +182,16 @@ final class Audit {
 				$out['urls'][] = array(
 					'url'     => $url,
 					'message' => '' !== $page['error']
-						? sprintf( /* translators: %s: error message. */ __( 'This page could not be checked: %s', 'companion-for-polylang' ), $page['error'] )
-						: sprintf( /* translators: %d: HTTP status code. */ __( 'This page could not be checked: the server answered with an error (HTTP %d).', 'companion-for-polylang' ), $page['code'] ),
+						? sprintf(
+							/* translators: %s: error message. */
+							__( 'This page could not be checked: %s', 'companion-for-polylang' ),
+							$page['error']
+						)
+						: sprintf(
+							/* translators: %d: HTTP status code. */
+							__( 'This page could not be checked: the server answered with an error (HTTP %d).', 'companion-for-polylang' ),
+							$page['code']
+						),
 				);
 				continue;
 			}
@@ -221,7 +229,12 @@ final class Audit {
 				if ( '' !== $expected && $declared !== $expected ) {
 					$out['page-lang'][] = array(
 						'url'     => $url,
-						'message' => sprintf( /* translators: 1: language name, 2: declared language. */ __( 'This page is %1$s but declares %2$s in its lang attribute.', 'companion-for-polylang' ), $name, (string) $page['lang'] ),
+						'message' => sprintf(
+							/* translators: 1: language name of the page, 2: the language the page declares. */
+							__( 'This page is %1$s but declares %2$s in its lang attribute.', 'companion-for-polylang' ),
+							$name,
+							(string) $page['lang']
+						),
 					);
 				}
 			}
@@ -475,7 +488,7 @@ final class Audit {
 				esc_html( $explanation ),
 				esc_html(
 					sprintf(
-						/* translators: %d: issue count. */
+						/* translators: %d: issues. */
 						_n( '%d issue', '%d issues', $issues, 'companion-for-polylang' ),
 						$issues
 					)
