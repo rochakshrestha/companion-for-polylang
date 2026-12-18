@@ -153,7 +153,7 @@ final class Verifier {
 				);
 				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url, $source_url );
 				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $link );
-				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $link ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) ) {
+				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $link ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) && ! $this->plan->lists_url_change( $tp_url, $link ) ) {
 					$jobs[ 'old:' . $key ]   = Command::render_job( 'pll', $tp_url );
 					$pairs[ $key ]['tp_url'] = $tp_url;
 				}
@@ -208,6 +208,18 @@ final class Verifier {
 			}
 			$moved = isset( $pair['tp_url'] ) && $this->redirects_to( $old, (string) $pair['pll_url'] );
 			if ( ! $moved && (int) $tp['status'] !== (int) $pll['status'] ) {
+				$from_url = isset( $pair['tp_url'] ) ? (string) $pair['tp_url'] : (string) $pair['pll_url'];
+				if ( $this->plan->lists_url_change( $from_url, (string) $pair['pll_url'] ) || $this->plan->mentions_url_change( (string) $pair['pll_url'] ) ) {
+					continue;
+				}
+				if ( isset( $pair['term'] ) && 301 === (int) $tp['status'] && 200 === (int) $pll['status'] ) {
+					$location = trim( (string) ( $tp['location'] ?? '' ) );
+					$term     = get_term( (int) $pair['source'] );
+					$source   = $term instanceof \WP_Term ? get_term_link( $term ) : '';
+					if ( '' !== $location && is_string( $source ) && self::same_url( $location, $source ) ) {
+						continue;
+					}
+				}
 				$lines[] = sprintf( '%s status: TranslatePress %d, Polylang %d', $path, (int) $tp['status'], (int) $pll['status'] );
 				continue;
 			}
@@ -223,6 +235,9 @@ final class Verifier {
 			}
 
 			foreach ( array( 'lang', 'title', 'description', 'h1' ) as $name ) {
+				if ( 'title' === $name && ! isset( $pair['term'] ) && $this->post_has_date_variable( $pair ) ) {
+					continue;
+				}
 				$expected            = array( $a[ $name ] );
 				$printed_translation = null;
 				$head                = $extracted['printed'][ $key ][ $name ] ?? null;
@@ -302,30 +317,76 @@ final class Verifier {
 	 * @return array{content: list<string>, non_goals: list<string>, planned: list<string>, matched: int}
 	 */
 	public function against( array $baseline ): array {
-		$out     = array(
+		$out           = array(
 			'content'   => array(),
 			'non_goals' => array(),
 			'planned'   => array(),
 			'matched'   => 0,
 		);
-		$map     = $this->addresses();
-		$home    = untrailingslashit( home_url() );
+		$map           = $this->addresses();
+		$paths         = array();
+		$home          = untrailingslashit( home_url() );
+		$current_host  = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
+		$baseline_home = untrailingslashit( (string) ( $baseline['home'] ?? '' ) );
+		if ( '' === $baseline_home ) {
+			foreach ( $baseline['pages'] as $entry ) {
+				$candidate = (string) ( $entry['url'] ?? '' );
+				$parts     = wp_parse_url( $candidate );
+				if ( is_array( $parts ) && ! empty( $parts['host'] ) ) {
+					$baseline_home = strtolower( (string) ( $parts['scheme'] ?? 'http' ) ) . '://' . strtolower( (string) $parts['host'] );
+					if ( ! empty( $parts['port'] ) ) {
+						$baseline_home .= ':' . (int) $parts['port'];
+					}
+					break;
+				}
+			}
+		}
+		$baseline_origin = self::origin_of( $baseline_home );
+		$current_origin  = self::origin_of( $home );
+		if ( $baseline_origin === $current_origin ) {
+			foreach ( $baseline['pages'] as $entry ) {
+				$page_origin = self::origin_of( (string) ( $entry['url'] ?? '' ) );
+				if ( '' !== $page_origin && $page_origin !== $current_origin ) {
+					$baseline_origin = $page_origin;
+					break;
+				}
+			}
+		}
+		$host_differs = '' !== $baseline_origin && $baseline_origin !== $current_origin;
+		foreach ( $map as $from => $to ) {
+			$paths[ self::path_key( (string) $from ) ] = $to;
+		}
+		$resolve = function ( string $url ) use ( $map, $paths, $home, $baseline_origin, $host_differs ): string {
+			if ( isset( $map[ $url ] ) ) {
+				return $map[ $url ];
+			}
+			$key = self::path_key( $url );
+			if ( isset( $paths[ $key ] ) ) {
+				return $paths[ $key ];
+			}
+			if ( $host_differs && '' !== $baseline_origin && self::origin_of( $url ) === $baseline_origin ) {
+				return self::with_home( $url, $home );
+			}
+			return $url;
+		};
 		$jobs    = array();
 		$match   = array();
 		$entries = array();
+		$planned = array();
 		foreach ( $baseline['pages'] as $page ) {
 			$url = (string) ( $page['url'] ?? '' );
 			if ( '' === $url ) {
 				continue;
 			}
-			$pll = $map[ $url ] ?? '';
-			if ( '' === $pll ) {
+			$pll = $resolve( $url );
+			if ( ! self::is_absolute_url( $pll ) ) {
 				$path = (string) wp_parse_url( $url, PHP_URL_PATH );
 				$pll  = $home . ( '' === $path ? '/' : $path );
 			}
 			$entries[ $url ]        = $page;
 			$match[ $url ]          = $pll;
 			$jobs[ 'base:' . $url ] = Command::render_job( 'pll', $pll );
+			$planned[ $url ]        = self::different_path( $url, $pll ) && $this->planned_change( $url, $pll );
 		}
 		$out['matched'] = count( $match );
 		if ( array() === $match ) {
@@ -344,17 +405,26 @@ final class Verifier {
 			$head   = Renderer::head( (string) ( $render['html'] ?? '' ) );
 			$wanted = (int) ( $page['status'] ?? 0 );
 			if ( $status !== $wanted ) {
-				if ( $this->planned_change( $url, $pll ) ) {
+				$term_redirect = 301 === $wanted && 200 === $status && $this->is_term_archive_url( $pll );
+				if ( ! empty( $planned[ $url ] ) || $this->plan->lists_url_change( $url, $pll ) || $this->plan->mentions_url_change( $pll ) || $term_redirect ) {
 					$out['planned'][] = sprintf( '%s status: baseline %d, Polylang %d (a planned URL change)', $path, $wanted, $status );
 				} else {
 					$out['content'][] = sprintf( '%s status: baseline %d, Polylang %d', $path, $wanted, $status );
 				}
 				continue;
 			}
-			foreach ( array( 'lang', 'title', 'description', 'h1', 'canonical', 'robots' ) as $name ) {
+			if ( ! empty( $planned[ $url ] ) ) {
+				$out['planned'][] = sprintf( '%s -> %s (a planned URL change)', self::decoded_path( $url ), self::decoded_path( $pll ) );
+			}
+			$have_noindex = self::robots_noindex( (string) $head['robots'] );
+			foreach ( array( 'lang', 'title', 'description', 'h1' ) as $name ) {
 				$expected = (string) ( $page[ $name ] ?? '' );
 				$have     = (string) $head[ $name ];
 				if ( $have === $expected ) {
+					continue;
+				}
+				if ( 'title' === $name && $this->url_has_date_variable_title( $pll ) ) {
+					$out['non_goals'][] = sprintf( '%s %s: Rank Math variable title may change daily: baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
 					continue;
 				}
 				if ( self::typography( $have ) === self::typography( $expected ) ) {
@@ -367,13 +437,162 @@ final class Verifier {
 				}
 				$out['content'][] = sprintf( '%s %s: baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
 			}
-			$want = self::languages( (array) ( $page['hreflang'] ?? array() ), $map );
+			$expected_canonical = '' === (string) ( $page['canonical'] ?? '' ) ? '' : $resolve( (string) $page['canonical'] );
+			$have_canonical     = (string) $head['canonical'];
+			if ( '' !== $expected_canonical && ! self::same_url( $expected_canonical, $have_canonical ) ) {
+				if ( '' === $have_canonical && $host_differs && $have_noindex && self::same_url( $expected_canonical, $pll ) ) {
+					$out['non_goals'][] = sprintf( '%s canonical: staging noindex suppresses the canonical (baseline "%s")', $path, $expected_canonical );
+				} else {
+					$out['content'][] = sprintf( '%s canonical: baseline "%s", Polylang "%s"', $path, $expected_canonical, $have_canonical );
+				}
+			} elseif ( '' === $expected_canonical && '' !== $have_canonical ) {
+				$out['content'][] = sprintf( '%s canonical: baseline "", Polylang "%s"', $path, $have_canonical );
+			}
+			$expected_robots = (string) ( $page['robots'] ?? '' );
+			$have_robots     = (string) $head['robots'];
+			if ( $have_robots !== $expected_robots ) {
+				if ( $host_differs && $have_noindex && ! self::robots_noindex( $expected_robots ) ) {
+					$out['non_goals'][] = sprintf( '%s robots: staging noindex: baseline "%s", Polylang "%s"', $path, $expected_robots, $have_robots );
+				} else {
+					$out['content'][] = sprintf( '%s robots: baseline "%s", Polylang "%s"', $path, $expected_robots, $have_robots );
+				}
+			}
+			$want = self::languages( (array) ( $page['hreflang'] ?? array() ), array() );
+			foreach ( $want as $code => $href ) {
+				$want[ $code ] = $resolve( $href );
+			}
+			ksort( $want );
 			$have = self::languages( $head['hreflang'], array() );
-			if ( $want !== $have ) {
+			if ( ! self::hreflang_same( $want, $have ) ) {
 				$out['content'][] = sprintf( '%s hreflang: baseline %s, Polylang %s', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether a URL is the address of a translated term archive in the plan.
+	 *
+	 * @param string $url URL.
+	 */
+	private function is_term_archive_url( string $url ): bool {
+		foreach ( $this->plan->terms as $term_id ) {
+			$term = get_term( $term_id );
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			$links = array( get_term_link( $term ) );
+			foreach ( array_keys( $this->plan->locales ) as $locale ) {
+				$links[] = $this->plan->tp_term_path( $term, $locale );
+			}
+			foreach ( $links as $link ) {
+				if ( is_string( $link ) && '' !== $link && self::same_url( $link, $url ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A URL's path without trailing slash, percent-decoded, for matching URLs across hosts.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function path_key( string $url ): string {
+		$path = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		$key  = '/' . ltrim( $path, '/' );
+		return '/' === $key ? '' : untrailingslashit( $key );
+	}
+
+	/**
+	 * A URL's decoded path for reporting.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function decoded_path( string $url ): string {
+		return '/' . ltrim( rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) ), '/' );
+	}
+
+	/**
+	 * Whether two URLs have different decoded paths.
+	 *
+	 * @param string $from URL.
+	 * @param string $to   URL.
+	 */
+	private static function different_path( string $from, string $to ): bool {
+		return self::path_key( $from ) !== self::path_key( $to );
+	}
+
+	/**
+	 * `scheme://host[:port]` of an absolute URL, lowercase, or ''.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function origin_of( string $url ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$out = strtolower( (string) ( $parts['scheme'] ?? 'http' ) ) . '://' . strtolower( (string) $parts['host'] );
+		return empty( $parts['port'] ) ? $out : $out . ':' . (int) $parts['port'];
+	}
+
+	/**
+	 * Whether a URL is absolute with a host.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function is_absolute_url( string $url ): bool {
+		$parts = wp_parse_url( $url );
+		return is_array( $parts ) && ! empty( $parts['host'] ) && in_array( strtolower( (string) ( $parts['scheme'] ?? '' ) ), array( 'http', 'https' ), true );
+	}
+
+	/**
+	 * The same URL's path and query on another home URL.
+	 *
+	 * @param string $url  URL.
+	 * @param string $home Home URL.
+	 */
+	private static function with_home( string $url, string $home ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) ) {
+			return $url;
+		}
+		$path  = (string) ( $parts['path'] ?? '/' );
+		$query = isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . $parts['query'] : '';
+		return $home . ( '' === $path ? '/' : $path ) . $query;
+	}
+
+	/**
+	 * Whether a robots value asks search engines not to index.
+	 *
+	 * @param string $robots Robots value.
+	 */
+	private static function robots_noindex( string $robots ): bool {
+		return false !== stripos( $robots, 'noindex' );
+	}
+
+	/**
+	 * Whether two hreflang sets have the same language codes and URLs (encoding and trailing slash aside).
+	 *
+	 * @param array<string, string> $a Set.
+	 * @param array<string, string> $b Set.
+	 */
+	private static function hreflang_same( array $a, array $b ): bool {
+		$ka = array_keys( $a );
+		$kb = array_keys( $b );
+		sort( $ka );
+		sort( $kb );
+		if ( $ka !== $kb ) {
+			return false;
+		}
+		foreach ( $a as $code => $url ) {
+			if ( ! self::same_url( $url, (string) ( $b[ $code ] ?? '' ) ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -423,10 +642,19 @@ final class Verifier {
 	 * @param string $to   Polylang URL.
 	 */
 	private function planned_change( string $from, string $to ): bool {
-		$from_path = (string) wp_parse_url( $from, PHP_URL_PATH );
-		$to_path   = (string) wp_parse_url( $to, PHP_URL_PATH );
+		$from_path = self::decoded_path( $from );
+		$to_path   = self::decoded_path( $to );
+		$to_slug   = basename( untrailingslashit( $to_path ) );
 		foreach ( $this->plan->url_changes as $line ) {
+			$line = rawurldecode( $line );
 			if ( str_contains( $line, $from_path ) && str_contains( $line, $to_path ) ) {
+				return true;
+			}
+			// A line that only names the kept source slug (an overlong old slug) still describes this move.
+			if ( '' !== $to_slug && str_contains( $line, $to_path ) ) {
+				return true;
+			}
+			if ( '' !== $to_slug && str_contains( $line, $to_slug ) && ( str_contains( $line, '301' ) || false !== stripos( $line, 'redirect' ) ) ) {
 				return true;
 			}
 		}
@@ -576,6 +804,76 @@ final class Verifier {
 	 */
 	private static function printed( string $title ): string {
 		return html_entity_decode( wptexturize( $title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	}
+
+	/**
+	 * Whether a post pair's source or translation has a variable SEO title (such as
+	 * `%currentdate% - %title%`), whose rendered date/title can drift between production and Polylang.
+	 *
+	 * @param array<string, mixed> $pair Pair.
+	 */
+	private function post_has_date_variable( array $pair ): bool {
+		$ids = array();
+		if ( isset( $pair['source'] ) ) {
+			$ids[] = (int) $pair['source'];
+		}
+		if ( isset( $pair['translation'] ) ) {
+			$ids[] = (int) $pair['translation'];
+		}
+		return $this->ids_have_seo_variable( $ids );
+	}
+
+	/**
+	 * Whether the post serving a URL (or any of its translations) has a variable SEO title.
+	 *
+	 * @param string $url URL.
+	 */
+	private function url_has_date_variable_title( string $url ): bool {
+		$id = url_to_postid( $url );
+		if ( $id > 0 ) {
+			$ids = array( $id );
+			if ( function_exists( 'pll_get_post_translations' ) ) {
+				$ids = array_merge( $ids, array_map( 'intval', (array) pll_get_post_translations( $id ) ) );
+			}
+			if ( $this->ids_have_seo_variable( $ids ) ) {
+				return true;
+			}
+		}
+		foreach ( $this->plan->posts as $source_id ) {
+			$group = array( (int) $source_id );
+			$match = self::same_url( (string) get_permalink( (int) $source_id ), $url );
+			foreach ( $this->plan->locales as $locale => $lang ) {
+				$translation = $this->plan->polylang_post( (int) $source_id, $lang );
+				if ( null === $translation ) {
+					continue;
+				}
+				$group[] = $translation;
+				if ( self::same_url( (string) get_permalink( $translation ), $url ) ) {
+					$match = true;
+				}
+			}
+			if ( $match && $this->ids_have_seo_variable( $group ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether any of the posts has a variable Rank Math or Yoast SEO title.
+	 *
+	 * @param int[] $ids Post IDs.
+	 */
+	private function ids_have_seo_variable( array $ids ): bool {
+		foreach ( array_unique( array_filter( array_map( 'intval', $ids ) ) ) as $id ) {
+			foreach ( array( 'rank_math_title', '_yoast_wpseo_title' ) as $key ) {
+				$value = get_post_meta( $id, $key, true );
+				if ( is_string( $value ) && null !== self::variable( $value ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**

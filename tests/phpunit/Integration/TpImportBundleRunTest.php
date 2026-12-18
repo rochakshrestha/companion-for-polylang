@@ -291,9 +291,9 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 			return static fn( string $text ): string => (string) wp_json_encode( $change( json_decode( $text, true ) ) );
 		};
 		return array(
-			'not JSON'          => array( static fn(): string => 'a:1:{s:4:"body";s:0:"";}', 'not valid JSON' ),
-			'cut short'         => array( static fn( string $text ): string => substr( $text, 0, (int) ( strlen( $text ) / 2 ) ), 'not valid JSON' ),
-			'another format'    => array(
+			'not JSON'           => array( static fn(): string => 'a:1:{s:4:"body";s:0:"";}', 'not valid JSON' ),
+			'cut short'          => array( static fn( string $text ): string => substr( $text, 0, (int) ( strlen( $text ) / 2 ) ), 'not valid JSON' ),
+			'another format'     => array(
 				$edit(
 					static function ( array $file ): array {
 						$file['format'] = 2;
@@ -302,7 +302,7 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 				),
 				'format version is 2',
 			),
-			'changed body'      => array(
+			'changed body'       => array(
 				$edit(
 					static function ( array $file ): array {
 						$file['body']['posts'][0]['translations']['fr']['post_title'] = 'Changed';
@@ -311,7 +311,7 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 				),
 				'checksum does not match',
 			),
-			'unknown language'  => array(
+			'unknown language'   => array(
 				$edit(
 					static function ( array $file ): array {
 						$file['body']['locales']['de_DE'] = 'de';
@@ -320,7 +320,7 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 				),
 				'language de is not a Polylang language',
 			),
-			'unknown post type' => array(
+			'unknown post type'  => array(
 				$edit(
 					static function ( array $file ): array {
 						$file['body']['posts'][0]['post_type'] = 'cfpll_none';
@@ -329,7 +329,7 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 				),
 				'post type cfpll_none is not translated',
 			),
-			'excluded meta key' => array(
+			'excluded meta key'  => array(
 				$edit(
 					static function ( array $file ): array {
 						$file['body']['posts'][0]['translations']['fr']['meta']['_edit_lock'] = array( '1:1' );
@@ -338,7 +338,7 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 				),
 				'meta key _edit_lock',
 			),
-			'unknown taxonomy'  => array(
+			'unknown taxonomy'   => array(
 				$edit(
 					static function ( array $file ): array {
 						$file['body']['terms'][0]['taxonomy'] = 'cfpll_none';
@@ -346,6 +346,15 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 					}
 				),
 				'taxonomy cfpll_none is not translated',
+			),
+			'excluded term meta' => array(
+				$edit(
+					static function ( array $file ): array {
+						$file['body']['terms'][0]['meta']['_edit_lock'] = array( '1:1' );
+						return self::resign( $file );
+					}
+				),
+				'meta key _edit_lock',
 			),
 		);
 	}
@@ -516,6 +525,74 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array(), include $dir . '/ne_NP.php', 'a language without rows gets an empty file' );
 		$this->assertSame( $before, $this->tpi_counts(), 'export-strings writes nothing to the database' );
+	}
+
+	/**
+	 * Source term SEO meta is exported and copied to term translations; skipped meta keys are not.
+	 *
+	 * @spec TPI-11
+	 * @spec TPI-28
+	 */
+	public function test_term_meta_is_exported_and_copied_to_translations(): void {
+		$this->dictionary();
+		$raw = $this->run_ids['raw'];
+		update_term_meta( $raw, 'rank_math_title', 'Matières premières | Boutique' );
+		update_term_meta( $raw, 'rank_math_description', 'Laine de qualité' );
+		update_term_meta( $raw, '_edit_lock', '1:1' );
+
+		$file   = $this->export();
+		$bundle = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$term   = current( wp_list_filter( $bundle['body']['terms'], array( 'id' => $raw ) ) );
+		$this->assertIsArray( $term );
+		$this->assertSame( array( 'Matières premières | Boutique' ), $term['meta']['rank_math_title'] ?? null, 'Term SEO meta is in the bundle.' );
+		$this->assertArrayNotHasKey( '_edit_lock', $term['meta'] ?? array(), 'Skipped meta keys are not exported.' );
+
+		$out = $this->tpi_cli( 'apply', array(), array( $file ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$fr = (int) pll_get_term( $raw, 'fr' );
+		$this->assertGreaterThan( 0, $fr, 'Control: the French term is created.' );
+		$this->assertSame( 'Matières premières | Boutique', get_term_meta( $fr, 'rank_math_title', true ) );
+		$this->assertSame( 'Laine de qualité', get_term_meta( $fr, 'rank_math_description', true ) );
+		$this->assertSame( '', get_term_meta( $fr, '_edit_lock', true ), 'A skipped meta key is not copied.' );
+	}
+
+	/**
+	 * `export-strings` keeps short chrome strings and skips site identity, long content, line
+	 * breaks, markdown and HTML blocks.
+	 *
+	 * @spec TPI-39
+	 */
+	public function test_export_strings_skips_content_and_site_identity(): void {
+		update_option( 'blogname', 'My Shop' );
+		update_option( 'blogdescription', 'Wool from Nepal' );
+		$long_original   = str_repeat( 'a', 301 );
+		$long_translated = str_repeat( 'b', 301 );
+		$this->string_rows(
+			array(
+				array( 'Follow us', 'Suivez-nous', 2 ),
+				array( 'My Shop', 'Boutique', 2 ),
+				array( 'Wool from Nepal', 'Laine du Népal', 2 ),
+				array( $long_original, $long_translated, 2 ),
+				array( "Line one\nLine two", 'Deux lignes', 2 ),
+				array( '# Heading', 'Titre', 2 ),
+				array( '<div>Block</div>', 'Bloc', 2 ),
+				array( '[Link](https://example.com)', 'Lien', 2 ),
+			),
+			array( array( 'Search', 'Rechercher', 2 ) )
+		);
+
+		$out = $this->tpi_cli( 'export_strings', array( 'dir' => $this->dir . '/strings' ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$pairs = include $this->dir . '/strings/fr_FR.php';
+		$this->assertIsArray( $pairs );
+		$this->assertSame(
+			array(
+				'Follow us' => 'Suivez-nous',
+				'Search'    => 'Rechercher',
+			),
+			$pairs,
+			'Only short chrome strings are exported.'
+		);
 	}
 
 	/**

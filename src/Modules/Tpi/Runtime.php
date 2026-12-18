@@ -84,8 +84,9 @@ final class Runtime {
 		}
 		$segments = explode( '/', $path );
 
-		$last = strtolower( (string) end( $segments ) );
-		if ( strlen( $last ) > self::SLUG_LIMIT ) {
+		$last    = strtolower( (string) end( $segments ) );
+		$encoded = implode( '-', array_map( 'rawurlencode', explode( '-', rawurldecode( $last ) ) ) );
+		if ( strlen( $last ) > self::SLUG_LIMIT || strlen( $encoded ) > self::SLUG_LIMIT ) {
 			$this->redirect_legacy( $last, $segments[0] );
 			return;
 		}
@@ -134,18 +135,27 @@ final class Runtime {
 	 * @param bool   $strict Only a post in that language.
 	 */
 	private function redirect_legacy( string $slug, string $lang, bool $strict = false ): void {
-		$ids = get_posts(
-			array(
-				'post_type'      => array_values( get_post_types( array( 'public' => true ) ) ),
-				'post_status'    => 'publish',
-				'posts_per_page' => 10,
-				'fields'         => 'ids',
-				'meta_key'       => Writer::LEGACY_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'     => $slug, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'lang'           => '',
-				'no_found_rows'  => true,
-			)
-		);
+		$decoded    = rawurldecode( $slug );
+		$encoded    = strtolower( implode( '-', array_map( 'rawurlencode', explode( '-', $decoded ) ) ) );
+		$candidates = array_values( array_unique( array_filter( array( strtolower( $slug ), $decoded, $encoded ) ) ) );
+		$ids        = array();
+		foreach ( $candidates as $candidate ) {
+			$ids = get_posts(
+				array(
+					'post_type'      => array_values( get_post_types( array( 'public' => true ) ) ),
+					'post_status'    => 'publish',
+					'posts_per_page' => 10,
+					'fields'         => 'ids',
+					'meta_key'       => Writer::LEGACY_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value'     => $candidate, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'lang'           => '',
+					'no_found_rows'  => true,
+				)
+			);
+			if ( array() !== $ids ) {
+				break;
+			}
+		}
 		if ( array() === $ids ) {
 			return;
 		}

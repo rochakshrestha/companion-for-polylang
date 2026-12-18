@@ -107,6 +107,27 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Untranslated text nodes stay byte-identical; entities and collapsed whitespace match keys, and
+	 * leading/trailing whitespace is kept.
+	 *
+	 * @spec CHROME-04
+	 */
+	public function test_text_nodes_match_entities_and_collapsed_whitespace(): void {
+		$dictionary = array(
+			'Café'     => 'Café FR',
+			'Milk tea' => 'Thé au lait',
+		);
+		$out        = Translator::apply(
+			"<p>   </p><p>  Caf&eacute;  </p><p>  Milk\n tea </p><p>No &amp; match</p>",
+			$dictionary
+		);
+		$this->assertStringContainsString( '<p>   </p>', $out, 'A whitespace-only node is untouched.' );
+		$this->assertStringContainsString( '<p>  Café FR  </p>', $out, 'The entity-decoded key matches and surrounding whitespace is kept.' );
+		$this->assertStringContainsString( '<p>  Thé au lait </p>', $out, 'Collapsed whitespace matches the key.' );
+		$this->assertStringContainsString( '<p>No &amp; match</p>', $out, 'No match leaves the node byte-identical, entities included.' );
+	}
+
+	/**
 	 * A translation holding markup is escaped: only an allowed <a href> survives (CHROME-06).
 	 *
 	 * @spec CHROME-06

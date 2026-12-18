@@ -147,6 +147,68 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A term translation sharing the source slug and an empty source term are listed as URL changes;
+	 * the plan helpers match encoded paths for both what and who.
+	 *
+	 * @spec TPI-51
+	 * @group seo
+	 */
+	public function test_plan_lists_shared_slug_and_empty_term_url_changes(): void {
+		global $wpdb;
+		$shared_en = $this->tpi_term( 'post_tag', 'Shared', 'shared-tag' );
+		$shared_fr = self::factory()->term->create(
+			array(
+				'taxonomy' => 'post_tag',
+				'name'     => 'Partagé',
+				'slug'     => 'partage',
+			)
+		);
+		pll_set_term_language( $shared_fr, 'fr' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->update( $wpdb->terms, array( 'slug' => 'shared-tag' ), array( 'term_id' => $shared_fr ) );
+		clean_term_cache( $shared_fr, 'post_tag' );
+		pll_save_term_translations(
+			array(
+				'en' => $shared_en,
+				'fr' => $shared_fr,
+			)
+		);
+
+		$empty_en = $this->tpi_term( 'post_tag', 'Empty', 'empty-tag' );
+		$empty_fr = self::factory()->term->create(
+			array(
+				'taxonomy' => 'post_tag',
+				'name'     => 'Vide',
+				'slug'     => 'vide',
+			)
+		);
+		pll_set_term_language( $empty_fr, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $empty_en,
+				'fr' => $empty_fr,
+			)
+		);
+
+		$out = $this->tpi_cli( 'plan', array() );
+		$this->assertStringContainsString( "shares the source term's slug", $out );
+		$this->assertStringContainsString( 'empty term archive', $out );
+
+		$plugin = new \CompanionForPolylang\Plugin();
+		$plan   = new \CompanionForPolylang\Modules\Tpi\Plan( $plugin->adapter(), array() );
+		$source = get_term_link( $shared_en );
+		$target = get_term_link( $shared_fr );
+		$this->assertIsString( $source );
+		$this->assertIsString( $target );
+		$this->assertTrue( $plan->lists_url_change( $source, $target ) );
+		$this->assertTrue( $plan->mentions_url_change( $target ) );
+		$this->assertFalse( $plan->lists_url_change( '', $target ) );
+		$this->assertFalse( $plan->mentions_url_change( '' ) );
+	}
+
+	/**
+	 * The translated pagination word of a term archive is requested under Polylang; a 301 to the
+	/**
 	 * The translated pagination word of a term archive is requested under Polylang; a 301 to the
 	 * Polylang address is no difference, a 404 is a status difference.
 	 *

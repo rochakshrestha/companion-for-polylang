@@ -90,7 +90,10 @@ final class Plugin {
 		}
 
 		$settings = Options::get();
-		$this->registry()->boot( $settings['modules'], $status, $this->adapter );
+		$booted   = $this->registry()->boot( $settings['modules'], $status, $this->adapter );
+		if ( ! in_array( 'chrome', $booted, true ) ) {
+			\CompanionForPolylang\Modules\Chrome\ChromeModule::register_cli();
+		}
 
 		/**
 		 * Fires after Companion has booted its enabled modules.

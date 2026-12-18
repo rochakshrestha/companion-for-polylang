@@ -19,6 +19,20 @@ defined( 'ABSPATH' ) || exit;
 final class Renderer {
 
 	/**
+	 * Closure added to locale filters when switch_to_locale() refuses a locale with no core pack.
+	 *
+	 * @var callable|null
+	 */
+	private static $forced_locale_filter = null;
+
+	/**
+	 * Locale before a forced locale switch, to restore when the render ends.
+	 *
+	 * @var string
+	 */
+	private static string $forced_previous_locale = '';
+
+	/**
 	 * Renders the page and writes `{status, location, html}` as JSON to a file. The result never goes to
 	 * standard output, which TranslatePress's buffer would translate. Every database write of the render
 	 * is rolled back.
@@ -76,13 +90,18 @@ final class Renderer {
 
 		$level = ob_get_level();
 		ob_start();
+		$switched = false;
 		try {
 			$wp->main();
+			$switched = self::switch_locale();
 			if ( ! defined( 'WP_USE_THEMES' ) ) {
 				define( 'WP_USE_THEMES', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own constant.
 			}
 			require ABSPATH . 'wp-includes/template-loader.php';
 		} catch ( RenderRedirect $redirect ) {
+			if ( $switched ) {
+				self::restore_locale();
+			}
 			while ( ob_get_level() > $level ) {
 				ob_end_clean();
 			}
@@ -96,6 +115,9 @@ final class Renderer {
 			ob_end_flush();
 		}
 		$html = (string) ob_get_clean();
+		if ( $switched ) {
+			self::restore_locale();
+		}
 		if ( TranslatePress::loaded() ) {
 			$html = TranslatePress::translate_current( $html );
 		}
@@ -104,6 +126,119 @@ final class Renderer {
 			'location' => '',
 			'html'     => $html,
 		);
+	}
+
+	/**
+	 * Loads the request language's WordPress translations in the verify child, so theme and plugin
+	 * gettext strings (such as a tag archive's "Tag:") are in the page's language, not the site default.
+	 *
+	 * @return bool Whether the locale was switched.
+	 */
+	private static function switch_locale(): bool {
+		self::$forced_locale_filter   = null;
+		self::$forced_previous_locale = '';
+		$locale                       = self::requested_locale();
+		if ( '' === $locale && isset( $GLOBALS['TRP_LANGUAGE'] ) && is_string( $GLOBALS['TRP_LANGUAGE'] ) && preg_match( '/^[a-z]{2,3}(?:_[A-Z]{2})?$/', $GLOBALS['TRP_LANGUAGE'] ) ) {
+			$locale = $GLOBALS['TRP_LANGUAGE'];
+		}
+		if ( '' === $locale ) {
+			return false;
+		}
+		if ( determine_locale() !== $locale && switch_to_locale( $locale ) ) {
+			return true;
+		}
+		// switch_to_locale() only accepts locales with a core language pack in wp-content/languages,
+		// and can leave text domains loaded in the site default when the locale was already filtered.
+		// Force the locale and reload all loaded text domains for this render.
+		$filter                       = static fn(): string => $locale;
+		self::$forced_locale_filter   = $filter;
+		self::$forced_previous_locale = determine_locale();
+		add_filter( 'locale', $filter, PHP_INT_MAX );
+		add_filter( 'determine_locale', $filter, PHP_INT_MAX );
+		self::reload_textdomains( $locale );
+		return true;
+	}
+
+	/**
+	 * The locale of the language requested by the URL: its first path segment, a `lang` query
+	 * argument, or the current/default Polylang language when no language is explicit in the URL.
+	 */
+	private static function requested_locale(): string {
+		if ( ! function_exists( 'pll_languages_list' ) ) {
+			return '';
+		}
+		$slugs   = array_values( array_map( 'strval', (array) pll_languages_list( array( 'fields' => 'slug' ) ) ) );
+		$locales = array_values( array_map( 'strval', (array) pll_languages_list( array( 'fields' => 'locale' ) ) ) );
+		$map     = array();
+		foreach ( $slugs as $i => $slug ) {
+			if ( '' !== $slug && isset( $locales[ $i ] ) && '' !== $locales[ $i ] ) {
+				$map[ $slug ] = $locales[ $i ];
+			}
+		}
+		$uri   = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		$query = array();
+		parse_str( (string) wp_parse_url( $uri, PHP_URL_QUERY ), $query );
+		foreach ( array(
+			'lang'     => $query['lang'] ?? '',
+			'language' => $query['language'] ?? '',
+		) as $key ) {
+			if ( is_string( $key ) && isset( $map[ $key ] ) ) {
+				return $map[ $key ];
+			}
+		}
+		$path  = rawurldecode( (string) wp_parse_url( $uri, PHP_URL_PATH ) );
+		$bits  = array_values( array_filter( explode( '/', trim( $path, '/' ) ), static fn( string $bit ): bool => '' !== $bit ) );
+		$first = (string) ( $bits[0] ?? '' );
+		if ( '' !== $first && isset( $map[ $first ] ) ) {
+			return $map[ $first ];
+		}
+		if ( function_exists( 'pll_current_language' ) ) {
+			$current = pll_current_language( 'locale' );
+			if ( is_string( $current ) && '' !== $current ) {
+				return $current;
+			}
+		}
+		$default = function_exists( 'pll_default_language' ) ? pll_default_language( 'locale' ) : '';
+		return is_string( $default ) ? $default : '';
+	}
+
+	/**
+	 * Restores the locale after a render.
+	 */
+	private static function restore_locale(): void {
+		if ( null !== self::$forced_locale_filter ) {
+			$previous = self::$forced_previous_locale;
+			remove_filter( 'locale', self::$forced_locale_filter, PHP_INT_MAX );
+			remove_filter( 'determine_locale', self::$forced_locale_filter, PHP_INT_MAX );
+			self::$forced_locale_filter   = null;
+			self::$forced_previous_locale = '';
+			if ( '' !== $previous ) {
+				self::reload_textdomains( $previous );
+			}
+			return;
+		}
+		restore_previous_locale();
+	}
+
+	/**
+	 * Reloads the translations of every loaded domain in a locale.
+	 *
+	 * @param string $locale Locale.
+	 */
+	private static function reload_textdomains( string $locale ): void {
+		global $l10n;
+		$domains = is_array( $l10n ) ? array_keys( $l10n ) : array();
+		load_default_textdomain( $locale );
+		foreach ( $domains as $domain ) {
+			if ( 'default' === $domain ) {
+				continue;
+			}
+			unload_textdomain( (string) $domain, true );
+			get_translations_for_domain( (string) $domain );
+		}
+		if ( class_exists( '\WP_Translation_Controller' ) ) {
+			\WP_Translation_Controller::get_instance()->set_locale( $locale );
+		}
 	}
 
 	/**

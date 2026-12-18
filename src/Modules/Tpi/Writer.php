@@ -150,8 +150,9 @@ final class Writer {
 				);
 				continue;
 			}
+			$meta = isset( $term['meta'] ) && is_array( $term['meta'] ) ? $term['meta'] : array();
 			foreach ( (array) ( $term['translations'] ?? array() ) as $lang => $translation ) {
-				$this->term( $live, (string) $lang, (array) $translation );
+				$this->term( $live, (string) $lang, (array) $translation, $meta );
 			}
 		}
 	}
@@ -285,8 +286,9 @@ final class Writer {
 	 * @param \WP_Term             $term        Source.
 	 * @param string               $lang        Language slug.
 	 * @param array<string, mixed> $translation Name and slug.
+	 * @param array<string, mixed> $meta        Term meta key => values.
 	 */
-	private function term( \WP_Term $term, string $lang, array $translation ): void {
+	private function term( \WP_Term $term, string $lang, array $translation, array $meta = array() ): void {
 		$term_id = (int) $term->term_id;
 		$name    = (string) ( $translation['name'] ?? $term->name );
 		$slug    = (string) ( $translation['slug'] ?? $term->slug );
@@ -313,6 +315,11 @@ final class Writer {
 			if ( '' !== (string) get_term_meta( $existing, self::RUN_META, true ) ) {
 				update_term_meta( $existing, self::RUN_META, (string) $this->run );
 			}
+			$group          = function_exists( 'pll_get_term_translations' ) ? (array) pll_get_term_translations( $term_id ) : array();
+			$group[ $lang ] = $existing;
+			$group[ (string) $this->plan->polylang->default_language() ] = $term_id;
+			pll_save_term_translations( array_map( 'intval', array_filter( $group ) ) );
+			$this->term_meta( $existing, $meta );
 			++$this->report['terms_updated'];
 			return;
 		}
@@ -356,7 +363,30 @@ final class Writer {
 		$group[ (string) $this->plan->polylang->default_language() ] = $term_id;
 		pll_save_term_translations( array_map( 'intval', array_filter( $group ) ) );
 		update_term_meta( $id, self::RUN_META, (string) $this->run );
+		$this->term_meta( $id, $meta );
 		++$this->report['terms_created'];
+	}
+
+	/**
+	 * Writes a term translation's custom fields from the source term, through the term meta API.
+	 *
+	 * @param int                  $id   Translation term ID.
+	 * @param array<string, mixed> $meta Meta key => values.
+	 */
+	private function term_meta( int $id, array $meta ): void {
+		if ( $id <= 0 ) {
+			return;
+		}
+		foreach ( $meta as $key => $values ) {
+			$key = (string) $key;
+			if ( ! Bundle::copied( $key ) ) {
+				continue;
+			}
+			delete_term_meta( $id, $key );
+			foreach ( array_values( (array) $values ) as $value ) {
+				add_term_meta( $id, $key, wp_slash( $value ) );
+			}
+		}
 	}
 
 	/**

@@ -540,6 +540,101 @@ final class Plan {
 				);
 			}
 		}
+
+		foreach ( $this->terms as $id ) {
+			$term = get_term( $id );
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			$source_link = get_term_link( $term );
+			$source_path = is_string( $source_link ) ? (string) wp_parse_url( $source_link, PHP_URL_PATH ) : '';
+			if ( '' === $source_path ) {
+				continue;
+			}
+			foreach ( $this->locales as $locale => $lang ) {
+				$translation = $this->polylang_term( $id, $lang );
+				$translated  = null === $translation ? null : get_term( $translation );
+				if ( ! $translated instanceof \WP_Term ) {
+					continue;
+				}
+				$link = get_term_link( $translated );
+				if ( ! is_string( $link ) ) {
+					continue;
+				}
+				$link_path = (string) wp_parse_url( $link, PHP_URL_PATH );
+				if ( $translated->slug === $term->slug ) {
+					$this->url_changes[] = sprintf(
+						/* translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive. */
+						__( '%1$s %2$d: the term archive %3$s shares the source term\'s slug; TranslatePress redirected it to %4$s while Polylang serves %3$s.', 'companion-for-polylang' ),
+						$term->taxonomy,
+						$id,
+						$link_path,
+						$source_path
+					);
+					break;
+				}
+				if ( 0 === (int) $term->count ) {
+					$this->url_changes[] = sprintf(
+						/* translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive. */
+						__( '%1$s %2$d: the empty term archive %3$s redirected to the source archive %4$s in TranslatePress; Polylang serves %3$s.', 'companion-for-polylang' ),
+						$term->taxonomy,
+						$id,
+						$link_path,
+						$source_path
+					);
+					break;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Whether `plan` lists a URL change between two addresses (decoding percent-escapes).
+	 *
+	 * @param string $from One address.
+	 * @param string $to   The other address.
+	 */
+	public function lists_url_change( string $from, string $to ): bool {
+		$from_path = self::decoded_path( $from );
+		$to_path   = self::decoded_path( $to );
+		if ( '' === $from_path || '' === $to_path ) {
+			return false;
+		}
+		foreach ( $this->url_changes as $line ) {
+			$line = rawurldecode( $line );
+			if ( str_contains( $line, $from_path ) && str_contains( $line, $to_path ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether `plan` mentions an address in any URL-change line.
+	 *
+	 * @param string $url Address.
+	 */
+	public function mentions_url_change( string $url ): bool {
+		$path = self::decoded_path( $url );
+		if ( '' === $path ) {
+			return false;
+		}
+		foreach ( $this->url_changes as $line ) {
+			if ( str_contains( rawurldecode( $line ), $path ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Decoded path of a URL, with leading slash.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function decoded_path( string $url ): string {
+		$path = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		return '' === $path ? '' : '/' . ltrim( $path, '/' );
 	}
 
 	/**

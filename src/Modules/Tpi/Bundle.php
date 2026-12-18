@@ -62,6 +62,7 @@ final class Bundle {
 				'taxonomy'     => $term->taxonomy,
 				'slug'         => $term->slug,
 				'parent'       => (int) $term->parent,
+				'meta'         => self::term_meta( $term, $no_meta ),
 				'translations' => $translations,
 			);
 		}
@@ -291,6 +292,27 @@ final class Bundle {
 	}
 
 	/**
+	 * A source term's custom fields copied to its translations: the same keys as post meta, with
+	 * Polylang's term sync keys and cache keys left out. Rank Math and Yoast term SEO titles and
+	 * descriptions are included (TranslatePress kept them on the source term).
+	 *
+	 * @param \WP_Term $term    Source term.
+	 * @param bool     $no_meta Whether custom fields are left out.
+	 * @return array<string, list<mixed>>
+	 */
+	private static function term_meta( \WP_Term $term, bool $no_meta ): array {
+		$out = array();
+		foreach ( (array) get_term_meta( $term->term_id ) as $key => $values ) {
+			$key = (string) $key;
+			if ( ! self::copied( $key ) || ( $no_meta && ! is_protected_meta( $key, 'term' ) ) ) {
+				continue;
+			}
+			$out[ $key ] = array_values( array_map( static fn( $value ) => maybe_unserialize( (string) $value ), (array) $values ) );
+		}
+		return $out;
+	}
+
+	/**
 	 * Whether a meta key is copied to translations, and may be in a bundle (TPI-07, TPI-28).
 	 *
 	 * @param string $key Meta key.
@@ -380,6 +402,13 @@ final class Bundle {
 			if ( ! taxonomy_exists( $taxonomy ) || ! $polylang->is_translated_taxonomy( $taxonomy ) ) {
 				/* translators: %s: taxonomy. */
 				return sprintf( __( 'The bundle\'s taxonomy %s is not translated in Polylang on this site.', 'companion-for-polylang' ), $taxonomy );
+			}
+			foreach ( array_keys( (array) ( $term['meta'] ?? array() ) ) as $key ) {
+				$key = (string) $key;
+				if ( ! self::copied( $key ) ) {
+					/* translators: %s: meta key. */
+					return sprintf( __( 'The bundle holds the meta key %s, which an import never writes.', 'companion-for-polylang' ), $key );
+				}
 			}
 		}
 		foreach ( $body['posts'] as $post ) {

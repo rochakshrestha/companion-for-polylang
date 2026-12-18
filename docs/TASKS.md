@@ -42,5 +42,6 @@ decisions in `docs/decisions/`. Ordered by what blocks others.
 - Bulk term translations (BULK-18 to BULK-27), translatable archive/author/search/feed URL bases
   (SLUG-19 to SLUG-28) and optional Google/Gemini machine translation (MT-01 to MT-14) implemented.
 - Multilingual SEO audit screen (SEO-01 to SEO-11) implemented in the HEALTH module.
+- Production test-report fixes implemented for baseline verify, verify context/locale, term SEO meta, Chrome commands/matching/import, migration guide and status totals.
 
 See `docs/ROADMAP.md` for shipped features and git tags for releases (0.1.0 – 1.4.2).

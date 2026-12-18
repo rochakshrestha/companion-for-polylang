@@ -246,6 +246,139 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A chrome gettext entry overrides a language-pack translation, never renames the site identity,
+	 * and leaves another filter's translation alone; the module off changes nothing.
+	 *
+	 * @spec CHROME-07
+	 */
+	public function test_gettext_overrides_a_language_pack_and_skips_site_identity(): void {
+		update_option( 'blogname', 'Wool Shop' );
+		update_option( 'blogdescription', 'Handmade wool' );
+		$this->current_language( 'fr' );
+		$this->boot_chrome(
+			true,
+			array(
+				'fr' => array(
+					'Search'        => 'Rechercher',
+					'Wool Shop'     => 'Boutique',
+					'Handmade wool' => 'Laine',
+				),
+			)
+		);
+		$this->assert_chrome_booted();
+		$module = $this->chrome_plugin->registry()->all()['chrome'];
+
+		$previous        = $GLOBALS['l10n'] ?? null;
+		$GLOBALS['l10n'] = array( // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test fake language pack.
+			'theme' => new class() {
+				/**
+				 * Fake language-pack translation.
+				 *
+				 * @param string $text Original.
+				 * @return string
+				 */
+				public function translate( $text ) {
+					return 'Search' === $text ? 'Recherche' : 'Different';
+				}
+			},
+		);
+		try {
+			$this->assertSame( 'Rechercher', $module->gettext( 'Recherche', 'Search', 'theme' ), 'The dictionary overrides the language pack.' );
+			$this->assertSame( 'Different', $module->gettext( 'Different', 'Search', 'theme' ), 'Another filter already changed the translation.' );
+			$this->assertSame( 'Recherche', $module->gettext( 'Recherche', 'Search', 'missing-domain' ), 'No language pack in that domain: nothing overridden.' );
+		} finally {
+			if ( null === $previous ) {
+				unset( $GLOBALS['l10n'] );
+			} else {
+				$GLOBALS['l10n'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restores the test's language pack.
+			}
+		}
+		$this->assertSame( 'Wool Shop', $module->gettext( 'Wool Shop', 'Wool Shop', 'theme' ), 'The site name is never renamed.' );
+		$this->assertSame( 'Handmade wool', $module->gettext( 'Handmade wool', 'Handmade wool', 'theme' ), 'The tagline is never renamed.' );
+	}
+
+	/**
+	 * Term links in translated chrome map to their translation by archive path and query arguments;
+	 * an unknown term, an untranslated term and another host stay as they are.
+	 *
+	 * @spec CHROME-05
+	 */
+	public function test_term_links_in_chrome_point_to_the_translation(): void {
+		add_permastruct( 'category', 'category/%category%' );
+		$en = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'Materials',
+				'slug'     => 'materials',
+			)
+		);
+		$fr = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'Matières',
+				'slug'     => 'matieres',
+			)
+		);
+		pll_set_term_language( $en, 'en' );
+		pll_set_term_language( $fr, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $en,
+				'fr' => $fr,
+			)
+		);
+		$alone = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'Alone',
+				'slug'     => 'alone',
+			)
+		);
+		pll_set_term_language( $alone, 'en' );
+		$fr_link = get_term_link( $fr );
+		$this->assertIsString( $fr_link, 'Fixture: the French term has a link.' );
+
+		$en_link = get_term_link( $en );
+		$this->assertIsString( $en_link, 'Fixture: the English term has a link.' );
+		$this->current_language( 'fr' );
+		$this->boot_chrome(
+			true,
+			array(
+				'fr' => array(
+					'Archive' => '<a href="' . $en_link . '?x=1#top">archive</a>',
+					'ByCat'   => '<a href="' . add_query_arg( array( 'cat' => $en ), home_url( '/' ) ) . '">cat</a>',
+					'ByTerm'  => '<a href="' . add_query_arg(
+						array(
+							'taxonomy' => 'category',
+							'term'     => 'materials',
+						),
+						home_url( '/' )
+					) . '">term</a>',
+					'Unknown' => '<a href="' . home_url( '/category/no-such-term/' ) . '">unknown</a>',
+					'Alone'   => '<a href="' . get_term_link( $alone ) . '">alone</a>',
+				),
+			)
+		);
+		$this->assert_chrome_booted();
+		$module = $this->chrome_plugin->registry()->all()['chrome'];
+		$chrome = array(
+			'blockName' => 'core/paragraph',
+			'attrs'     => array(),
+		);
+
+		$out = $module->render_block( '<p>Archive</p>', $chrome );
+		$this->assertStringContainsString( 'href="' . $fr_link . '?x=1#top"', $out, 'The archive link maps to the French term with query and fragment.' );
+		$out = $module->render_block( '<p>ByCat</p>', $chrome );
+		$this->assertStringContainsString( 'href="' . $fr_link . '?cat=' . $en . '"', $out, 'A ?cat=ID link maps by term.' );
+		$out = $module->render_block( '<p>ByTerm</p>', $chrome );
+		$this->assertStringContainsString( 'category/matieres/?taxonomy=category&#038;term=materials', $out, 'A taxonomy/term query link maps by slug.' );
+		$out = $module->render_block( '<p>Unknown</p>', $chrome );
+		$this->assertStringContainsString( 'href="' . home_url( '/category/no-such-term/' ) . '"', $out, 'An unknown term URL stays.' );
+		$out = $module->render_block( '<p>Alone</p>', $chrome );
+		$this->assertStringContainsString( 'href="' . get_term_link( $alone ) . '"', $out, 'A term without a translation stays.' );
+	}
+
+	/**
 	 * The default language reads no dictionary, and a non-default request reads it at most once.
 	 *
 	 * @spec CHROME-09
