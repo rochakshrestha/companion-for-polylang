@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -81,8 +81,8 @@ Only the optional Machine translation module, and only when you save an API key,
 
 Companion for Polylang does not send data to the plugin author or to any analytics service. The only requests to external services are:
 
-* **Google Cloud Translation.** Used only when you select Google Cloud Translation in the optional Machine translation module and run its "Create machine translations" bulk action. The request goes to `https://translation.googleapis.com/language/translate/v2` and sends the API key you saved, the source and target language codes, and the selected posts' non-empty title, content and excerpt fields. Google returns the translated text. Terms of service: https://cloud.google.com/terms. Privacy notice: https://cloud.google.com/terms/cloud-privacy-notice
-* **Gemini.** Used only when you select Gemini in the optional Machine translation module and run its "Create machine translations" bulk action. The request goes to `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` and sends the API key you saved, the source and target language codes, and the selected posts' non-empty title, content and excerpt fields in a prompt. Google returns the translated text. Terms of service: https://ai.google.dev/gemini-api/terms. Privacy policy: https://policies.google.com/privacy
+* **Google Cloud Translation.** Used only when you select Google Cloud Translation in the optional Machine translation module and run its "Create machine translations" bulk action. The request goes to `https://translation.googleapis.com/language/translate/v2` and sends the API key you saved, the source and target language codes, and the selected posts' non-empty title, content and excerpt fields. Google returns the translated text. Google bills your project directly; Companion does not track usage or costs. Create or manage an API key at https://console.cloud.google.com/apis/credentials and check usage and quotas at https://console.cloud.google.com/apis/dashboard. Terms of service: https://cloud.google.com/terms. Privacy notice: https://cloud.google.com/terms/cloud-privacy-notice
+* **Gemini.** Used only when you select Gemini in the optional Machine translation module and run its "Create machine translations" bulk action. The request goes to `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` and sends the API key you saved, the source and target language codes, and the selected posts' non-empty title, content and excerpt fields in a prompt. Google returns the translated text. Google bills your project directly; Companion does not track usage or costs. Get a Gemini API key at https://aistudio.google.com/apikey and check API usage at https://console.cloud.google.com/apis/dashboard. Terms of service: https://ai.google.dev/gemini-api/terms. Privacy policy: https://policies.google.com/privacy
 * **Your own site.** The multilingual health check (Tools > Site Health, its REST route and the SEO audit screen) fetches a sample of pages from your own site to check hreflang, canonicals and page languages. The TranslatePress `snapshot` command fetches URLs from your site home or the `--base` host you provide. Those requests go to the site you configured, not to a third party.
 
 == Privacy ==
@@ -103,6 +103,10 @@ The distributed zip contains readable PHP source and needs no build step. Develo
 4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
 
 == Changelog ==
+
+= 1.5.1 =
+* Improved: Machine translation settings now link to the selected provider's API key and usage pages, with a note that Google bills your project directly and Companion does not track usage or costs.
+* Improved: The Gemini model setting is a dropdown of available models instead of a free-text field.
 
 = 1.5.0 =
 * New: Block theme chrome module, off by default. A per-language dictionary translates template parts, menus, synced patterns, archive headings and theme or plugin strings, and maps links in translated chrome to translated posts and terms. It adds `wp cfpll chrome import/status/audit/clear`, a server-rendered language switcher block and shortcode, and a read-only missing-string audit tab. Exported chrome strings skip post content, long text and site identity; imported strings are safe for databases that reject 4-byte characters, and the translator uses whole-text-node matching without changing unchanged entities. It does not touch post content or titles.

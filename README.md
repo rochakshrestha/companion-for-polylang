@@ -6,7 +6,7 @@ Companion for Polylang is a free add-on for the free [Polylang](https://wordpres
 
 > Not affiliated with or endorsed by WP SYNTEX, the makers of Polylang. For official premium support and advanced features see [Polylang Pro](https://polylang.pro/). Official documentation: [polylang.pro/documentation](https://polylang.pro/documentation/).
 
-**Status: 1.5.0.** One-click duplication, bulk translations, translated media details, field sync, ACF field and block support, translated URL slugs, a multilingual health check with an SEO audit screen, a translation status report, block theme chrome translation, XLIFF exchange, optional machine translation and an import from TranslatePress are ready to use. Download the zip from [Releases](https://github.com/rochakshrestha/companion-for-polylang/releases). **See what's planned next in the [roadmap](docs/ROADMAP.md).**
+**Status: 1.5.1.** One-click duplication, bulk translations, translated media details, field sync, ACF field and block support, translated URL slugs, a multilingual health check with an SEO audit screen, a translation status report, block theme chrome translation, XLIFF exchange, optional machine translation and an import from TranslatePress are ready to use. Download the zip from [Releases](https://github.com/rochakshrestha/companion-for-polylang/releases). **See what's planned next in the [roadmap](docs/ROADMAP.md).**
 
 **Renamed:** this plugin was called Toolkit for Polylang up to 0.1.0. If you installed that release, activate Companion for Polylang first (your settings move over), then delete Toolkit for Polylang.
 
