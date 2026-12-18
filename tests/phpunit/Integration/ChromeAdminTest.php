@@ -99,7 +99,6 @@ class ChromeAdminTest extends WP_UnitTestCase {
 	 * list is cut off, escaping and no writes.
 	 *
 	 * @spec CHROME-10
-	 * @group pending
 	 */
 	public function test_the_chrome_tab_shows_loaded_counts_and_missing_originals(): void {
 		$en = array();
@@ -160,7 +159,6 @@ class ChromeAdminTest extends WP_UnitTestCase {
 	 * loaded and shows no missing list.
 	 *
 	 * @spec CHROME-10
-	 * @group pending
 	 */
 	public function test_the_chrome_tab_says_no_strings_are_loaded_when_there_are_none(): void {
 		$cases = array(
@@ -190,7 +188,6 @@ class ChromeAdminTest extends WP_UnitTestCase {
 	 * The tab opens for a module that is off, says so, and still shows the audit.
 	 *
 	 * @spec CHROME-10
-	 * @group pending
 	 */
 	public function test_the_chrome_tab_opens_when_the_module_is_off_and_says_so(): void {
 		delete_option( Options::OPTION_NAME );
