@@ -159,11 +159,11 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	 */
 	public function test_verify_checks_the_translated_term_pagination_address(): void {
 		update_option( 'posts_per_page', 1 );
-		$fr = $this->term_translation( $this->run_ids['raw'], 'matieres-premieres' );
-		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
+		$fr = $this->term_translation( $this->run_ids['wool'], 'laine' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
 		foreach ( array( 'First', 'Second' ) as $title ) {
 			$id = $this->tpi_post( array( 'post_title' => $title ) );
-			wp_set_object_terms( $id, array( $this->run_ids['raw'] ), 'category' );
+			wp_set_object_terms( $id, array( $this->run_ids['wool'] ), 'post_tag' );
 		}
 		$this->tpi_slug( 'other', 'page', 'fr_FR', 'pagina' ); // TranslatePress's word for "page" (TPI-13), as plan reads it.
 		$tp_page  = $this->term_path( $fr ) . 'pagina/2/';
@@ -202,8 +202,7 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	private function term_translation( int $source, string $slug = '' ): int {
 		$term = get_term( $source );
 		$this->assertInstanceOf( \WP_Term::class, $term, 'Fixture: the source term exists.' );
-		$parent_term = $term->parent > 0 ? get_term( (int) $term->parent ) : null;
-		$parent      = $parent_term instanceof \WP_Term ? $this->term_translation( (int) $term->parent, $parent_term->slug ) : 0;
+		$parent  = $term->parent > 0 ? $this->term_translation( (int) $term->parent ) : 0;
 		$created     = self::factory()->term->create(
 			array(
 				'taxonomy' => $term->taxonomy,
