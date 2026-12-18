@@ -41,6 +41,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$this->set_up_dup_site();
+		$this->set_permalink_structure( '/%postname%/' ); // So a link with a query and a fragment is a valid URL.
 		$this->previous_curlang = PLL()->curlang ?? null;
 	}
 
@@ -272,6 +273,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 		$this->current_language( 'en' );
 		$this->boot_chrome( true, array( 'fr' => array( 'The Journal' => 'Le Journal' ) ) );
 		$module = $this->chrome_plugin->registry()->all()['chrome'];
+		$reads  = 0;
 		$module->render_block( '<h1>The Journal</h1>', $chrome );
 		$this->assertSame( 0, $reads, 'The default language does not read the dictionary.' );
 
@@ -305,6 +307,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 		$this->current_language( 'fr' );
 		$this->boot_chrome( true, array( 'fr' => array( 'X' => 'Y' ) ) );
 		$this->assert_chrome_booted();
+		$reads = 0;
 
 		$this->assertSame( 0, $this->chrome_callbacks( 'render_block' ) );
 		$this->assertSame( 0, $this->chrome_callbacks( 'gettext' ) );
