@@ -36,13 +36,12 @@ Done in 1.4.2:
 - **TPI** Field-report fixes from a real TranslatePress migration: page slugs stored outside the post slug rows are kept, SEO titles/descriptions match as printed, `verify` checks the translated addresses, and stale translation-group members are repaired instead of failing the import (issues #153–#157).
 - **DUP/ACF** Blocks after a broken block opener map their IDs again instead of keeping the source-language ones.
 
-Done after 1.4.2 on `main` (unreleased):
+Done in 1.5.0:
 - **TPI** Term archives in `verify` and term URL changes in `plan`, baseline snapshot and parity `verify`, relational ACF values, and the `verify` parity fixes for issues #180–#182.
 - **XLIFF** Basic XLIFF 1.2 export/import for posts, with an allow-list of custom fields (PR #198).
 - **CHROME** Block-theme chrome and string translation: the `cfpll_chrome` dictionary loaded from `tp-import export-strings`, front-end block/gettext translation, link rewriting, the server-rendered language switcher block/shortcode and the read-only missing-string audit tab (issues #184 and #188).
 - **HEALTH** Languages → SEO audit screen: an overall readiness banner, five check cards, per-language cards, a URL table and configuration summary from the existing HEALTH scan.
 
-Done in the same cycle:
 - **TPI/CHROME/STATUS** Real-site test-report fixes: baseline host/noindex matching and production-home reporting; verify locale and TranslatePress add-on context; term SEO meta import; Chrome CLI commands, short-string export, 4-byte-safe import and scalable string matching; migration-guide steps and status total labels.
 - **BULK** Bulk create missing term translations for translated taxonomies, with parent ordering, copy_content and the add-on hook.
 - **SLUG** Translatable author, search, date archive and feed URL bases, with rewrite rules, redirects, canonical URLs and settings validation.
