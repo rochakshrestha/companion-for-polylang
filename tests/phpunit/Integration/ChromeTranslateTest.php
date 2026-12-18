@@ -46,11 +46,38 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Links in a translation: a site-relative URL is kept, an unsafe one drops the link but keeps its
+	 * text, a link without href keeps its text, and the map callback rewrites the URL. An empty
+	 * dictionary changes nothing.
+	 *
+	 * @spec CHROME-06
+	 * @group security
+	 * @group pending
+	 */
+	public function test_links_in_a_translation(): void {
+		$this->assertSame( '<p>As is</p>', Translator::apply( '<p>As is</p>', array() ), 'An empty dictionary changes nothing.' );
+		$map = static function ( string $url ): string {
+			return 'https://example.org/about/' === $url ? 'https://example.org/fr/a-propos/' : $url;
+		};
+
+		$out = Translator::apply(
+			'<p>Links</p>',
+			array( 'Links' => '<a href="/fr/">Relatif</a> <a href="javascript:alert(1)">Mauvais</a> <a>Texte</a> <a href="https://example.org/about/">À propos</a>' ),
+			$map
+		);
+
+		$this->assertStringContainsString( '<a href="/fr/">Relatif</a>', $out, 'A site-relative URL is kept.' );
+		$this->assertStringContainsString( 'Mauvais', $out );
+		$this->assertStringNotContainsString( 'javascript:', $out, 'An unsafe URL drops the link.' );
+		$this->assertStringContainsString( 'Texte', $out, 'A link without href keeps its text.' );
+		$this->assertStringContainsString( '<a href="https://example.org/fr/a-propos/">À propos</a>', $out, 'The link is mapped.' );
+	}
+
+	/**
 	 * A rendered template part is translated and its markup stays byte-identical.
 	 *
 	 * @dataProvider fixture_cases
 	 * @spec CHROME-04
-	 * @group pending
 	 *
 	 * @param string $name Fixture case.
 	 */
@@ -68,7 +95,6 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 	 * A dictionary key whose value is another key applies once, not twice.
 	 *
 	 * @spec CHROME-04
-	 * @group pending
 	 */
 	public function test_a_chain_applies_once(): void {
 		$out = Translator::apply(
@@ -86,7 +112,6 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-06
 	 * @group security
-	 * @group pending
 	 */
 	public function test_a_translation_is_escaped_and_keeps_only_safe_links(): void {
 		$dictionary = array(
