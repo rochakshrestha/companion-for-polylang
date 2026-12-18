@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-18. The owner approved the spec text in the task ("it is approced and also work on this report...").
+
 <!-- An amendment to docs/specs/health.md (HEALTH-01 to HEALTH-20), which is implemented. It adds a
 reader-facing SEO audit screen on top of the HEALTH scan. The owner wants a clear visualisation for
 site owners showing that the multilingual site meets the SEO checks search engines care about. -->
