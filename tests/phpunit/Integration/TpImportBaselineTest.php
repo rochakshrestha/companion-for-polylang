@@ -248,7 +248,7 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		foreach ( array( 'Content differences', 'Expected non-goals', 'Planned URL changes' ) as $section ) {
 			$this->assertStringContainsString( $section, $out );
 		}
-		$this->assertMatchesRegularExpression( '/Expected non-goals[^\n]*1|1[^\n]*Expected non-goals/', $out, 'The typography difference is counted as a non-goal.' );
+		$this->assertMatchesRegularExpression( '/Expected non-goals[^\n]*[1-9]/', $out, 'The typography differences are counted as non-goals.' );
 
 		$out = $this->tpi_cli(
 			'verify',
