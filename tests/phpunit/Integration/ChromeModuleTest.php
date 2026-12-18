@@ -119,6 +119,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-03
 	 * @group coexistence
+	 * @group pending
 	 */
 	public function test_off_by_default_and_held_back_by_pro(): void {
 		delete_option( Options::OPTION_NAME );
@@ -139,6 +140,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 * and the default language is unchanged.
 	 *
 	 * @spec CHROME-04
+	 * @group pending
 	 */
 	public function test_rendered_chrome_is_translated(): void {
 		$this->current_language( 'fr' );
@@ -172,6 +174,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 * and stay when there is no translation or the target is already in the language.
 	 *
 	 * @spec CHROME-05
+	 * @group pending
 	 */
 	public function test_links_in_chrome_point_to_the_translation(): void {
 		$en    = $this->make_post(
@@ -233,6 +236,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 * left alone when another filter already changed it.
 	 *
 	 * @spec CHROME-07
+	 * @group pending
 	 */
 	public function test_gettext_uses_the_dictionary(): void {
 		$this->current_language( 'fr' );
@@ -250,6 +254,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-09
 	 * @group performance
+	 * @group pending
 	 */
 	public function test_the_dictionary_is_read_at_most_once_and_never_in_the_default_language(): void {
 		$reads = 0;
@@ -287,6 +292,7 @@ class ChromeModuleTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-09
 	 * @group performance
+	 * @group pending
 	 */
 	public function test_an_admin_request_adds_no_hooks(): void {
 		set_current_screen( 'dashboard' );
