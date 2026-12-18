@@ -618,10 +618,34 @@ test.describe( 'TP-IMPORT', () => {
 			expect( differs.out ).toMatch( /title/i );
 		} );
 
-		test.fixme( 'TPI-59 @seo the TranslatePress render shows the source post after the import, not the imported translation', async () => {
-			// After run() created the translations, verify's TranslatePress side must still render what
-			// TranslatePress served before the import (the source post, translated by its dictionary),
-			// not resolve the imported translation and translate already-translated content (#182).
+		test.fixme( 'TPI-59 @seo the TranslatePress render shows the source post after the import, not the imported translation', () => {
+			dict( FR, [
+				{ original: 'About us', translated: 'À propos' },
+				{ original: 'Company', translated: 'Entreprise' },
+				{ original: 'Who we are.', translated: 'Qui sommes-nous.' },
+				{ original: 'Our story', translated: 'Notre histoire' },
+				{ original: 'Our story begins in 1999.', translated: 'Notre histoire commence en 1999.' },
+			] );
+			slugs( [
+				{ original: 'about-us', type: 'post', language: FR, translated: 'a-propos' },
+				{ original: 'company', type: 'other', language: FR, translated: 'entreprise' },
+			] );
+			run();
+
+			const story = frPost( ids.story );
+			expect( getPost( story ).post_title, 'Control: run imported the translated title' ).toBe( 'Notre histoire' );
+			expect( new URL( getPost( story ).permalink ).pathname, 'Control: the post keeps its shared source slug' ).toBe( '/fr/our-story/' );
+			const same = cmd( 'verify' );
+			expect( same.code, same.out ).toBe( 0 );
+
+			// Make the imported translation win the shared-slug query and edit it. The TranslatePress
+			// render must hide it (TPI-59), so its title still comes from the source post and the dictionary.
+			wpCli( 'post', 'update', String( story ), '--post_title=Autre titre', '--post_date=2024-03-02 00:00:00', '--post_date_gmt=2024-03-02 00:00:00' );
+			const differs = cmd( 'verify' );
+			expect( differs.code, differs.out ).toBe( 1 );
+			expect( differs.out ).toContain( path( getPost( story ).permalink ) );
+			expect( differs.out ).toMatch( /\/fr\/our-story\/ title: TranslatePress "Our story/ );
+			expect( differs.out, 'TranslatePress did not render the edited imported translation' ).not.toMatch( /\/fr\/our-story\/ title: TranslatePress "Autre titre/ );
 		} );
 	} );
 
