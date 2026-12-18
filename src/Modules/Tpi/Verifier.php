@@ -250,7 +250,7 @@ final class Verifier {
 
 			$want = self::languages( $a['hreflang'], $map );
 			$have = self::languages( $b['hreflang'], array() );
-			if ( $want !== $have ) {
+			if ( self::hreflang_difference( $a['hreflang'], $want, $have, $map ) ) {
 				$lines[] = sprintf( '%s hreflang: TranslatePress %s, Polylang %s', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
 			}
 
@@ -473,6 +473,29 @@ final class Verifier {
 		}
 		$location = trim( (string) ( $render['location'] ?? '' ) );
 		return '' !== $location && self::same_url( $location, $address );
+	}
+
+	/**
+	 * Whether the hreflang sets differ (TPI-20, TPI-57): the languages must be the same, and the URL of
+	 * a language whose TranslatePress URL TranslatePress could have served (it is in the address map)
+	 * must match. Free TranslatePress builds its URLs from the path it renders, so a URL that is not in
+	 * the map is not one it served: that language is compared by language code only.
+	 *
+	 * @param array<string, string> $tp   TranslatePress's set, as printed.
+	 * @param array<string, string> $want Its languages, URLs mapped.
+	 * @param array<string, string> $have Polylang's languages, URLs as printed.
+	 * @param array<string, string> $map  Address map.
+	 */
+	private static function hreflang_difference( array $tp, array $want, array $have, array $map ): bool {
+		if ( array_keys( $want ) !== array_keys( $have ) ) {
+			return true;
+		}
+		foreach ( $want as $lang => $url ) {
+			if ( isset( $map[ $tp[ $lang ] ?? '' ] ) && $url !== $have[ $lang ] ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
