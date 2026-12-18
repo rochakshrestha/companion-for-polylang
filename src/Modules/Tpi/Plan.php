@@ -514,6 +514,43 @@ final class Plan {
 				}
 			}
 		}
+
+		foreach ( $this->terms as $id ) {
+			$term = get_term( $id );
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			foreach ( $this->locales as $locale => $lang ) {
+				$translation = $this->polylang_term( $id, $lang );
+				if ( null === $translation ) {
+					continue;
+				}
+				$tp   = $this->tp_term_path( $term, $locale );
+				$link = get_term_link( $translation );
+				if ( ! is_string( $link ) || self::same_path( $tp, $link ) ) {
+					continue;
+				}
+				$this->url_changes[] = sprintf(
+					/* translators: 1: taxonomy, 2: term ID, 3: old address, 4: new address. */
+					__( '%1$s %2$d: the term archive moves from %3$s to %4$s.', 'companion-for-polylang' ),
+					$term->taxonomy,
+					$id,
+					(string) wp_parse_url( $tp, PHP_URL_PATH ),
+					(string) wp_parse_url( $link, PHP_URL_PATH )
+				);
+			}
+		}
+	}
+
+	/**
+	 * Whether two addresses have the same path, after decoding and dropping a trailing slash.
+	 *
+	 * @param string $a Address.
+	 * @param string $b Address.
+	 */
+	private static function same_path( string $a, string $b ): bool {
+		$path = static fn( string $url ): string => untrailingslashit( rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) ) );
+		return $path( $a ) === $path( $b );
 	}
 
 	/**
@@ -604,6 +641,62 @@ final class Plan {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * The URL TranslatePress served a term archive at in a language: the Polylang archive path with
+	 * the translated taxonomy base and term slugs (TPI-49, TPI-51).
+	 *
+	 * @param \WP_Term $term   Source term.
+	 * @param string   $locale Locale, or the default language slug for the untranslated address.
+	 * @param bool     $source Whether to keep the source address (no translation).
+	 */
+	public function tp_term_path( \WP_Term $term, string $locale, bool $source = false ): string {
+		$home = untrailingslashit( home_url() );
+		$link = get_term_link( $term );
+		$path = is_string( $link ) && str_starts_with( $link, $home ) ? substr( $link, strlen( $home ) ) : '';
+		if ( str_starts_with( $path, '/' . $this->default . '/' ) ) {
+			$path = substr( $path, strlen( $this->default ) + 1 );
+		}
+		$path = '' === $path ? '/' : $path;
+		if ( ! $source && $locale !== $this->default ) {
+			$path = $this->translated_term_path( $term, $path, $locale );
+		}
+		return $locale === $this->default && ! $this->default_subdirectory
+			? $home . $path
+			: $home . '/' . ( $this->tp_slugs[ $locale ] ?? '' ) . $path;
+	}
+
+	/**
+	 * A term archive path with each segment translated from the slug tables: the slugs of the term
+	 * and its ancestors from `term`, the taxonomy base from `taxonomy`.
+	 *
+	 * @param \WP_Term $term   Source term.
+	 * @param string   $path   Archive path.
+	 * @param string   $locale Locale.
+	 */
+	private function translated_term_path( \WP_Term $term, string $path, string $locale ): string {
+		$segments = explode( '/', $path );
+		$slugs    = array();
+		foreach ( array_merge( array( $term->term_id ), get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' ) ) as $id ) {
+			$related = get_term( (int) $id );
+			if ( $related instanceof \WP_Term ) {
+				$slugs[ $related->slug ] = true;
+			}
+		}
+		$lang = $this->locales[ $locale ] ?? '';
+		foreach ( $segments as $i => $segment ) {
+			if ( '' === $segment ) {
+				continue;
+			}
+			$translated = isset( $slugs[ $segment ] )
+				? ( $this->slugs['term'][ $segment ][ $locale ] ?? '' )
+				: ( $this->bases[ 'taxonomy:' . $term->taxonomy ][ $lang ] ?? '' );
+			if ( '' !== $translated ) {
+				$segments[ $i ] = $translated;
+			}
+		}
+		return implode( '/', $segments );
 	}
 
 	/**
