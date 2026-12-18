@@ -202,11 +202,13 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	private function term_translation( int $source, string $slug = '' ): int {
 		$term = get_term( $source );
 		$this->assertInstanceOf( \WP_Term::class, $term, 'Fixture: the source term exists.' );
+		$parent  = $term->parent > 0 ? $this->term_translation( (int) $term->parent ) : 0;
 		$created = self::factory()->term->create(
 			array(
 				'taxonomy' => $term->taxonomy,
 				'name'     => $term->name,
 				'slug'     => '' === $slug ? $term->slug . '-fr' : $slug,
+				'parent'   => $parent,
 			)
 		);
 		$this->assertIsInt( $created );
