@@ -28,6 +28,19 @@ WP_CLI::add_wp_hook(
 	PHP_INT_MAX
 );
 
+WP_CLI::add_wp_hook(
+	'pre_get_posts',
+	static function ( $query ) {
+		// After an import, a translated address can resolve to the imported translation: hide those
+		// posts from the main query so TranslatePress renders the source post it served (TPI-59).
+		if ( $query instanceof WP_Query && $query->is_main_query() ) {
+			$query->set( 'meta_key', '_cfpll_tpi_run' );
+			$query->set( 'meta_compare', 'NOT EXISTS' );
+		}
+	},
+	PHP_INT_MAX
+);
+
 WP_CLI::add_command(
 	'cfpll-tpi-child',
 	static function ( $args ) {

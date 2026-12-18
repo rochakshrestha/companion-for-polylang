@@ -245,7 +245,6 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-57
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_hreflang_with_an_unserved_translatepress_url_is_no_difference(): void {
 		$about = $this->run_ids['about'];
