@@ -79,7 +79,6 @@ class TpImportAcfRelationalTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-47
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_plan_recommends_the_acf_module_for_relational_values(): void {
 		$id  = $this->relational_post();
@@ -112,7 +111,6 @@ class TpImportAcfRelationalTest extends WP_UnitTestCase {
 	 *
 	 * @spec TPI-48
 	 * @group scf
-	 * @group pending
 	 */
 	public function test_misses_lists_relational_values_when_the_module_is_off(): void {
 		$id  = $this->relational_post();

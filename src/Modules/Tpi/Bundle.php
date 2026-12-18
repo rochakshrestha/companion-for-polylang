@@ -8,6 +8,7 @@
 
 namespace CompanionForPolylang\Modules\Tpi;
 
+use CompanionForPolylang\Options;
 use CompanionForPolylang\Polylang\Adapter;
 
 defined( 'ABSPATH' ) || exit;
@@ -85,8 +86,12 @@ final class Bundle {
 			$paths        = (array) ( $extracted['paths'][ (string) $source->ID ] ?? array() );
 			$translations = array();
 			foreach ( $plan->locales as $locale => $lang ) {
-				$fields                = (array) ( $extracted['posts'][ (string) $source->ID ][ $locale ] ?? array() );
-				$post_misses           = self::misses( $fields, $paths, $seo );
+				$fields      = (array) ( $extracted['posts'][ (string) $source->ID ][ $locale ] ?? array() );
+				$post_misses = self::misses( $fields, $paths, $seo );
+				if ( ! $no_meta && ! Options::is_module_enabled( 'acf' ) ) {
+					// With the ACF module off, relational values stay in the source language: list them too (TPI-48).
+					$post_misses = array_merge( $post_misses, self::relational_misses( $source ) );
+				}
 				$translations[ $lang ] = array(
 					'post_title'   => self::value( $fields, 'post_title', $source->post_title ),
 					'post_content' => self::value( $fields, 'post_content', $source->post_content ),
@@ -148,6 +153,50 @@ final class Bundle {
 	 */
 	private static function value( array $fields, string $name, string $fallback ): string {
 		return isset( $fields[ $name ]['value'] ) && is_string( $fields[ $name ]['value'] ) ? $fields[ $name ]['value'] : $fallback;
+	}
+
+	/**
+	 * The relational ACF values of a source post that stay in the source language because the ACF
+	 * module is off (TPI-48): one row per non-empty field, with its field path and its IDs as text,
+	 * cut to 200 characters.
+	 *
+	 * @param \WP_Post $source Source.
+	 * @return list<array{path: string, text: string}>
+	 */
+	private static function relational_misses( \WP_Post $source ): array {
+		$out = array();
+		foreach ( AcfFields::relational( $source->ID ) as $key => $path ) {
+			$text = self::relational_text( get_post_meta( $source->ID, $key, true ) );
+			if ( '' === $text ) {
+				continue;
+			}
+			$out[] = array(
+				'path' => 'acf:' . $path,
+				'text' => substr( $text, 0, 200 ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * A relational value as text: the ID, or the IDs of a gallery, relationship or taxonomy value,
+	 * comma-separated.
+	 *
+	 * @param mixed $value Stored value.
+	 */
+	private static function relational_text( $value ): string {
+		if ( is_array( $value ) ) {
+			$ids = array();
+			foreach ( $value as $item ) {
+				if ( is_object( $item ) && isset( $item->ID ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- ACF object.
+					$ids[] = (string) $item->ID; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- ACF object.
+				} elseif ( is_scalar( $item ) ) {
+					$ids[] = (string) $item;
+				}
+			}
+			return implode( ',', $ids );
+		}
+		return is_scalar( $value ) ? (string) $value : '';
 	}
 
 	/**
