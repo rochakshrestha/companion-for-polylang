@@ -11,6 +11,7 @@ use CompanionForPolylang\Dependency;
 use CompanionForPolylang\Modules\Acf\AcfModule;
 use CompanionForPolylang\Modules\BlockIds\BlockIdsModule;
 use CompanionForPolylang\Modules\Bulk\BulkModule;
+use CompanionForPolylang\Modules\Chrome\ChromeModule;
 use CompanionForPolylang\Modules\Status\StatusModule;
 use CompanionForPolylang\Modules\Tpi\TpiBundleModule;
 use CompanionForPolylang\Modules\Tpi\TpiModule;
@@ -107,6 +108,7 @@ final class Registry {
 			new StatusModule(),
 			new TpiModule(),
 			new TpiBundleModule(),
+			new ChromeModule(),
 			new XliffModule(),
 		);
 	}
