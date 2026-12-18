@@ -617,6 +617,12 @@ test.describe( 'TP-IMPORT', () => {
 			expect( differs.out ).toContain( path( getPost( fr ).permalink ) );
 			expect( differs.out ).toMatch( /title/i );
 		} );
+
+		test.fixme( 'TPI-59 @seo the TranslatePress render shows the source post after the import, not the imported translation', async () => {
+			// After run() created the translations, verify's TranslatePress side must still render what
+			// TranslatePress served before the import (the source post, translated by its dictionary),
+			// not resolve the imported translation and translate already-translated content (#182).
+		} );
 	} );
 
 	test.describe( 'Safety, coexistence, cost', () => {

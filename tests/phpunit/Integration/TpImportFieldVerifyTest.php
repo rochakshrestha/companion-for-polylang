@@ -240,6 +240,129 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A TranslatePress hreflang URL TranslatePress never served is compared by language code only;
+	 * a missing language is still a difference.
+	 *
+	 * @spec TPI-57
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_hreflang_with_an_unserved_translatepress_url_is_no_difference(): void {
+		$about = $this->run_ids['about'];
+		$fr    = $this->french( $about );
+		wp_update_post(
+			array(
+				'ID'        => $fr,
+				'post_name' => 'a-propos',
+			)
+		);
+		$this->tpi_slug( 'post', 'about-us', 'fr_FR', 'a-propos' );
+		$en_url = (string) get_permalink( $about );
+		$fr_url = (string) get_permalink( $fr );
+
+		$links                 = static function ( array $set ): string {
+			$out = '';
+			foreach ( $set as $lang => $href ) {
+				$out .= '<link rel="alternate" hreflang="' . esc_attr( $lang ) . '" href="' . esc_url( $href ) . '">';
+			}
+			return $out;
+		};
+		$page                  = static fn( string $title, string $hreflang ): string => '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title>' . $hreflang . '</head><body><h1>' . esc_html( $title ) . '</h1></body></html>';
+		$ids                   = array( 'ids' => (string) $about );
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $en_url, $fr_url, $links, $page ) {
+			unset( $url );
+			if ( 'tp' === $context ) {
+				// Free TranslatePress prints the path it renders (the French one) for every language (#180):
+				// the English URL it prints was never served and is not in the address map.
+				return $page(
+					'À propos',
+					$links(
+						array(
+							'en' => home_url( '/company/a-propos/' ),
+							'fr' => $fr_url,
+						)
+					)
+				);
+			}
+			return $page(
+				'À propos',
+				$links(
+					array(
+						'en' => $en_url,
+						'fr' => $fr_url,
+					)
+				)
+			);
+		};
+
+		$out = $this->tpi_cli( 'verify', $ids );
+		$this->assertSame( 0, $this->run_exit, 'An unserved TranslatePress URL is no difference. ' . $out );
+		$this->assertStringNotContainsString( 'hreflang:', $out );
+
+		// Control: a language missing on the TranslatePress side is still a difference.
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $en_url, $fr_url, $links, $page ) {
+			unset( $url );
+			return 'tp' === $context
+				? $page( 'À propos', $links( array( 'en' => home_url( '/company/a-propos/' ) ) ) )
+				: $page(
+					'À propos',
+					$links(
+						array(
+							'en' => $en_url,
+							'fr' => $fr_url,
+						)
+					)
+				);
+		};
+		$out                   = $this->tpi_cli( 'verify', $ids );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'hreflang:', $out );
+	}
+
+	/**
+	 * A value both sides print identically is no difference when it is itself a dictionary
+	 * translation; the source-language case of TPI-46 is still a difference.
+	 *
+	 * @spec TPI-58
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_identical_printed_values_are_no_difference_unless_source(): void {
+		TpImportFakes::dict(
+			'fr_FR',
+			array(
+				array(
+					'original'   => 'Journal',
+					'translated' => 'Le Journal',
+				),
+				array(
+					'original'   => 'Le Journal',
+					'translated' => 'Journal traduit',
+				),
+				array(
+					'original'   => 'About us',
+					'translated' => 'À propos',
+				),
+			)
+		);
+		$about = $this->run_ids['about'];
+		$this->tpi_cli( 'run', array( 'ids' => (string) $about ) );
+		$ids = array( 'ids' => (string) $about );
+
+		// Both print 'Le Journal', which is already a translation: its other dictionary row must not count.
+		$this->seo_pages( array( 'Le Journal', 'Text' ), array( 'Le Journal', 'Text' ) );
+		$out = $this->tpi_cli( 'verify', $ids );
+		$this->assertSame( 0, $this->run_exit, 'Identical values are no difference. ' . $out );
+		$this->assertStringNotContainsString( ' title:', $out );
+
+		// Control (TPI-46): both print the source title, which the dictionary does translate.
+		$this->seo_pages( array( 'About us', 'Text' ), array( 'About us', 'Text' ) );
+		$out = $this->tpi_cli( 'verify', $ids );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( ' title:', $out );
+	}
+
+	/**
 	 * A page.
 	 *
 	 * @param string $title       Title.
