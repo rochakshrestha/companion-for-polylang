@@ -165,7 +165,7 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 			$id = $this->tpi_post( array( 'post_title' => $title ) );
 			wp_set_object_terms( $id, array( $this->run_ids['raw'] ), 'category' );
 		}
-		update_option( 'cfpll_tpi_pagination', array( 'fr' => 'pagina' ) ); // TranslatePress's word for "page" (TPI-13).
+		$this->tpi_slug( 'other', 'page', 'fr_FR', 'pagina' ); // TranslatePress's word for "page" (TPI-13), as plan reads it.
 		$tp_page  = $this->term_path( $fr ) . 'pagina/2/';
 		$pll_page = $this->term_path( $fr ) . 'page/2/';
 
