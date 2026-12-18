@@ -540,6 +540,38 @@ final class Plan {
 				);
 			}
 		}
+
+		foreach ( $this->terms as $id ) {
+			$term = get_term( $id );
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			$source_link = get_term_link( $term );
+			$source_path = is_string( $source_link ) ? (string) wp_parse_url( $source_link, PHP_URL_PATH ) : '';
+			if ( '' === $source_path ) {
+				continue;
+			}
+			foreach ( $this->locales as $locale => $lang ) {
+				$translation = $this->polylang_term( $id, $lang );
+				$translated  = null === $translation ? null : get_term( $translation );
+				if ( ! $translated instanceof \WP_Term || $translated->slug !== $term->slug ) {
+					continue;
+				}
+				$link = get_term_link( $translated );
+				if ( ! is_string( $link ) ) {
+					continue;
+				}
+				$this->url_changes[] = sprintf(
+					/* translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive. */
+					__( '%1$s %2$d: the term archive %3$s shares the source term\'s slug; TranslatePress redirected it to %4$s while Polylang serves %3$s.', 'companion-for-polylang' ),
+					$term->taxonomy,
+					$id,
+					(string) wp_parse_url( $link, PHP_URL_PATH ),
+					$source_path
+				);
+				break;
+			}
+		}
 	}
 
 	/**

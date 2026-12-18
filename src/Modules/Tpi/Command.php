@@ -262,9 +262,11 @@ final class Command {
 			self::stop_on_problems( $plan );
 		}
 		foreach ( $plan->chrome() as $locale => $rows ) {
-			$strings = $rows['dictionary'];
-			foreach ( $rows['gettext'] as $original => $translated ) {
-				$strings[ $original ] = $translated;
+			$strings = array();
+			foreach ( array_merge( $rows['dictionary'], $rows['gettext'] ) as $original => $translated ) {
+				if ( self::chrome_string_exportable( (string) $original, (string) $translated ) ) {
+					$strings[ (string) $original ] = (string) $translated;
+				}
 			}
 			$php   = "<?php\n// Page chrome and theme strings exported from TranslatePress by `wp cfpll tp-import export-strings`: original => translation.\nreturn " . var_export( array_map( 'strval', $strings ), true ) . ";\n"; // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- Writes the strings as PHP literals, so including the file runs no code from them (TPI-39).
 			$error = Bundle::write_private( $dir . '/' . sanitize_file_name( $locale ) . '.php', $php );
@@ -275,6 +277,26 @@ final class Command {
 			\WP_CLI::line( sprintf( __( '%1$d strings for %2$s.', 'companion-for-polylang' ), count( $strings ), $locale ) );
 		}
 		\WP_CLI::success( __( 'Strings exported.', 'companion-for-polylang' ) );
+	}
+
+	/**
+	 * Whether a dictionary row is a short chrome string, not a post content paragraph, markdown
+	 * document or HTML block: at most 300 characters, no line break and no markdown fence/heading.
+	 *
+	 * @param string $original   Original.
+	 * @param string $translated Translation.
+	 */
+	private static function chrome_string_exportable( string $original, string $translated ): bool {
+		if ( '' === trim( $original ) || '' === trim( $translated ) ) {
+			return false;
+		}
+		if ( mb_strlen( $original ) > 300 || mb_strlen( $translated ) > 300 ) {
+			return false;
+		}
+		if ( preg_match( '/[\r\n\t]/', $original ) || preg_match( '/[\r\n]/', $translated ) ) {
+			return false;
+		}
+		return 1 !== preg_match( '/^(#{1,6}\s|```)|```|\]\([^)]*\)|<pre\b|<code\b|<!--|<[a-z!\/]/imu', $original );
 	}
 
 	/**
@@ -487,6 +509,10 @@ final class Command {
 			/* translators: %s: file. */
 			\WP_CLI::error( sprintf( __( 'The baseline %s is missing, unreadable or not a version 1 baseline.', 'companion-for-polylang' ), $file ) );
 		}
+		if ( '' !== $baseline['home'] ) {
+			/* translators: %s: baseline home URL. */
+			\WP_CLI::line( sprintf( __( 'Baseline home: %s', 'companion-for-polylang' ), $baseline['home'] ) );
+		}
 		$result = ( new Verifier( $plan, $this ) )->against( $baseline );
 		foreach ( array(
 			__( 'Content differences', 'companion-for-polylang' ) => $result['content'],
@@ -642,7 +668,7 @@ final class Command {
 				array(
 					'format' => 1,
 					'time'   => gmdate( 'Y-m-d\TH:i:s\Z' ),
-					'home'   => home_url(),
+					'home'   => untrailingslashit( $base ),
 					'pages'  => $pages,
 				),
 				JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES

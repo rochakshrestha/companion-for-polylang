@@ -45,11 +45,29 @@ final class Translator {
 	 * @param callable|null         $map_link   Link mapper.
 	 */
 	private static function text( string $text, array $dictionary, ?callable $map_link ): string {
-		$keys = array_keys( $dictionary );
-		usort( $keys, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
-		$pattern = '/(?:' . implode( '|', array_map( static fn( string $key ): string => preg_quote( $key, '/' ), $keys ) ) . ')/u';
-		$result  = preg_replace_callback( $pattern, static fn( array $found ): string => (string) $dictionary[ $found[0] ], $text );
-		return self::safe( is_string( $result ) ? $result : $text, $map_link );
+		if ( '' === $text || array() === $dictionary ) {
+			return $text;
+		}
+		if ( 1 !== preg_match( '/^(\s*)(.*?)(\s*)$/us', $text, $parts ) ) {
+			return $text;
+		}
+		$core = $parts[2];
+		if ( '' === $core ) {
+			return $text;
+		}
+		$translation = $dictionary[ $core ] ?? null;
+		if ( ! is_string( $translation ) ) {
+			$decoded     = html_entity_decode( $core, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$translation = $dictionary[ $decoded ] ?? null;
+			if ( ! is_string( $translation ) ) {
+				$collapsed   = preg_replace( '/\s+/u', ' ', $decoded );
+				$translation = is_string( $collapsed ) ? ( $dictionary[ trim( $collapsed ) ] ?? null ) : null;
+			}
+		}
+		if ( ! is_string( $translation ) ) {
+			return $text; // No match: leave the node byte-identical, entities included.
+		}
+		return $parts[1] . self::safe( $translation, $map_link ) . $parts[3];
 	}
 
 	/**

@@ -80,7 +80,11 @@ final class Strings {
 					$result['errors'][] = sprintf( __( '%s holds a value that is not a string.', 'companion-for-polylang' ), $name );
 					continue 2;
 				}
-				$strings[ (string) $original ] = $translation;
+				$original = self::storable( (string) $original );
+				if ( '' === trim( $original ) ) {
+					continue;
+				}
+				$strings[ $original ] = self::storable( $translation );
 			}
 			$read[ $slug ] = array(
 				'name'    => $name,
@@ -94,18 +98,26 @@ final class Strings {
 		$stored    = self::stored();
 		$languages = $stored['languages'];
 		foreach ( $read as $slug => $file ) {
-			$languages[ $slug ]          = $merge ? array_merge( $languages[ $slug ] ?? array(), $file['strings'] ) : $file['strings'];
-			$result['imported'][ $slug ] = count( $file['strings'] );
+			$languages[ $slug ] = $merge ? array_merge( $languages[ $slug ] ?? array(), $file['strings'] ) : $file['strings'];
 		}
 		if ( array() !== $read ) {
-			update_option(
-				self::OPTION,
-				array(
-					'updated'   => gmdate( 'Y-m-d\TH:i:s\Z' ),
-					'languages' => $languages,
-				),
-				false
+			$value = array(
+				'updated'   => gmdate( 'Y-m-d\TH:i:s\Z' ),
+				'languages' => $languages,
 			);
+			update_option( self::OPTION, $value, false );
+			if ( get_option( self::OPTION ) !== $value ) {
+				global $wpdb;
+				$why = isset( $wpdb->last_error ) && is_string( $wpdb->last_error ) && '' !== $wpdb->last_error
+					? $wpdb->last_error
+					: __( 'WordPress could not store the option (the database may not accept 4-byte characters).', 'companion-for-polylang' );
+				/* translators: %s: why the dictionary was not stored. */
+				$result['errors'][] = sprintf( __( 'The chrome dictionary was not saved: %s', 'companion-for-polylang' ), $why );
+				return $result;
+			}
+			foreach ( $read as $slug => $file ) {
+				$result['imported'][ $slug ] = count( $file['strings'] );
+			}
 		}
 		return $result;
 	}
@@ -175,6 +187,24 @@ final class Strings {
 			update_option( self::OPTION, $stored, false );
 		}
 		return $before;
+	}
+
+	/**
+	 * A string as the database can store it: invalid UTF-8 and 4-byte characters (emoji, rare
+	 * scripts) removed, because WordPress sites using utf8mb3 reject them and `update_option()`
+	 * then silently fails.
+	 *
+	 * @param string $text Text.
+	 */
+	private static function storable( string $text ): string {
+		$cleaned = wp_check_invalid_utf8( $text, true );
+		$cleaned = is_string( $cleaned ) ? $cleaned : $text;
+		$without = preg_replace( '/[\x{10000}-\x{10FFFF}]/u', '', $cleaned );
+		if ( null !== $without ) {
+			return $without;
+		}
+		$without = preg_replace( '/[\xF0-\xF4][\x80-\xBF]{3}/', '', $cleaned );
+		return is_string( $without ) ? $without : $cleaned;
 	}
 
 	/**

@@ -43,6 +43,7 @@ Done after 1.4.2 on `main` (unreleased):
 - **HEALTH** Languages → SEO audit screen: an overall readiness banner, five check cards, per-language cards, a URL table and configuration summary from the existing HEALTH scan.
 
 Done in the same cycle:
+- **TPI/CHROME/STATUS** Real-site test-report fixes: baseline host/noindex matching and production-home reporting; verify locale and TranslatePress add-on context; term SEO meta import; Chrome CLI commands, short-string export, 4-byte-safe import and scalable string matching; migration-guide steps and status total labels.
 - **BULK** Bulk create missing term translations for translated taxonomies, with parent ordering, copy_content and the add-on hook.
 - **SLUG** Translatable author, search, date archive and feed URL bases, with rewrite rules, redirects, canonical URLs and settings validation.
 - **MT** Optional machine translation with the site's own API key for Google Cloud Translation and Gemini, through an explicit post-list bulk action creating drafts.
