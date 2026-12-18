@@ -41,7 +41,12 @@ Done after 1.4.2 on `main` (unreleased):
 - **XLIFF** Basic XLIFF 1.2 export/import for posts, with an allow-list of custom fields (PR #198).
 - **CHROME** Block-theme chrome and string translation: the `cfpll_chrome` dictionary loaded from `tp-import export-strings`, front-end block/gettext translation, link rewriting, the server-rendered language switcher block/shortcode and the read-only missing-string audit tab (issues #184 and #188).
 
-Still planned: bulk translation for taxonomies, translatable archive/author/search/feed slug bases, optional machine translation with the site's own API key (Google Cloud Translation and Gemini), and page builder compatibility (the owner will name the first builder).
+Done in the same cycle:
+- **BULK** Bulk create missing term translations for translated taxonomies, with parent ordering, copy_content and the add-on hook.
+- **SLUG** Translatable author, search, date archive and feed URL bases, with rewrite rules, redirects, canonical URLs and settings validation.
+- **MT** Optional machine translation with the site's own API key for Google Cloud Translation and Gemini, through an explicit post-list bulk action creating drafts.
+
+Still planned: page builder compatibility (the owner will name the first builder).
 
 ## Phase 3
 Advanced sync rules, advanced XLIFF, workflow (assignments, notes), REST and Site Editor enhancements.

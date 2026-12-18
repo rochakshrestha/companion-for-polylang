@@ -29,6 +29,13 @@ final class BulkModule implements HasSettings {
 	private ?BulkAction $action = null;
 
 	/**
+	 * Term action handler, built in register().
+	 *
+	 * @var TermBulkAction|null
+	 */
+	private ?TermBulkAction $term_action = null;
+
+	/**
 	 * Post types whose filters are already added.
 	 *
 	 * @var array<string, bool>
@@ -126,8 +133,10 @@ final class BulkModule implements HasSettings {
 		$settings = Options::module_settings( $this );
 		$action   = new BulkAction( $polylang, new TranslationBuilder( $polylang, ! empty( $settings['copy_content'] ) ) );
 
-		$this->action = $action;
+		$this->action      = $action;
+		$this->term_action = new TermBulkAction( $polylang, ! empty( $settings['copy_content'] ) );
 		add_action( 'load-edit.php', array( $this, 'on_load_edit' ) );
+		add_action( 'load-edit-tags.php', array( $this, 'on_load_edit_tags' ) );
 		add_filter( 'removable_query_args', array( $action, 'removable_query_args' ) );
 		add_action( 'admin_notices', array( $action, 'admin_notices' ) );
 	}
@@ -151,6 +160,33 @@ final class BulkModule implements HasSettings {
 		add_filter(
 			'handle_bulk_actions-edit-' . $type,
 			static fn( $redirect_to, $action_key = '', $post_ids = array() ) => $action->handle_action( $redirect_to, $action_key, $post_ids, $type ),
+			10,
+			3
+		);
+	}
+
+	/**
+	 * Adds the bulk action filters of the taxonomy whose term list is being loaded.
+	 */
+	public function on_load_edit_tags(): void {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$tax    = $screen instanceof \WP_Screen && is_string( $screen->taxonomy ) ? $screen->taxonomy : '';
+		if ( '' === $tax && isset( $_REQUEST['taxonomy'] ) && is_string( $_REQUEST['taxonomy'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the screen taxonomy, read-only.
+			$tax = sanitize_key( wp_unslash( $_REQUEST['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the screen taxonomy, read-only.
+		}
+		if ( null === $this->term_action || '' === $tax || isset( $this->hooked[ 'tax:' . $tax ] ) ) {
+			return;
+		}
+		$this->hooked[ 'tax:' . $tax ] = true;
+		$action                        = $this->term_action;
+
+		add_filter(
+			'bulk_actions-edit-' . $tax,
+			static fn( $actions ) => $action->register_action( $actions, $tax )
+		);
+		add_filter(
+			'handle_bulk_actions-edit-' . $tax,
+			static fn( $redirect_to, $action_key = '', $term_ids = array() ) => $action->handle_action( $redirect_to, $action_key, $term_ids, $tax ),
 			10,
 			3
 		);

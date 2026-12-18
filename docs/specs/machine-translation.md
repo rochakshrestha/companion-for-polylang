@@ -1,6 +1,6 @@
 # Optional machine translation with the site's own API key (MT)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-18. The owner approved the spec text in the task ("approce and do whatis best for future").
 

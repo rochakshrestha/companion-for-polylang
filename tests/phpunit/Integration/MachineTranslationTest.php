@@ -266,7 +266,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 *
 	 * @spec MT-01, MT-02
 	 * @group security
-	 * @group pending
 	 */
 	public function test_mt_settings_store_secret_write_only_and_sanitize(): void {
 		$module = $this->mt_module();
@@ -357,7 +356,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * The action is offered only with a key, for translated types and users who can create posts.
 	 *
 	 * @spec MT-03
-	 * @group pending
 	 */
 	public function test_mt_action_is_offered_only_with_key_and_capability(): void {
 		$this->boot_mt( true, array(), 'test-key' );
@@ -384,7 +382,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * Google drafts: translated fields, copy rules, request shape, notice and hook.
 	 *
 	 * @spec MT-04, MT-13
-	 * @group pending
 	 */
 	public function test_google_creates_linked_drafts_and_sends_the_expected_request(): void {
 		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
@@ -458,7 +455,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * Gemini provider: fixed endpoint/model, key header, prompt JSON request and draft fields.
 	 *
 	 * @spec MT-05
-	 * @group pending
 	 */
 	public function test_gemini_provider_creates_a_draft_with_its_request_shape(): void {
 		$this->boot_mt(
@@ -520,7 +516,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * Existing translations are untouched, complete posts are not skipped, and a non-default source works.
 	 *
 	 * @spec MT-06
-	 * @group pending
 	 */
 	public function test_existing_complete_and_non_default_sources(): void {
 		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
@@ -570,7 +565,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * Empty fields stay empty; failed provider responses create no partial draft.
 	 *
 	 * @spec MT-07, MT-08
-	 * @group pending
 	 */
 	public function test_empty_fields_and_provider_failures(): void {
 		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
@@ -667,7 +661,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 *
 	 * @spec MT-09
 	 * @group security
-	 * @group pending
 	 */
 	public function test_mt_action_security_guards(): void {
 		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
@@ -730,7 +723,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 *
 	 * @spec MT-10
 	 * @group security
-	 * @group pending
 	 */
 	public function test_mt_key_is_only_sent_to_the_fixed_provider_request(): void {
 		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
@@ -760,7 +752,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * Limit, notice wording and removable args.
 	 *
 	 * @spec MT-11
-	 * @group pending
 	 */
 	public function test_mt_limit_notice_and_removable_args(): void {
 		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
@@ -796,7 +787,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 *
 	 * @spec MT-12
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_mt_coexistence_off_by_default_and_pro(): void {
 		$this->assertSame( 'mt', $this->mt_module()->id() );
@@ -824,7 +814,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 *
 	 * @spec MT-14
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_mt_cost_and_secret_autoload(): void {
 		$plugin = $this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );

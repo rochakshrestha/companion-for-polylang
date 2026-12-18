@@ -67,7 +67,53 @@ final class Types {
 				$out[ 'taxonomy:' . $name ] = $meta;
 			}
 		}
+		foreach ( array_keys( self::special_meta() ) as $key ) {
+			$out[ $key ] = self::special_meta()[ $key ];
+		}
 		return $out;
+	}
+
+	/**
+	 * Metadata of WordPress's special URL bases (SLUG-19).
+	 *
+	 * @return array<string, array{label: string, base: string, front: string, archive: bool}>
+	 */
+	public static function special_meta(): array {
+		return array(
+			'author'  => array(
+				'label'   => __( 'Author archives', 'companion-for-polylang' ),
+				'base'    => 'author',
+				'front'   => '',
+				'archive' => false,
+			),
+			'search'  => array(
+				'label'   => __( 'Search results', 'companion-for-polylang' ),
+				'base'    => 'search',
+				'front'   => '',
+				'archive' => false,
+			),
+			'archive' => array(
+				'label'   => __( 'Date archives', 'companion-for-polylang' ),
+				'base'    => '',
+				'front'   => '',
+				'archive' => false,
+			),
+			'feed'    => array(
+				'label'   => __( 'Feeds', 'companion-for-polylang' ),
+				'base'    => 'feed',
+				'front'   => '',
+				'archive' => false,
+			),
+		);
+	}
+
+	/**
+	 * Whether a type key is one of WordPress's special base keys.
+	 *
+	 * @param string $key Key.
+	 */
+	public static function is_special( string $key ): bool {
+		return in_array( $key, array( 'author', 'search', 'archive', 'feed' ), true );
 	}
 
 	/**
@@ -77,6 +123,9 @@ final class Types {
 	 * @return array{label: string, base: string, front: string, archive: bool}|null
 	 */
 	public function meta( string $key ): ?array {
+		if ( self::is_special( $key ) ) {
+			return self::special_meta()[ $key ] ?? null;
+		}
 		$parts = explode( ':', $key, 2 );
 		if ( 2 !== count( $parts ) ) {
 			return null;
@@ -155,6 +204,9 @@ final class Types {
 				$out[ trim( $object->rewrite['slug'], '/' ) ] = 'taxonomy:' . $name;
 			}
 		}
+		$out['author'] = 'author';
+		$out['search'] = 'search';
+		$out['feed']   = 'feed';
 		unset( $out[''] );
 		return $out;
 	}

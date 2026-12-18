@@ -220,6 +220,80 @@ class Adapter {
 	}
 
 	/**
+	 * Translation group of a term keyed by language slug. Uses `pll_get_term_translations()`.
+	 *
+	 * @param int $term_id Term ID.
+	 * @return array<string, int>
+	 */
+	public function term_translations( int $term_id ): array {
+		if ( ! function_exists( 'pll_get_term_translations' ) ) {
+			return array();
+		}
+		$translations = pll_get_term_translations( $term_id );
+		if ( ! is_array( $translations ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $translations as $lang => $tr_id ) {
+			if ( is_string( $lang ) && '' !== $lang && (int) $tr_id > 0 ) {
+				$out[ $lang ] = (int) $tr_id;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Inserts a term in a language through Polylang's `pll_insert_term()`.
+	 *
+	 * @param string               $name     Term name.
+	 * @param string               $taxonomy Taxonomy.
+	 * @param string               $lang     Language slug.
+	 * @param array<string, mixed> $args     `wp_insert_term()` arguments.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public function insert_term( string $name, string $taxonomy, string $lang, array $args = array() ): mixed {
+		if ( ! function_exists( 'pll_insert_term' ) ) {
+			return new \WP_Error( 'pll_missing', __( 'Polylang is not loaded.', 'companion-for-polylang' ) );
+		}
+		return pll_insert_term( $name, $taxonomy, $lang, $args );
+	}
+
+	/**
+	 * Updates a term through Polylang's `pll_update_term()`.
+	 *
+	 * @param int                  $term_id Term ID.
+	 * @param array<string, mixed> $args    Arguments.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public function update_term( int $term_id, array $args = array() ): mixed {
+		if ( ! function_exists( 'pll_update_term' ) ) {
+			return new \WP_Error( 'pll_missing', __( 'Polylang is not loaded.', 'companion-for-polylang' ) );
+		}
+		return pll_update_term( $term_id, $args );
+	}
+
+	/**
+	 * Adds a term to the translation group of another. Uses `pll_get_term_translations()` and
+	 * `pll_save_term_translations()`.
+	 *
+	 * @param int    $source Source term already in the group.
+	 * @param int    $target Term to add.
+	 * @param string $lang   Language slug of the target.
+	 */
+	public function link_term_translation( int $source, int $target, string $lang ): void {
+		if ( ! function_exists( 'pll_save_term_translations' ) ) {
+			return;
+		}
+		$group = $this->term_translations( $source );
+		$src   = $this->term_language( $source );
+		if ( null !== $src ) {
+			$group[ $src ] = $source;
+		}
+		$group[ $lang ] = $target;
+		pll_save_term_translations( $group );
+	}
+
+	/**
 	 * Language slug of a term being saved, as Polylang's `pll_inserted_term_language` filter gives it
 	 * (the language chosen on Polylang's term form), or null when it is not known.
 	 *

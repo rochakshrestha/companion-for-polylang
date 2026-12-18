@@ -5,13 +5,9 @@ decisions in `docs/decisions/`. Ordered by what blocks others.
 
 ## Now
 
-- [ ] Remaining Phase 2 specs are drafted and await owner approval, then their tests and code PRs:
-  `docs/specs/bulk-terms.md` (bulk term translations, BULK-18 to BULK-27),
-  `docs/specs/slug-url-bases.md` (translatable archive/author/search/feed bases, SLUG-19 to
-  SLUG-28), and `docs/specs/machine-translation.md` (Google Cloud Translation and Gemini,
-  MT-01 to MT-14).
 - [ ] Page builder compatibility: waiting for the owner to name the first builder (the owner chose
-  "later").
+  "later"). The rest of Phase 2 is implemented: bulk term translations, special URL bases and
+  Google Cloud Translation + Gemini machine translation.
 
 ## Owner actions (cannot be delegated to agents)
 
@@ -43,5 +39,7 @@ decisions in `docs/decisions/`. Ordered by what blocks others.
 - XLIFF module implemented (PR #198).
 - Chrome module and audit/switcher landed (PRs #210 to #219; issues #184 and #188 closed).
 - TPI verify parity fixes landed (PRs #220 and #221; issue #182 closed).
+- Bulk term translations (BULK-18 to BULK-27), translatable archive/author/search/feed URL bases
+  (SLUG-19 to SLUG-28) and optional Google/Gemini machine translation (MT-01 to MT-14) implemented.
 
 See `docs/ROADMAP.md` for shipped features and git tags for releases (0.1.0 – 1.4.2).
