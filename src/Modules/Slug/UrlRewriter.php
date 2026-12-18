@@ -94,6 +94,15 @@ final class UrlRewriter {
 		add_filter( 'pll_check_canonical_url', array( $this, 'canonical_url' ), 10, 2 );
 		add_filter( 'pre_redirect_guess_404_permalink', array( $this, 'no_guess_for_foreign_base' ) );
 		add_filter( 'pll_rel_hreflang_attributes', array( $this, 'hreflang' ) );
+		add_filter( 'author_link', array( $this, 'special_author_link' ), 10, 3 );
+		add_filter( 'search_link', array( $this, 'special_search_link' ), 10, 2 );
+		add_filter( 'year_link', array( $this, 'special_date_link' ) );
+		add_filter( 'month_link', array( $this, 'special_date_link' ) );
+		add_filter( 'day_link', array( $this, 'special_date_link' ) );
+		add_filter( 'feed_link', array( $this, 'special_feed_link' ), 10, 2 );
+		add_filter( 'category_feed_link', array( $this, 'special_feed_link' ), 10, 2 );
+		add_filter( 'tag_feed_link', array( $this, 'special_feed_link' ), 10, 2 );
+		add_filter( 'taxonomy_feed_link', array( $this, 'special_feed_link' ), 10, 2 );
 		add_action( 'update_option_' . Options::OPTION_NAME, array( $this, 'forget_settings' ), 0, 0 );
 		add_action( 'add_option_' . Options::OPTION_NAME, array( $this, 'forget_settings' ), 0, 0 );
 	}
@@ -187,6 +196,170 @@ final class UrlRewriter {
 	}
 
 	/**
+	 * Author link with the language's author base (SLUG-19, SLUG-26).
+	 *
+	 * @param mixed $link    Link.
+	 * @param mixed $author  Author ID.
+	 * @param mixed $nicename Author nicename.
+	 * @return mixed
+	 */
+	public function special_author_link( mixed $link, mixed $author = 0, mixed $nicename = '' ): mixed {
+		unset( $author, $nicename );
+		return is_string( $link ) ? $this->special_url( $link, 'author', $this->special_language() ) : $link;
+	}
+
+	/**
+	 * Search link with the language's search base (SLUG-19).
+	 *
+	 * @param mixed $link   Link.
+	 * @param mixed $search Query.
+	 * @return mixed
+	 */
+	public function special_search_link( mixed $link, mixed $search = '' ): mixed {
+		unset( $search );
+		return is_string( $link ) ? $this->special_url( $link, 'search', $this->special_language() ) : $link;
+	}
+
+	/**
+	 * Date archive link with the language's archive prefix (SLUG-19, SLUG-27).
+	 *
+	 * @param mixed $link Link.
+	 * @return mixed
+	 */
+	public function special_date_link( mixed $link ): mixed {
+		return is_string( $link ) ? $this->special_url( $link, 'archive', $this->special_language() ) : $link;
+	}
+
+	/**
+	 * Feed link with the language's feed base (SLUG-19).
+	 *
+	 * @param mixed $link Link.
+	 * @param mixed $feed Feed type.
+	 * @return mixed
+	 */
+	public function special_feed_link( mixed $link, mixed $feed = '' ): mixed {
+		unset( $feed );
+		return is_string( $link ) ? $this->special_url( $link, 'feed', $this->special_language() ) : $link;
+	}
+
+	/**
+	 * Current language slug for special links, falling back to the default language.
+	 */
+	private function special_language(): ?string {
+		return $this->polylang->current_language() ?? $this->default_language();
+	}
+
+	/**
+	 * The base a language uses for a special URL key, or its registered base.
+	 *
+	 * @param string      $key  Special key.
+	 * @param string|null $lang Language slug.
+	 */
+	private function special_base( string $key, ?string $lang ): string {
+		if ( null === $lang ) {
+			$lang = $this->default_language() ?? '';
+		}
+		$stored = $this->bases();
+		if ( isset( $stored[ $key ][ $lang ] ) && is_string( $stored[ $key ][ $lang ] ) ) {
+			return $stored[ $key ][ $lang ];
+		}
+		$defaults = array(
+			'author'  => 'author',
+			'search'  => 'search',
+			'archive' => '',
+			'feed'    => 'feed',
+		);
+		return $defaults[ $key ] ?? '';
+	}
+
+	/**
+	 * Rewrites a special WordPress URL into the language's base and language prefix.
+	 *
+	 * @param string      $url  URL.
+	 * @param string      $key  Special key.
+	 * @param string|null $lang Language slug.
+	 */
+	private function special_url( string $url, string $key, ?string $lang ): string {
+		if ( null === $lang || ! $this->active() ) {
+			return $url;
+		}
+		$parts = wp_parse_url( $url );
+		$home  = wp_parse_url( home_url( '/' ) );
+		if ( ! is_array( $parts ) || ! is_array( $home ) || empty( $parts['host'] ) || empty( $parts['scheme'] ) ) {
+			return $url;
+		}
+		$home_path = isset( $home['path'] ) && is_string( $home['path'] ) && '' !== $home['path'] ? trailingslashit( $home['path'] ) : '/';
+		$path      = isset( $parts['path'] ) && is_string( $parts['path'] ) ? $parts['path'] : '/';
+		$relative  = str_starts_with( $path, $home_path ) ? substr( $path, strlen( $home_path ) ) : ltrim( $path, '/' );
+		$relative  = $this->strip_language_prefix( ltrim( $relative, '/' ) );
+		$relative  = $this->apply_special_base( $key, $lang, $relative );
+		$new_path  = $home_path . $this->language_prefix( $lang ) . ltrim( $relative, '/' );
+		$out       = $parts['scheme'] . '://' . $parts['host'] . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' ) . $new_path;
+		if ( isset( $parts['query'] ) && is_string( $parts['query'] ) && '' !== $parts['query'] ) {
+			$out .= '?' . $parts['query'];
+		}
+		if ( isset( $parts['fragment'] ) && is_string( $parts['fragment'] ) && '' !== $parts['fragment'] ) {
+			$out .= '#' . $parts['fragment'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Removes any language prefix from a relative path.
+	 *
+	 * @param string $relative Relative path.
+	 */
+	private function strip_language_prefix( string $relative ): string {
+		foreach ( $this->polylang->language_slugs() as $slug ) {
+			$prefix = ltrim( $this->language_prefix( $slug ), '/' );
+			if ( '' !== $prefix && str_starts_with( $relative, $prefix ) ) {
+				return substr( $relative, strlen( $prefix ) );
+			}
+		}
+		return $relative;
+	}
+
+	/**
+	 * Replaces or inserts a special base in a relative path.
+	 *
+	 * @param string $key      Special key.
+	 * @param string $lang     Language slug.
+	 * @param string $relative Relative path.
+	 */
+	private function apply_special_base( string $key, string $lang, string $relative ): string {
+		$target   = $this->special_base( $key, $lang );
+		$relative = ltrim( $relative, '/' );
+		$segments = '' === $relative ? array() : explode( '/', $relative );
+		if ( 'author' === $key || 'search' === $key ) {
+			$default = 'author' === $key ? 'author' : 'search';
+			if ( isset( $segments[0] ) && ( $segments[0] === $default || $segments[0] === $target ) ) {
+				$segments[0] = $target;
+			} else {
+				array_unshift( $segments, $target );
+			}
+			return implode( '/', $segments );
+		}
+		if ( 'feed' === $key ) {
+			foreach ( $segments as $i => $segment ) {
+				if ( 'feed' === $segment || $segment === $target ) {
+					$segments[ $i ] = $target;
+				}
+			}
+			return implode( '/', $segments );
+		}
+		if ( 'archive' === $key ) {
+			if ( '' === $target ) {
+				return $relative;
+			}
+			if ( $relative === $target || str_starts_with( $relative, $target . '/' ) ) {
+				return $relative;
+			}
+			return $target . '/' . $relative;
+		}
+		return $relative;
+	}
+
+	/**
 	 * Adds, before Polylang prefixes the rules (`rewrite_rules_array`, priority 9), one copy of each
 	 * rule under a translated base per language that has one: `products/…` gives `fr/produits/…`
 	 * with `lang=fr`. Polylang's own rules stay, so a registered-base URL still resolves and is
@@ -204,6 +377,9 @@ final class UrlRewriter {
 		$added = array();
 
 		foreach ( $this->bases() as $key => $per_language ) {
+			if ( in_array( $key, array( 'archive', 'feed' ), true ) ) {
+				continue;
+			}
 			$meta = $this->meta( $key );
 			if ( null === $meta ) {
 				continue;
@@ -229,7 +405,64 @@ final class UrlRewriter {
 			}
 		}
 
+		$bases = $this->bases();
+		foreach ( $bases['feed'] ?? array() as $lang => $base ) {
+			if ( ! is_string( $lang ) || ! is_string( $base ) || '' === $base || 'feed' === $base ) {
+				continue;
+			}
+			$prefix                    = $root . $this->language_prefix( $lang );
+			$main                      = $prefix . $base . '/?$';
+			$added[ $main ]            = 'index.php?lang=' . rawurlencode( $lang ) . '&feed=rss2';
+			$this->own_rules[ $main ]  = true;
+			$typed                     = $prefix . $base . '/(feed|rdf|rss|rss2|atom)/?$';
+			$added[ $typed ]           = 'index.php?lang=' . rawurlencode( $lang ) . '&feed=$matches[1]';
+			$this->own_rules[ $typed ] = true;
+			foreach ( $rules as $pattern => $query ) {
+				if ( ! is_string( $pattern ) || ! is_string( $query ) ) {
+					continue;
+				}
+				$trim = ltrim( $pattern, '^' );
+				$new  = null;
+				if ( str_starts_with( $trim, 'feed/' ) ) {
+					$new = $prefix . $base . '/' . substr( $trim, 5 );
+				} elseif ( str_contains( $trim, '/feed/' ) ) {
+					$new = $prefix . str_replace( '/feed/', '/' . $base . '/', $trim );
+				}
+				if ( null !== $new ) {
+					$added[ $new ]           = $this->add_language_query( $query, $lang );
+					$this->own_rules[ $new ] = true;
+				}
+			}
+		}
+		foreach ( $bases['archive'] ?? array() as $lang => $base ) {
+			if ( ! is_string( $lang ) || ! is_string( $base ) || '' === $base ) {
+				continue;
+			}
+			$prefix = $root . $this->language_prefix( $lang ) . $base . '/';
+			foreach ( $rules as $pattern => $query ) {
+				if ( ! is_string( $pattern ) || ! is_string( $query ) || ! str_contains( $query, 'year=' ) ) {
+					continue;
+				}
+				$new                     = $prefix . ltrim( $pattern, '^' );
+				$added[ $new ]           = $this->add_language_query( $query, $lang );
+				$this->own_rules[ $new ] = true;
+			}
+		}
+
 		return array() === $added ? $rules : array_merge( $added, $rules );
+	}
+
+	/**
+	 * Adds the language query arg to a rewrite rule query.
+	 *
+	 * @param string $query Query.
+	 * @param string $lang  Language slug.
+	 */
+	private function add_language_query( string $query, string $lang ): string {
+		if ( str_contains( $query, '?' ) ) {
+			return (string) preg_replace( '/\?/', '?lang=' . rawurlencode( $lang ) . '&', $query, 1 );
+		}
+		return 'index.php?lang=' . rawurlencode( $lang ) . '&' . ltrim( $query, '/' );
 	}
 
 	/**
@@ -293,6 +526,15 @@ final class UrlRewriter {
 		}
 
 		foreach ( $this->bases() as $key => $per_language ) {
+			if ( Types::is_special( $key ) ) {
+				$current = $this->special_base( $key, $lang );
+				foreach ( $per_language as $other => $base ) {
+					if ( $other !== $lang && is_string( $base ) && '' !== $base && $current !== $base && str_starts_with( $path, $base . '/' ) ) {
+						return false;
+					}
+				}
+				continue;
+			}
 			$meta = $this->meta( $key );
 			if ( null === $meta ) {
 				continue;
@@ -354,6 +596,15 @@ final class UrlRewriter {
 	 * Type key of the queried object when it can have a translated base, or null.
 	 */
 	private function queried_key(): ?string {
+		if ( is_author() ) {
+			return 'author';
+		}
+		if ( is_search() ) {
+			return 'search';
+		}
+		if ( is_date() ) {
+			return 'archive';
+		}
 		if ( is_singular() ) {
 			$post = get_queried_object();
 			return $post instanceof \WP_Post ? 'post_type:' . $post->post_type : null;
@@ -380,6 +631,9 @@ final class UrlRewriter {
 	private function to_language_base( string $url, string $key, ?string $lang ): string {
 		if ( null === $lang || ! $this->active() ) {
 			return $url;
+		}
+		if ( Types::is_special( $key ) ) {
+			return $this->special_url( $url, $key, $lang );
 		}
 		$base = $this->bases()[ $key ][ $lang ] ?? null;
 		$meta = null === $base ? null : $this->meta( $key );

@@ -1,0 +1,213 @@
+<?php
+/**
+ * Optional machine translation with the site's own API key (docs/specs/machine-translation.md).
+ *
+ * @package CompanionForPolylang
+ */
+
+namespace CompanionForPolylang\Modules\Mt;
+
+use CompanionForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Polylang\Adapter;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Google Cloud Translation and Gemini drafts from the post list. Off by default; explicit action only.
+ */
+final class MtModule implements HasSettings {
+
+	/**
+	 * Module id.
+	 */
+	public const ID = 'mt';
+
+	/**
+	 * Action handler, built in register().
+	 *
+	 * @var MtAction|null
+	 */
+	private ?MtAction $action = null;
+
+	/**
+	 * Post types whose filters are already added.
+	 *
+	 * @var array<string, bool>
+	 */
+	private array $hooked = array();
+
+	/**
+	 * Module id.
+	 */
+	public function id(): string {
+		return self::ID;
+	}
+
+	/**
+	 * Title.
+	 */
+	public function title(): string {
+		return __( 'Machine translation', 'companion-for-polylang' );
+	}
+
+	/**
+	 * Description.
+	 */
+	public function description(): string {
+		return __( 'Adds a post-list bulk action that creates draft translations with Google Cloud Translation or Gemini using the site\'s own API key. It translates only the title, content and excerpt, and never runs on save or page views.', 'companion-for-polylang' );
+	}
+
+	/**
+	 * Polylang Pro offers translation features that overlap.
+	 */
+	public function overlaps_pro(): bool {
+		return true;
+	}
+
+	/**
+	 * Default settings.
+	 *
+	 * @return array{provider: string, model: string}
+	 */
+	public function default_settings(): array {
+		return array(
+			'provider' => 'google',
+			'model'    => 'gemini-2.5-flash',
+		);
+	}
+
+	/**
+	 * Current settings merged over defaults (used by the action).
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function settings(): array {
+		return Options::module_settings( $this );
+	}
+
+	/**
+	 * Sanitizes settings and stores a new key in the existing non-autoloaded secrets option.
+	 *
+	 * @param mixed $input Raw input.
+	 * @return array{provider: string, model: string}
+	 */
+	public function sanitize_settings( mixed $input ): array {
+		$input    = is_array( $input ) ? $input : array();
+		$provider = isset( $input['provider'] ) && is_string( $input['provider'] ) && in_array( $input['provider'], array( 'google', 'gemini' ), true ) ? $input['provider'] : 'google';
+		$model    = isset( $input['model'] ) && is_string( $input['model'] ) ? preg_replace( '/[^a-z0-9.-]/i', '', trim( $input['model'] ) ) : '';
+		$model    = is_string( $model ) && '' !== $model ? $model : 'gemini-2.5-flash';
+
+		$secrets = get_option( Options::SECRETS_NAME );
+		$secrets = is_array( $secrets ) ? $secrets : array();
+		if ( ! empty( $input['remove_api_key'] ) ) {
+			unset( $secrets['mt'] );
+			if ( array() === $secrets ) {
+				delete_option( Options::SECRETS_NAME );
+			} else {
+				update_option( Options::SECRETS_NAME, $secrets, false );
+			}
+		} elseif ( isset( $input['api_key'] ) && is_string( $input['api_key'] ) ) {
+			$key = trim( sanitize_text_field( $input['api_key'] ) );
+			if ( '' !== $key ) {
+				$secrets['mt'] = $key;
+				update_option( Options::SECRETS_NAME, $secrets, false );
+			}
+		}
+		if ( isset( $secrets['mt'] ) && is_string( $secrets['mt'] ) && '' !== $secrets['mt'] ) {
+			update_option( 'cfpll_mt_key_set', '1', true );
+		} else {
+			update_option( 'cfpll_mt_key_set', '0', true );
+		}
+
+		return array(
+			'provider' => $provider,
+			'model'    => $model,
+		);
+	}
+
+	/**
+	 * Renders the settings tab. The saved key is never printed back.
+	 *
+	 * @param array<string, mixed> $values      Current settings.
+	 * @param string               $name_prefix Field name prefix.
+	 */
+	public function render_settings( array $values, string $name_prefix ): void {
+		$provider = isset( $values['provider'] ) && is_string( $values['provider'] ) ? $values['provider'] : 'google';
+		$model    = isset( $values['model'] ) && is_string( $values['model'] ) ? $values['model'] : 'gemini-2.5-flash';
+		$secrets  = get_option( Options::SECRETS_NAME );
+		$has_key  = is_array( $secrets ) && isset( $secrets['mt'] ) && is_string( $secrets['mt'] ) && '' !== $secrets['mt'];
+		?>
+		<table class="form-table" role="presentation">
+			<tbody>
+				<tr>
+					<th scope="row"><label for="cfpll-mt-provider"><?php esc_html_e( 'Provider', 'companion-for-polylang' ); ?></label></th>
+					<td>
+						<select id="cfpll-mt-provider" name="<?php echo esc_attr( $name_prefix . '[provider]' ); ?>">
+							<option value="google" <?php selected( $provider, 'google' ); ?>><?php esc_html_e( 'Google Cloud Translation', 'companion-for-polylang' ); ?></option>
+							<option value="gemini" <?php selected( $provider, 'gemini' ); ?>><?php esc_html_e( 'Gemini', 'companion-for-polylang' ); ?></option>
+						</select>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="cfpll-mt-model"><?php esc_html_e( 'Gemini model', 'companion-for-polylang' ); ?></label></th>
+					<td>
+						<input type="text" class="regular-text code" id="cfpll-mt-model" name="<?php echo esc_attr( $name_prefix . '[model]' ); ?>" value="<?php echo esc_attr( $model ); ?>" />
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="cfpll-mt-key"><?php esc_html_e( 'API key', 'companion-for-polylang' ); ?></label></th>
+					<td>
+						<input type="password" class="regular-text" id="cfpll-mt-key" name="<?php echo esc_attr( $name_prefix . '[api_key]' ); ?>" value="" autocomplete="off" />
+						<p class="description">
+							<?php echo esc_html( $has_key ? __( 'A key is saved. Leave this empty to keep it.', 'companion-for-polylang' ) : __( 'No key is saved yet.', 'companion-for-polylang' ) ); ?>
+						</p>
+						<p>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( $name_prefix . '[remove_api_key]' ); ?>" value="1" />
+								<?php esc_html_e( 'Remove saved API key', 'companion-for-polylang' ); ?>
+							</label>
+						</p>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Adds the hooks. Work is limited to the post list; front-end requests add nothing.
+	 *
+	 * @param Adapter $polylang Polylang adapter.
+	 */
+	public function register( Adapter $polylang ): void {
+		$action       = new MtAction( $polylang, $this, new MtProvider() );
+		$this->action = $action;
+		add_action( 'load-edit.php', array( $this, 'on_load_edit' ) );
+		add_filter( 'removable_query_args', array( $action, 'removable_query_args' ) );
+		add_action( 'admin_notices', array( $action, 'admin_notices' ) );
+	}
+
+	/**
+	 * Adds the action filters of the post type whose list is being loaded.
+	 */
+	public function on_load_edit(): void {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$type   = $screen instanceof \WP_Screen ? $screen->post_type : '';
+		if ( null === $this->action || '' === $type || isset( $this->hooked[ $type ] ) ) {
+			return;
+		}
+		$this->hooked[ $type ] = true;
+		$action                = $this->action;
+		add_filter(
+			'bulk_actions-edit-' . $type,
+			static fn( $actions ) => $action->register_action( $actions, $type )
+		);
+		add_filter(
+			'handle_bulk_actions-edit-' . $type,
+			static fn( $redirect_to, $action_key = '', $post_ids = array() ) => $action->handle_action( $redirect_to, $action_key, $post_ids, $type ),
+			10,
+			3
+		);
+	}
+}

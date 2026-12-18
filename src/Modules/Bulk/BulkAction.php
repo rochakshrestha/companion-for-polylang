@@ -207,9 +207,10 @@ final class BulkAction {
 	 */
 	public function admin_notices(): void {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! $screen instanceof \WP_Screen || 'edit' !== $screen->base ) {
+		if ( ! $screen instanceof \WP_Screen || ! in_array( $screen->base, array( 'edit', 'edit-tags' ), true ) ) {
 			return;
 		}
+		$is_terms = 'edit-tags' === $screen->base;
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- display-only counts from the redirect, read with absint().
 		$created = isset( $_GET[ self::CREATED_ARG ] ) && is_scalar( $_GET[ self::CREATED_ARG ] ) ? absint( wp_unslash( $_GET[ self::CREATED_ARG ] ) ) : null;
 		$skipped = isset( $_GET[ self::SKIPPED_ARG ] ) && is_scalar( $_GET[ self::SKIPPED_ARG ] ) ? absint( wp_unslash( $_GET[ self::SKIPPED_ARG ] ) ) : 0;
@@ -229,8 +230,11 @@ final class BulkAction {
 		}
 		if ( $skipped > 0 ) {
 			$message .= ' ' . sprintf(
-				/* translators: %d: number of posts skipped. */
-				_n( '%d post was skipped.', '%d posts were skipped.', $skipped, 'companion-for-polylang' ),
+				$is_terms
+					/* translators: %d: number of terms skipped. */
+					? _n( '%d term was skipped.', '%d terms were skipped.', $skipped, 'companion-for-polylang' )
+					/* translators: %d: number of posts skipped. */
+					: _n( '%d post was skipped.', '%d posts were skipped.', $skipped, 'companion-for-polylang' ),
 				$skipped
 			);
 		}
