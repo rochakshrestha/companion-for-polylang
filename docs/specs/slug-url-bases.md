@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-18. The owner approved the spec text in the task ("approce and do whatis best for future").
+
 <!-- An amendment to docs/specs/slug.md (SLUG-01 to SLUG-11), which is implemented. It adds a
 separate file so the existing post-type, taxonomy and shared-slug specs keep their status while
 these special WordPress URL bases go through their own spec, tests and code PRs. -->

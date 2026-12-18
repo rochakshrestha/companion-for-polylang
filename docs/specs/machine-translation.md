@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-18. The owner approved the spec text in the task ("approce and do whatis best for future").
+
 <!-- New module: machine translation. The spec is a draft until the owner approves its text and
 proposed decisions. -->
 

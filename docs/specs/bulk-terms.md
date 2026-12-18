@@ -2,6 +2,8 @@
 
 Status: draft
 
+Owner approval: 2026-12-18. The owner approved the spec text in the task ("approce and do whatis best for future").
+
 <!-- An amendment to docs/specs/bulk.md (BULK-01 to BULK-17), which is implemented. It adds a
 separate file so the post bulk spec stays implemented while terms go through their own spec, tests
 and code PRs. -->
