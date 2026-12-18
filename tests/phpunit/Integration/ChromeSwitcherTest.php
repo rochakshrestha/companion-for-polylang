@@ -63,6 +63,8 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 		$pll->links_model = $this->previous_links_model;
 		delete_option( 'cfpll_chrome' );
 		delete_option( Options::OPTION_NAME );
+		remove_shortcode( 'cfpll_language_switcher' );
+		unregister_block_type( 'cfpll/language-switcher' );
 		$this->tear_down_dup_site();
 		parent::tear_down();
 	}
