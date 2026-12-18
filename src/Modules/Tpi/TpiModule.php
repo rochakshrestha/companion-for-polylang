@@ -132,7 +132,7 @@ final class TpiModule implements HasSettings {
 	private function render_guide(): void {
 		$commands = array(
 			'wp cfpll tp-import plan',
-			'wp cfpll tp-import snapshot --file=baseline.json',
+			'wp cfpll tp-import snapshot --file=baseline.json --base=https://production.example',
 			'wp cfpll tp-import run --misses=misses.csv',
 			'wp cfpll tp-import verify --baseline=baseline.json --content-only',
 			'wp cfpll tp-import verify',
@@ -150,6 +150,7 @@ final class TpiModule implements HasSettings {
 				<?php endforeach; ?>
 			</ol>
 			<p class="description"><?php esc_html_e( 'Take the production snapshot before the import: pass --base=https://your-production-site.example with the URL list or sitemap so the file remembers the production home. On the copy, verify --baseline compares Polylang with that snapshot without the TranslatePress context, and --content-only fails only on content differences, not on expected non-goals.', 'companion-for-polylang' ); ?></p>
+			<p class="description"><?php esc_html_e( 'For a server without WP-CLI, export a bundle on the copy and apply it on the site: wp cfpll tp-import export --file=bundle.json, then wp cfpll tp-import apply bundle.json. The Tools → Apply TranslatePress bundle screen applies the same bundle in batches.', 'companion-for-polylang' ); ?></p>
 			<p class="description"><?php esc_html_e( 'If production used the TranslatePress Business or SEO Pack add-ons, keep their plugin files installed on the copy: verify loads them in its TranslatePress context so translated SEO titles and descriptions render as production did. Otherwise compare SEO titles with verify --baseline, or expect differences for them.', 'companion-for-polylang' ); ?></p>
 			<p class="description"><?php esc_html_e( 'Cache plugins such as LiteSpeed purge on every save and print a line per imported post, which can fill the import log with thousands of lines. Suspend the cache plugin during the import, or expect that output, and flush its cache afterwards.', 'companion-for-polylang' ); ?></p>
 			<p class="description"><?php esc_html_e( 'These settings only change front-end display and redirects. They do not start or change an import.', 'companion-for-polylang' ); ?></p>

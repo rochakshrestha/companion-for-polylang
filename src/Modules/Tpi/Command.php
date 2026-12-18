@@ -513,6 +513,8 @@ final class Command {
 			/* translators: %s: baseline home URL. */
 			\WP_CLI::line( sprintf( __( 'Baseline home: %s', 'companion-for-polylang' ), $baseline['home'] ) );
 		}
+		/* translators: %s: current site home URL. */
+		\WP_CLI::line( sprintf( __( 'Current home: %s', 'companion-for-polylang' ), untrailingslashit( home_url() ) ) );
 		$result = ( new Verifier( $plan, $this ) )->against( $baseline );
 		foreach ( array(
 			__( 'Content differences', 'companion-for-polylang' ) => $result['content'],
