@@ -26,6 +26,13 @@ final class Renderer {
 	private static $forced_locale_filter = null;
 
 	/**
+	 * Locale before a forced locale switch, to restore when the render ends.
+	 *
+	 * @var string
+	 */
+	private static string $forced_previous_locale = '';
+
+	/**
 	 * Renders the page and writes `{status, location, html}` as JSON to a file. The result never goes to
 	 * standard output, which TranslatePress's buffer would translate. Every database write of the render
 	 * is rolled back.
@@ -128,8 +135,9 @@ final class Renderer {
 	 * @return bool Whether the locale was switched.
 	 */
 	private static function switch_locale(): bool {
-		self::$forced_locale_filter = null;
-		$locale                     = '';
+		self::$forced_locale_filter   = null;
+		self::$forced_previous_locale = '';
+		$locale                       = '';
 		if ( function_exists( 'pll_current_language' ) ) {
 			$language = pll_current_language( 'locale' );
 			if ( is_string( $language ) && '' !== $language ) {
@@ -148,8 +156,9 @@ final class Renderer {
 		// switch_to_locale() only accepts locales with a core language pack in wp-content/languages,
 		// and can leave text domains loaded in the site default when the locale was already filtered.
 		// Force the locale and reload all loaded text domains for this render.
-		$filter                     = static fn(): string => $locale;
-		self::$forced_locale_filter = $filter;
+		$filter                       = static fn(): string => $locale;
+		self::$forced_locale_filter   = $filter;
+		self::$forced_previous_locale = determine_locale();
 		add_filter( 'locale', $filter, PHP_INT_MAX );
 		add_filter( 'determine_locale', $filter, PHP_INT_MAX );
 		self::reload_textdomains( $locale );
@@ -161,9 +170,14 @@ final class Renderer {
 	 */
 	private static function restore_locale(): void {
 		if ( null !== self::$forced_locale_filter ) {
+			$previous = self::$forced_previous_locale;
 			remove_filter( 'locale', self::$forced_locale_filter, PHP_INT_MAX );
 			remove_filter( 'determine_locale', self::$forced_locale_filter, PHP_INT_MAX );
-			self::$forced_locale_filter = null;
+			self::$forced_locale_filter   = null;
+			self::$forced_previous_locale = '';
+			if ( '' !== $previous ) {
+				self::reload_textdomains( $previous );
+			}
 			return;
 		}
 		restore_previous_locale();

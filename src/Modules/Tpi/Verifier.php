@@ -153,7 +153,7 @@ final class Verifier {
 				);
 				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url, $source_url );
 				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $link );
-				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $link ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) ) {
+				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $link ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) && ! $this->plan->lists_url_change( $tp_url, $link ) ) {
 					$jobs[ 'old:' . $key ]   = Command::render_job( 'pll', $tp_url );
 					$pairs[ $key ]['tp_url'] = $tp_url;
 				}
@@ -208,6 +208,18 @@ final class Verifier {
 			}
 			$moved = isset( $pair['tp_url'] ) && $this->redirects_to( $old, (string) $pair['pll_url'] );
 			if ( ! $moved && (int) $tp['status'] !== (int) $pll['status'] ) {
+				$from_url = isset( $pair['tp_url'] ) ? (string) $pair['tp_url'] : (string) $pair['pll_url'];
+				if ( $this->plan->lists_url_change( $from_url, (string) $pair['pll_url'] ) || $this->plan->mentions_url_change( (string) $pair['pll_url'] ) ) {
+					continue;
+				}
+				if ( isset( $pair['term'] ) && 301 === (int) $tp['status'] && 200 === (int) $pll['status'] ) {
+					$location = trim( (string) ( $tp['location'] ?? '' ) );
+					$term     = get_term( (int) $pair['source'] );
+					$source   = $term instanceof \WP_Term ? get_term_link( $term ) : '';
+					if ( '' !== $location && is_string( $source ) && self::same_url( $location, $source ) ) {
+						continue;
+					}
+				}
 				$lines[] = sprintf( '%s status: TranslatePress %d, Polylang %d', $path, (int) $tp['status'], (int) $pll['status'] );
 				continue;
 			}
@@ -223,6 +235,9 @@ final class Verifier {
 			}
 
 			foreach ( array( 'lang', 'title', 'description', 'h1' ) as $name ) {
+				if ( 'title' === $name && ! isset( $pair['term'] ) && $this->post_has_date_variable( $pair ) ) {
+					continue;
+				}
 				$expected            = array( $a[ $name ] );
 				$printed_translation = null;
 				$head                = $extracted['printed'][ $key ][ $name ] ?? null;
@@ -390,7 +405,8 @@ final class Verifier {
 			$head   = Renderer::head( (string) ( $render['html'] ?? '' ) );
 			$wanted = (int) ( $page['status'] ?? 0 );
 			if ( $status !== $wanted ) {
-				if ( ! empty( $planned[ $url ] ) ) {
+				$term_redirect = 301 === $wanted && 200 === $status && $this->is_term_archive_url( $pll );
+				if ( ! empty( $planned[ $url ] ) || $this->plan->lists_url_change( $url, $pll ) || $this->plan->mentions_url_change( $pll ) || $term_redirect ) {
 					$out['planned'][] = sprintf( '%s status: baseline %d, Polylang %d (a planned URL change)', $path, $wanted, $status );
 				} else {
 					$out['content'][] = sprintf( '%s status: baseline %d, Polylang %d', $path, $wanted, $status );
@@ -405,6 +421,10 @@ final class Verifier {
 				$expected = (string) ( $page[ $name ] ?? '' );
 				$have     = (string) $head[ $name ];
 				if ( $have === $expected ) {
+					continue;
+				}
+				if ( 'title' === $name && $this->url_has_date_variable_title( $pll ) ) {
+					$out['non_goals'][] = sprintf( '%s %s: Rank Math variable title may change daily: baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
 					continue;
 				}
 				if ( self::typography( $have ) === self::typography( $expected ) ) {
@@ -448,6 +468,30 @@ final class Verifier {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether a URL is the address of a translated term archive in the plan.
+	 *
+	 * @param string $url URL.
+	 */
+	private function is_term_archive_url( string $url ): bool {
+		foreach ( $this->plan->terms as $term_id ) {
+			$term = get_term( $term_id );
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			$links = array( get_term_link( $term ) );
+			foreach ( array_keys( $this->plan->locales ) as $locale ) {
+				$links[] = $this->plan->tp_term_path( $term, $locale );
+			}
+			foreach ( $links as $link ) {
+				if ( is_string( $link ) && '' !== $link && self::same_url( $link, $url ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -760,6 +804,76 @@ final class Verifier {
 	 */
 	private static function printed( string $title ): string {
 		return html_entity_decode( wptexturize( $title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	}
+
+	/**
+	 * Whether a post pair's source or translation has a variable SEO title (such as
+	 * `%currentdate% - %title%`), whose rendered date/title can drift between production and Polylang.
+	 *
+	 * @param array<string, mixed> $pair Pair.
+	 */
+	private function post_has_date_variable( array $pair ): bool {
+		$ids = array();
+		if ( isset( $pair['source'] ) ) {
+			$ids[] = (int) $pair['source'];
+		}
+		if ( isset( $pair['translation'] ) ) {
+			$ids[] = (int) $pair['translation'];
+		}
+		return $this->ids_have_seo_variable( $ids );
+	}
+
+	/**
+	 * Whether the post serving a URL (or any of its translations) has a variable SEO title.
+	 *
+	 * @param string $url URL.
+	 */
+	private function url_has_date_variable_title( string $url ): bool {
+		$id = url_to_postid( $url );
+		if ( $id > 0 ) {
+			$ids = array( $id );
+			if ( function_exists( 'pll_get_post_translations' ) ) {
+				$ids = array_merge( $ids, array_map( 'intval', (array) pll_get_post_translations( $id ) ) );
+			}
+			if ( $this->ids_have_seo_variable( $ids ) ) {
+				return true;
+			}
+		}
+		foreach ( $this->plan->posts as $source_id ) {
+			$group = array( (int) $source_id );
+			$match = self::same_url( (string) get_permalink( (int) $source_id ), $url );
+			foreach ( $this->plan->locales as $locale => $lang ) {
+				$translation = $this->plan->polylang_post( (int) $source_id, $lang );
+				if ( null === $translation ) {
+					continue;
+				}
+				$group[] = $translation;
+				if ( self::same_url( (string) get_permalink( $translation ), $url ) ) {
+					$match = true;
+				}
+			}
+			if ( $match && $this->ids_have_seo_variable( $group ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether any of the posts has a variable Rank Math or Yoast SEO title.
+	 *
+	 * @param int[] $ids Post IDs.
+	 */
+	private function ids_have_seo_variable( array $ids ): bool {
+		foreach ( array_unique( array_filter( array_map( 'intval', $ids ) ) ) as $id ) {
+			foreach ( array( 'rank_math_title', '_yoast_wpseo_title' ) as $key ) {
+				$value = get_post_meta( $id, $key, true );
+				if ( is_string( $value ) && null !== self::variable( $value ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
