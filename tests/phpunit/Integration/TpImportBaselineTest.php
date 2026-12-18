@@ -341,22 +341,128 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A production baseline on another host and port maps URLs by path, treats canonical/robots
+	 * staging noindex differences and a variable date title as non-goals, reports real canonical,
+	 * robots, hreflang and status differences, and derives the baseline home when absent.
+	 *
+	 * @spec TPI-54
+	 * @spec TPI-55
+	 */
+	public function test_verify_baseline_cross_host_paths_and_seo_non_goals(): void {
+		$home = untrailingslashit( home_url() );
+		$prod = 'https://prod.test:8443';
+		update_post_meta( $this->run_ids['about'], 'rank_math_title', '%currentdate% - %title%' );
+
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $home, $prod ) {
+			unset( $context );
+			$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+			switch ( $path ) {
+				case '/company/about-us/':
+					return $this->html( 'Nouveau – About us', 'Texte', $home . '/company/about-us/', 'index,follow', array( 'fr' => $home . '/company/about-us/' ) );
+				case '/company/':
+					return $this->html( 'Company', 'Text', '', 'noindex,follow', array( 'en' => $home . '/company/' ) );
+				case '/our-story/':
+					return $this->html( 'Our story', 'Text', $home . '/wrong-canonical/', 'index,nofollow', array( 'en' => $home . '/other/' ) );
+				case '/unknown/':
+					return array(
+						'status' => 404,
+						'html'   => $this->html( 'Missing', '', '' ),
+					);
+				default:
+					return $this->html( 'Page', 'Text', $home . '/some-canonical/', 'index,follow', array( 'en' => $home . '/page/' ) );
+			}
+		};
+
+		$pages = array(
+			$this->page_entry(
+				$prod . '/company/about-us/',
+				array(
+					'title'       => 'Ancien – About us',
+					'description' => 'Texte',
+					'h1'          => 'Nouveau – About us',
+					'canonical'   => $prod . '/company/about-us/',
+					'robots'      => 'index,follow',
+					'hreflang'    => array( 'fr' => $prod . '/company/about-us/' ),
+				)
+			),
+			$this->page_entry(
+				$prod . '/company/',
+				array(
+					'title'       => 'Company',
+					'description' => 'Text',
+					'h1'          => 'Company',
+					'canonical'   => $prod . '/company/',
+					'robots'      => 'index,follow',
+					'hreflang'    => array( 'en' => $prod . '/company/' ),
+				)
+			),
+			$this->page_entry(
+				$prod . '/our-story/',
+				array(
+					'title'       => 'Our story',
+					'description' => 'Text',
+					'h1'          => 'Our story',
+					'canonical'   => $prod . '/our-story/',
+					'robots'      => 'index,follow',
+					'hreflang'    => array( 'en' => $prod . '/our-story/' ),
+				)
+			),
+			$this->page_entry( $prod . '/unknown/?x=1', array( 'status' => 200 ) ),
+			$this->page_entry(
+				$prod . '/unmapped/',
+				array(
+					'title'       => 'Page',
+					'description' => 'Text',
+					'h1'          => 'Page',
+					'canonical'   => '',
+					'robots'      => '',
+					'hreflang'    => array( 'fr' => $prod . '/unmapped/' ),
+				)
+			),
+		);
+		$file  = $this->baseline( $pages, '' );
+
+		$out = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Rank Math variable title may change daily', $out );
+		$this->assertStringContainsString( '/company/ canonical: staging noindex suppresses the canonical', $out );
+		$this->assertStringContainsString( '/company/ robots: staging noindex: baseline "index,follow", Polylang "noindex,follow"', $out );
+		$this->assertStringContainsString( '/our-story/ canonical: baseline', $out );
+		$this->assertStringContainsString( '/our-story/ robots: baseline "index,follow", Polylang "index,nofollow"', $out );
+		$this->assertStringContainsString( '/our-story/ hreflang: baseline', $out );
+		$this->assertStringContainsString( '/unknown/ status: baseline 200, Polylang 404', $out );
+		$this->assertStringContainsString( '/unmapped/ canonical: baseline "", Polylang', $out );
+		$this->assertStringContainsString( '/unmapped/ hreflang: baseline', $out );
+		$content = substr( $out, 0, (int) strpos( $out, 'Expected non-goals' ) );
+		$this->assertStringNotContainsString( '/company/about-us/ title:', $content, 'A date-variable title is a non-goal, not content.' );
+		$this->assertStringContainsString( 'Current home:', $out );
+		$this->assertStringNotContainsString( 'Baseline home:', $out, 'An absent baseline home is not printed as empty.' );
+	}
+
+	/**
+	 * Writes a baseline file of the given pages.
+	/**
 	 * Writes a baseline file of the given pages.
 	 *
 	 * @param array<int, array<string, mixed>> $pages Pages.
+	 * @param string                           $home  Baseline home, or '' for absent.
 	 */
-	private function baseline( array $pages ): string {
-		return $this->temp_file(
-			'baseline.json',
-			(string) wp_json_encode(
-				array(
-					'format' => 1,
-					'time'   => '2026-12-17T10:00:00Z',
-					'home'   => home_url(),
-					'pages'  => $pages,
-				)
-			)
+	private function baseline( array $pages, string $home = '' ): string {
+		$data = array(
+			'format' => 1,
+			'time'   => '2026-12-17T10:00:00Z',
+			'pages'  => $pages,
 		);
+		if ( '' !== $home ) {
+			$data['home'] = $home;
+		}
+		return $this->temp_file( 'baseline.json', (string) wp_json_encode( $data ) );
 	}
 
 	/**
