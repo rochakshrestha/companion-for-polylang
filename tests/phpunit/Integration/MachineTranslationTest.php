@@ -84,14 +84,6 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * @param string|null          $key      API key; null deletes cfpll_secrets.
 	 */
 	private function boot_mt( bool $enabled = true, array $settings = array(), ?string $key = 'test-key' ): Plugin {
-		if ( null === $key ) {
-			delete_option( Options::SECRETS_NAME );
-		} else {
-			$secrets       = get_option( Options::SECRETS_NAME );
-			$secrets       = is_array( $secrets ) ? $secrets : array();
-			$secrets['mt'] = $key;
-			update_option( Options::SECRETS_NAME, $secrets, false );
-		}
 		$option = array( 'modules' => array( 'mt' => $enabled ) );
 		if ( array() !== $settings ) {
 			$option['mt'] = $settings;
@@ -99,7 +91,16 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		update_option( Options::OPTION_NAME, $option );
 		$this->mt_plugin = new Plugin();
 		$this->mt_plugin->boot();
-		$this->assertTrue( true );
+		$modules = $this->mt_plugin->registry()->all();
+		if ( null !== $key && isset( $modules['mt'] ) && $modules['mt'] instanceof HasSettings ) {
+			$modules['mt']->sanitize_settings(
+				array(
+					'provider' => $settings['provider'] ?? 'google',
+					'model'    => $settings['model'] ?? 'gemini-2.5-flash',
+					'api_key'  => $key,
+				)
+			);
+		}
 		return $this->mt_plugin;
 	}
 
@@ -310,7 +311,7 @@ class MachineTranslationTest extends WP_UnitTestCase {
 				'_tab' => 'mt',
 				'mt'   => array(
 					'provider' => 'google',
-					'model'    => 'bad model!',
+					'model'    => '!!!',
 					'api_key'  => '',
 				),
 			)
@@ -342,14 +343,14 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		ob_start();
 		$module->render_settings(
 			array(
-				'provider' => "a&<>'",
+				'provider' => 'invalid',
 				'model'    => 'm&<>',
 			),
 			'cfpll_settings[mt]'
 		);
 		$escaped = (string) ob_get_clean();
-		$this->assertStringContainsString( 'a&amp;&lt;&gt;&#039;', $escaped );
-		$this->assertStringContainsString( 'm&amp;&lt;&gt;', $escaped );
+		$this->assertStringContainsString( 'value="m&amp;&lt;&gt;"', $escaped );
+		$this->assertStringNotContainsString( 'value="invalid"', $escaped, 'Only the two providers are offered.' );
 	}
 
 	/**
@@ -368,7 +369,13 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->login( 'subscriber' );
 		$this->assertSame( '', $this->mt_key( 'post' ), 'A user who cannot create posts does not see it.' );
 
-		delete_option( Options::SECRETS_NAME );
+		$this->mt_module()->sanitize_settings(
+			array(
+				'provider'       => 'google',
+				'model'          => 'gemini-2.5-flash',
+				'remove_api_key' => '1',
+			)
+		);
 		$this->login();
 		$this->assertSame( '', $this->mt_key( 'post' ), 'Without a key there is no action.' );
 	}
@@ -678,9 +685,9 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->run_mt( array( $ok ) );
 		$this->assertSame( '2', $this->mt_arg( (string) $this->run_mt( array( $this->make_post( 'en' ) ) ), 'cfpll_mt_created' ), 'One post has two translations.' );
 
+		$bad        = $this->make_post( 'en' );
 		$before     = $this->count_posts_of( 'post' );
 		$this->http = array();
-		$bad        = $this->make_post( 'en' );
 		$this->run_mt_or_die( array( $bad ), 'not-a-nonce' );
 		$this->run_mt_or_die( array( $bad ), '' );
 		$this->assertSame( $before, $this->count_posts_of( 'post' ) );
@@ -704,7 +711,13 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'en' => $other ), $this->group_of( $other ) );
 
 		// No key: a forged request makes no HTTP call and creates nothing.
-		delete_option( Options::SECRETS_NAME );
+		$this->mt_module()->sanitize_settings(
+			array(
+				'provider'       => 'google',
+				'model'          => 'gemini-2.5-flash',
+				'remove_api_key' => '1',
+			)
+		);
 		$nokey      = $this->make_post( 'en' );
 		$before_key = $this->count_posts_of( 'post' );
 		$this->run_mt( array( $nokey ), 'post', null, $key );
