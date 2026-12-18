@@ -140,6 +140,11 @@ final class ChromeModule implements HasSettings {
 		if ( $translation !== $text && ! self::from_language_pack( $translation, $text, $domain ) ) {
 			return $translation;
 		}
+		foreach ( array( get_option( 'blogname' ), get_option( 'blogdescription' ) ) as $identity ) {
+			if ( is_string( $identity ) && '' !== trim( $identity ) && trim( wp_strip_all_tags( $identity ) ) === trim( wp_strip_all_tags( $text ) ) ) {
+				return $translation; // Never rename the site's own name or tagline through a content dictionary row.
+			}
+		}
 		$dictionary = $this->dictionary();
 		return isset( $dictionary[ $text ] ) && '' !== $dictionary[ $text ] ? $dictionary[ $text ] : $translation;
 	}
