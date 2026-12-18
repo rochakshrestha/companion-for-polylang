@@ -10,6 +10,7 @@ namespace CompanionForPolylang\Tests\Integration;
 use CompanionForPolylang\Dependency;
 use CompanionForPolylang\Modules\Xliff\Exporter;
 use CompanionForPolylang\Modules\Xliff\Importer;
+use CompanionForPolylang\Modules\Xliff\XliffModule;
 use CompanionForPolylang\Options;
 use CompanionForPolylang\Plugin;
 use CompanionForPolylang\Tests\Fixtures\DupSite;
@@ -50,8 +51,8 @@ class XliffTest extends WP_UnitTestCase {
 	 * Clears the simulated request.
 	 */
 	public function tear_down(): void {
-		foreach ( array( '_wpnonce', 'source_lang', 'target_lang' ) as $key ) {
-			unset( $_REQUEST[ $key ] );
+		foreach ( array( '_wpnonce', 'source_lang', 'target_lang', 'cfpll_notice', 'updated', 'skipped' ) as $key ) {
+			unset( $_REQUEST[ $key ], $_GET[ $key ] );
 		}
 		$this->tear_down_dup_site();
 		parent::tear_down();
@@ -237,7 +238,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-01
-	 * @group pending
 	 */
 	public function test_export_holds_one_unit_per_field_in_order(): void {
 		$this->boot_xliff();
@@ -298,36 +298,39 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-01
-	 * @group pending
 	 */
 	public function test_export_replaces_an_invalid_utf8_field_with_an_empty_pair(): void {
-		$this->boot_xliff();
+		$this->boot_xliff( true, 'price' );
 		$this->assert_xliff_booted();
 		$this->login();
-		$p1 = $this->source_post(
-			array(
-				'post_title'   => 'Good title',
-				'post_excerpt' => 'Good excerpt',
-			)
+		$p1 = $this->source_post( array( 'post_excerpt' => 'Good excerpt' ) );
+		update_post_meta( $p1, 'price', '42' );
+		// MariaDB refuses invalid UTF-8 in a utf8mb4 column, so the broken bytes are served from memory
+		// through the documented get_post_metadata filter, as a corrupted import would serve them.
+		add_filter(
+			'get_post_metadata',
+			static function ( $value, $object_id, $meta_key, $single ) use ( $p1 ) {
+				if ( $p1 === $object_id && 'price' === $meta_key && $single ) {
+					return "Bad \xC3\x28 value";
+				}
+				return $value;
+			},
+			10,
+			4
 		);
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the fixture needs bytes wp_insert_post sanitizes away.
-		$wpdb->update( $wpdb->posts, array( 'post_title' => "Bad \xC3\x28 title" ), array( 'ID' => $p1 ) );
-		clean_post_cache( $p1 );
 
 		$units = $this->units( Exporter::export( 'en', 'fr', array( $p1 ) ) );
 		$by_id = array();
 		foreach ( $units as $unit ) {
 			$by_id[ $unit['id'] ] = $unit;
 		}
-		$this->assertSame( '', $by_id[ $p1 . ':title' ]['source'] );
-		$this->assertSame( '', $by_id[ $p1 . ':title' ]['target'] );
+		$this->assertSame( '', $by_id[ $p1 . ':price' ]['source'] );
+		$this->assertSame( '', $by_id[ $p1 . ':price' ]['target'] );
 		$this->assertSame( 'Good excerpt', $by_id[ $p1 . ':excerpt' ]['source'], 'The other fields still export.' );
 	}
 
 	/**
 	 * @spec XLIFF-02
-	 * @group pending
 	 */
 	public function test_export_only_source_language_posts_of_translated_types(): void {
 		$this->boot_xliff();
@@ -370,7 +373,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-03
-	 * @group pending
 	 */
 	public function test_export_respects_the_meta_allow_list(): void {
 		$this->boot_xliff( true, "price\nmissing_key" );
@@ -390,7 +392,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-04
-	 * @group pending
 	 */
 	public function test_import_writes_targets_to_the_translation_only(): void {
 		$this->boot_xliff( true, 'price' );
@@ -424,7 +425,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-05
-	 * @group pending
 	 */
 	public function test_import_skips_a_post_whose_translation_does_not_exist(): void {
 		$this->boot_xliff();
@@ -477,7 +477,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-05
-	 * @group pending
 	 */
 	public function test_import_skips_a_trashed_translation(): void {
 		$this->boot_xliff();
@@ -496,7 +495,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-06
-	 * @group pending
 	 */
 	public function test_import_empty_target_keeps_the_current_value(): void {
 		$this->boot_xliff();
@@ -526,7 +524,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-07
 	 * @group security
-	 * @group pending
 	 */
 	public function test_import_refuses_malformed_foreign_and_xxe_documents(): void {
 		$this->boot_xliff();
@@ -556,7 +553,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-08
 	 * @group security
-	 * @group pending
 	 */
 	public function test_handlers_refuse_low_capability_and_bad_nonce(): void {
 		$this->boot_xliff();
@@ -608,7 +604,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-09
 	 * @group security
-	 * @group pending
 	 */
 	public function test_import_first_duplicate_unit_wins(): void {
 		$this->boot_xliff();
@@ -634,7 +629,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-10
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_module_off_and_pro_offer_no_screen_or_handler(): void {
 		// Off: registered, not booted, no handler.
@@ -661,7 +655,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @spec XLIFF-11
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_front_page_adds_no_query_or_front_hook(): void {
 		global $wpdb;
@@ -676,21 +669,21 @@ class XliffTest extends WP_UnitTestCase {
 		$measure     = function () use ( $wpdb ): int {
 			wp_cache_flush();
 			$before = $wpdb->num_queries;
-			$this->go_to_home();
+			$this->go_to( home_url( '/' ) );
 			return $wpdb->num_queries - $before;
 		};
 
 		// Off: warm, then measure the front page and the front-end hook stack.
 		$this->boot_xliff( false );
 		$this->login();
-		$this->go_to_home();
+		$this->go_to( home_url( '/' ) );
 		$off_hooks   = $count_hooks();
 		$off_queries = $measure();
 
 		// On: the same front page must cost the same, and no front-end hook may appear.
 		$this->boot_xliff( true );
 		$this->assert_xliff_booted();
-		$this->go_to_home();
+		$this->go_to( home_url( '/' ) );
 		$this->assertSame( $off_hooks, $count_hooks(), 'The module registers no front-end hook.' );
 		$this->assertSame( $off_queries, $measure(), 'The module adds no database query to the front page.' );
 
@@ -700,7 +693,6 @@ class XliffTest extends WP_UnitTestCase {
 
 	/**
 	 * @spec XLIFF-12
-	 * @group pending
 	 */
 	public function test_export_is_byte_identical_when_repeated(): void {
 		$this->boot_xliff( true, 'price' );
@@ -712,6 +704,208 @@ class XliffTest extends WP_UnitTestCase {
 		$first  = Exporter::export( 'en', 'fr' );
 		$second = Exporter::export( 'en', 'fr' );
 		$this->assertSame( $first, $second );
+	}
+
+	/**
+	 * The export request builds the document for two different languages and refuses otherwise;
+	 * the import request needs a target language and an uploaded file.
+	 *
+	 * @spec XLIFF-01
+	 * @spec XLIFF-08
+	 */
+	public function test_screen_requests(): void {
+		$this->boot_xliff( true, 'price' );
+		$this->assert_xliff_booted();
+		$this->login();
+		$p1 = $this->source_post();
+		update_post_meta( $p1, 'price', '42' );
+		$screen = new \CompanionForPolylang\Modules\Xliff\XliffScreen();
+
+		$_REQUEST['source_lang'] = 'en';
+		$_REQUEST['target_lang'] = 'fr';
+		$document                = $screen->export_document();
+		$this->assertNotNull( $document );
+		$this->assertStringContainsString( $p1 . ':price', $document );
+		$this->assertStringContainsString( 'target-language="fr"', $document );
+
+		$_REQUEST['source_lang'] = 'fr';
+		$this->assertNull( $screen->export_document(), 'One language for both sides is refused.' );
+		$_REQUEST['source_lang'] = 'xx';
+		$this->assertNull( $screen->export_document(), 'A language the site does not have is refused.' );
+
+		$this->assertNull( $screen->import_report(), 'No uploaded file, no report.' );
+	}
+
+	/**
+	 * An empty selection exports an empty document, and import counts units it cannot use as skipped.
+	 *
+	 * @spec XLIFF-02
+	 * @spec XLIFF-05
+	 */
+	public function test_empty_selection_and_unusable_units(): void {
+		$this->boot_xliff();
+		$this->assert_xliff_booted();
+		$this->login();
+		$this->assertSame( array(), $this->units( Exporter::export( 'en', 'fr', array() ) ), 'No posts, no units.' );
+
+		list( $en ) = $this->linked_pair();
+		$report     = Importer::import(
+			$this->xliff_doc(
+				array(
+					array( 'no-colon', 'a', 'b' ),
+					array( $en . ':not_a_field', 'a', 'b' ),
+					array( $en . ':title', 'Source title', 'Titre' ),
+				)
+			),
+			'fr'
+		);
+		$this->assertSame( 2, $report['skipped'], 'An id without a field, and a field that is neither a post field nor allowed meta.' );
+		$this->assertSame( 1, $report['updated'] );
+	}
+
+	/**
+	 * A write WordPress refuses is reported as an error, not counted as updated.
+	 *
+	 * @spec XLIFF-05
+	 */
+	public function test_a_refused_write_is_an_error(): void {
+		$this->boot_xliff();
+		$this->assert_xliff_booted();
+		$this->login();
+		list( $en ) = $this->linked_pair();
+
+		add_filter( 'wp_insert_post_empty_content', '__return_true' );
+		$report = Importer::import( $this->xliff_doc( array( array( $en . ':title', 'Source title', 'Titre' ) ) ), 'fr' );
+		remove_filter( 'wp_insert_post_empty_content', '__return_true' );
+
+		$this->assertNotEmpty( $report['errors'] );
+		$this->assertSame( 0, $report['updated'] );
+		$this->assertSame( 0, $report['skipped'] );
+	}
+
+	/**
+	 * The Tools page is registered, and the screen offers both forms: nonces, every language, the
+	 * default language preselected as the source, and the file input.
+	 *
+	 * @spec XLIFF-01
+	 * @spec XLIFF-08
+	 */
+	public function test_tools_screen_offers_export_and_import(): void {
+		$plugin = $this->boot_xliff();
+		$this->assert_xliff_booted();
+		$this->login();
+
+		set_current_screen( 'dashboard' );
+		$plugin->registry()->all()['xliff']->add_page();
+		$tools = (array) ( $GLOBALS['submenu']['tools.php'] ?? array() );
+		$this->assertContains( XliffModule::PAGE_SLUG, array_column( $tools, 2 ), 'The Tools page is registered.' );
+		set_current_screen( 'front' );
+
+		$html = $this->screen_html( $plugin );
+		$this->assertStringContainsString( 'admin-post.php', $html );
+		$this->assertStringContainsString( XliffModule::EXPORT_ACTION, $html );
+		$this->assertStringContainsString( XliffModule::IMPORT_ACTION, $html );
+		$this->assertSame( 2, substr_count( $html, 'name="_wpnonce"' ), 'One nonce per form.' );
+		$this->assertStringContainsString( 'multipart/form-data', $html );
+		$this->assertStringContainsString( 'name="xliff_file"', $html );
+		foreach ( array( 'English', 'Français' ) as $name ) {
+			$this->assertStringContainsString( $name, $html, 'Every language is offered.' );
+		}
+		$this->assertMatchesRegularExpression( '/<option value="en"[^>]*selected/', $html, 'The default language is the source.' );
+		$this->assertStringContainsString( 'id="cfpll-xliff-export-target-lang"', $html );
+		$this->assertStringContainsString( 'id="cfpll-xliff-import-target-lang"', $html, 'Both forms are on one page: their ids differ.' );
+		$this->assertStringNotContainsString( 'Add at least two languages', $html );
+	}
+
+	/**
+	 * The screen refuses a user who cannot edit posts (XLIFF-08). Control: an administrator sees it.
+	 *
+	 * @spec XLIFF-08
+	 */
+	public function test_tools_screen_refuses_a_user_who_cannot_edit_posts(): void {
+		$plugin = $this->boot_xliff();
+		$this->assert_xliff_booted();
+		$this->login();
+		$this->assertNotSame( '', $this->screen_html( $plugin ), 'Control: an administrator sees the screen.' );
+
+		$this->login( 'subscriber' );
+		$this->expectException( WPDieException::class );
+		$this->screen_html( $plugin );
+	}
+
+	/**
+	 * Each notice code prints its message (with the counts), and an unknown one prints no notice.
+	 *
+	 * @spec XLIFF-05
+	 */
+	public function test_tools_screen_notices(): void {
+		$plugin = $this->boot_xliff();
+		$this->assert_xliff_booted();
+		$this->login();
+		$messages = array(
+			'imported'      => 'The translations were imported.',
+			'import_error'  => 'Some units could not be imported.',
+			'no_file'       => 'No XLIFF file was uploaded.',
+			'bad_languages' => 'Choose two different languages.',
+		);
+		foreach ( $messages as $code => $text ) {
+			$_GET['cfpll_notice'] = $code;
+			$this->assertStringContainsString( $text, $this->screen_html( $plugin ), $code );
+		}
+		$_GET['cfpll_notice'] = 'imported';
+		$_GET['updated']      = '3';
+		$_GET['skipped']      = '2';
+		$this->assertStringContainsString( '3 updated, 2 skipped.', $this->screen_html( $plugin ) );
+
+		$_GET['cfpll_notice'] = 'unknown';
+		unset( $_GET['updated'], $_GET['skipped'] );
+		$this->assertStringNotContainsString( 'class="notice', $this->screen_html( $plugin ), 'An unknown code prints nothing.' );
+	}
+
+	/**
+	 * The settings tab holds the meta key allow-list, and sanitizing keeps one valid key per line.
+	 *
+	 * @spec XLIFF-03
+	 */
+	public function test_settings_tab_holds_the_meta_key_allow_list(): void {
+		$plugin = $this->boot_xliff( true, 'price' );
+		$this->assert_xliff_booted();
+		$module = $plugin->registry()->all()['xliff'];
+		$this->assertInstanceOf( \CompanionForPolylang\Modules\HasSettings::class, $module );
+		$this->assertSame( 'xliff', $module->id() );
+		$this->assertNotSame( '', $module->title() );
+		$this->assertNotSame( '', $module->description() );
+		$this->assertSame( array( 'meta_keys' => '' ), $module->default_settings() );
+		$this->assertSame(
+			array( 'meta_keys' => "price\nsecret_note" ),
+			$module->sanitize_settings( array( 'meta_keys' => " price \nprice\nbad key!\nsecret_note\n" ) ),
+			'Trimmed, deduplicated, invalid keys dropped.'
+		);
+		$this->assertSame( array( 'meta_keys' => '' ), $module->sanitize_settings( 'not an array' ) );
+
+		ob_start();
+		$module->render_settings( array( 'meta_keys' => "price\nsecret_note" ), 'cfpll_settings[xliff]' );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'name="cfpll_settings[xliff][meta_keys]"', $html );
+		$this->assertStringContainsString( "price\nsecret_note", $html );
+	}
+
+	/**
+	 * The Tools screen HTML, rendered as the current user.
+	 *
+	 * @param Plugin $plugin Booted plugin.
+	 */
+	private function screen_html( Plugin $plugin ): string {
+		$module                 = $plugin->registry()->all()['xliff'];
+		$GLOBALS['plugin_page'] = XliffModule::PAGE_SLUG; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the admin page being shown, as in AcfCloneOptionsSite.
+		ob_start();
+		try {
+			$module->render();
+		} finally {
+			$html = (string) ob_get_clean();
+			unset( $GLOBALS['plugin_page'] );
+		}
+		return $html;
 	}
 
 	/**
@@ -730,7 +924,6 @@ class XliffTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider fixture_cases
 	 * @spec XLIFF-03 XLIFF-04
-	 * @group pending
 	 *
 	 * @param string $name Fixture case name.
 	 */
@@ -768,9 +961,11 @@ class XliffTest extends WP_UnitTestCase {
 				'post_excerpt' => 'English excerpt',
 			),
 			array(
-				'post_title'   => '',
-				'post_content' => '',
-				'post_excerpt' => '',
+				// Not empty: WordPress refuses a post whose title, content and excerpt are all empty,
+				// even on update. The import overwrites all three.
+				'post_title'   => 'Titre à traduire',
+				'post_content' => 'Contenu à traduire',
+				'post_excerpt' => 'Résumé à traduire',
 			)
 		);
 		$report          = Importer::import( str_replace( '{{post:p1}}', (string) $en, $input ), 'fr' );

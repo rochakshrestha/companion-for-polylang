@@ -14,6 +14,7 @@
 		"test:php:coverage": "wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml",
 		"test:e2e": "playwright test",
 		"test:e2e:block": "playwright test --project=block",
+		"test:e2e:last-failed": "playwright test --project=block --last-failed",
 		"check:specs": "node bin/check-spec-coverage.mjs",
 		"test:tools": "node --test tests/tools/*.test.mjs",
 		"benchmark": "bash bin/benchmark",
