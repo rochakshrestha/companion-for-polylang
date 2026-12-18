@@ -78,15 +78,15 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 		$this->pages_answer();
 		$before = $this->checked( $this->tpi_cli( 'verify', array() ) );
 
-		$fr = $this->term_translation( $this->run_ids['raw'] );
-		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
+		$fr = $this->term_translation( $this->run_ids['wool'] );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
 		$this->pages_answer();
 		$out = $this->tpi_cli( 'verify', array() );
 
 		$pll_path = $this->term_path( $fr );
 		$this->assertContains( $pll_path, $this->requested['pll'], 'The Polylang term archive is rendered.' );
 		$this->assertNotEmpty(
-			array_filter( $this->requested['tp'], static fn( string $path ): bool => str_contains( $path, 'matieres-premieres' ) ),
+			array_filter( $this->requested['tp'], static fn( string $path ): bool => str_contains( $path, 'laine' ) ),
 			'The TranslatePress term archive is rendered at its translated slug.'
 		);
 		$this->assertSame( $before + 1, $this->checked( $out ), 'The term archive adds one checked URL.' );
@@ -202,8 +202,9 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	private function term_translation( int $source, string $slug = '' ): int {
 		$term = get_term( $source );
 		$this->assertInstanceOf( \WP_Term::class, $term, 'Fixture: the source term exists.' );
-		$parent  = $term->parent > 0 ? $this->term_translation( (int) $term->parent ) : 0;
-		$created = self::factory()->term->create(
+		$parent_term = $term->parent > 0 ? get_term( (int) $term->parent ) : null;
+		$parent      = $parent_term instanceof \WP_Term ? $this->term_translation( (int) $term->parent, $parent_term->slug ) : 0;
+		$created     = self::factory()->term->create(
 			array(
 				'taxonomy' => $term->taxonomy,
 				'name'     => $term->name,
