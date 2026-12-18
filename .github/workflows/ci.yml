@@ -258,8 +258,14 @@ jobs:
             build/ci-gates/testdox/
           if-no-files-found: ignore
 
-  e2e:
+  # Four shards, each on its own site. `e2e` below aggregates them under the required check's name.
+  e2e-shard:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 1, 2, 3, 4 ]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -307,14 +313,30 @@ jobs:
       - if: steps.changes.outputs.run == 'true'
         run: npx wp-env start
       - if: steps.changes.outputs.run == 'true'
-        run: npx playwright test
+        run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v4
         if: failure() && steps.changes.outputs.run == 'true'
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
+
+  # Required check name stays `e2e`; the matrix shards report into it.
+  e2e:
+    needs: [ e2e-shard ]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every shard passed
+        env:
+          SHARD_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          if [ "$SHARD_RESULT" != "success" ]; then
+            echo "::error::e2e shards finished with result '$SHARD_RESULT'"
+            exit 1
+          fi
 
   # Benchmark gate 9. Smoke-installs each AI add-on next to Companion; deeper flows arrive with COMPAT (M5).
   ai-addons:
