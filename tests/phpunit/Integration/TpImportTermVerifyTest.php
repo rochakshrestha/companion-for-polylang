@@ -1,0 +1,277 @@
+<?php
+/**
+ * Term archives in `verify` and term URL changes in `plan` (docs/specs/tp-import-term-verify.md,
+ * TPI-49 to TPI-52). Runs the command's own code in this process, with the rendered pages given by
+ * the test (see TpImportFakes).
+ *
+ * @package CompanionForPolylang
+ */
+
+namespace CompanionForPolylang\Tests\Integration;
+
+use CompanionForPolylang\Tests\Fixtures\TpImportFakes;
+use CompanionForPolylang\Tests\Fixtures\TpImportRunSite;
+use WP_UnitTestCase;
+
+/**
+ * Term archive verification and term URL-change listing.
+ */
+class TpImportTermVerifyTest extends WP_UnitTestCase {
+
+	use TpImportRunSite;
+
+	/**
+	 * Paths requested in each context: `tp` and `pll`.
+	 *
+	 * @var array<string, list<string>>
+	 */
+	private array $requested = array();
+
+	/**
+	 * Creates TranslatePress's slug tables.
+	 */
+	public static function set_up_before_class(): void {
+		parent::set_up_before_class();
+		self::tpi_create_slug_tables();
+	}
+
+	/**
+	 * Drops them.
+	 */
+	public static function tear_down_after_class(): void {
+		self::tpi_drop_slug_tables();
+		parent::tear_down_after_class();
+	}
+
+	/**
+	 * Builds the fixture.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->tpi_run_set_up();
+		$this->set_permalink_structure( '/%postname%/' );
+		// set_permalink_structure() reinitializes the rewrite object, which drops the permastructs
+		// register_taxonomy() added at init; a real site has them, so add them back.
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		TpImportFakes::$child_only = true;
+		$this->requested           = array();
+	}
+
+	/**
+	 * Restores Polylang and the pagination setting.
+	 */
+	public function tear_down(): void {
+		delete_option( 'cfpll_tpi_pagination' );
+		$this->tpi_run_tear_down();
+		parent::tear_down();
+	}
+
+	/**
+	 * Every translated term archive is rendered in both contexts and counts in the summary.
+	 *
+	 * @spec TPI-49
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_verify_renders_translated_term_archives(): void {
+		$this->pages_answer();
+		$before = $this->checked( $this->tpi_cli( 'verify', array() ) );
+
+		$fr = $this->term_translation( $this->run_ids['wool'] );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
+		$this->pages_answer();
+		$out = $this->tpi_cli( 'verify', array() );
+
+		$pll_path = $this->term_path( $fr );
+		$this->assertContains( $pll_path, $this->requested['pll'], 'The Polylang term archive is rendered.' );
+		$this->assertNotEmpty(
+			array_filter( $this->requested['tp'], static fn( string $path ): bool => str_contains( $path, 'laine' ) ),
+			'The TranslatePress term archive is rendered at its translated slug.'
+		);
+		$this->assertSame( $before + 1, $this->checked( $out ), 'The term archive adds one checked URL.' );
+		$this->assertSame( 0, $this->run_exit, 'Control: the post and page checks still pass. ' . $out );
+	}
+
+	/**
+	 * A difference in a term archive is a line naming the archive URL and the field; a matching
+	 * archive is no line.
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_a_term_archive_difference_is_reported() {
+		$fr       = $this->term_translation( $this->run_ids['raw'] );
+		$pll_path = $this->term_path( $fr );
+
+		$this->pages_answer();
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 0, $this->run_exit, 'Matching archives: no difference. ' . $out );
+		$this->assertStringNotContainsString( $pll_path . ' title:', $out );
+
+		$this->pages_answer(
+			array(
+				$pll_path => array(
+					'status' => 200,
+					'html'   => self::html( 'Wrong title', 'Text' ),
+				),
+			)
+		);
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( $pll_path . ' title: TranslatePress', $out );
+	}
+
+	/**
+	 * A term whose TranslatePress archive address differs from its Polylang one is listed under URL
+	 * changes with the taxonomy, the term ID and both addresses; a term whose addresses match is not.
+	 *
+	 * @spec TPI-51
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_plan_lists_term_url_changes(): void {
+		$fr = $this->term_translation( $this->run_ids['raw'], 'matiere' );
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
+		$this->assertNotSame( get_term_link( $fr ), home_url( '/fr/category/matieres-premieres/' ), 'Fixture: the two addresses differ.' );
+
+		$out = $this->tpi_cli( 'plan', array() );
+
+		$this->assertStringContainsString( 'URL changes:', $out );
+		$this->assertMatchesRegularExpression(
+			'#category[^\n]*(?:' . $this->run_ids['raw'] . '|' . $fr . ')[^\n]*matieres-premieres#',
+			$out,
+			'The term URL change is listed with the taxonomy, the term ID and the TranslatePress address.'
+		);
+
+		// Control: the wool tag has no translation, so no URL change is listed for it.
+		$this->assertStringNotContainsString( 'wool', $out );
+	}
+
+	/**
+	 * The translated pagination word of a term archive is requested under Polylang; a 301 to the
+	 * Polylang address is no difference, a 404 is a status difference.
+	 *
+	 * @spec TPI-52
+	 * @group seo
+	 * @group pending
+	 */
+	public function test_verify_checks_the_translated_term_pagination_address(): void {
+		update_option( 'posts_per_page', 1 );
+		$fr = $this->term_translation( $this->run_ids['wool'], 'laine' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
+		foreach ( array( 'First', 'Second' ) as $title ) {
+			$id = $this->tpi_post( array( 'post_title' => $title ) );
+			wp_set_object_terms( $id, array( $this->run_ids['wool'] ), 'post_tag' );
+		}
+		$this->tpi_slug( 'other', 'page', 'fr_FR', 'pagina' ); // TranslatePress's word for "page" (TPI-13), as plan reads it.
+		$tp_page  = $this->term_path( $fr ) . 'pagina/2/';
+		$pll_page = $this->term_path( $fr ) . 'page/2/';
+
+		$this->pages_answer(
+			array(
+				$tp_page  => array(
+					'status'   => 301,
+					'location' => home_url( $pll_page ),
+				),
+				$pll_page => array( 'status' => 200 ),
+			)
+		);
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertContains( $tp_page, $this->requested['pll'], 'The translated pagination address is requested under Polylang.' );
+		$this->assertSame( 0, $this->run_exit, 'A 301 to the Polylang address is no difference. ' . $out );
+
+		$this->pages_answer(
+			array(
+				$tp_page  => array( 'status' => 404 ),
+				$pll_page => array( 'status' => 200 ),
+			)
+		);
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertMatchesRegularExpression( '#' . preg_quote( $tp_page, '#' ) . '.*status#', $out );
+	}
+
+	/**
+	 * A French translation of a term, linked to the source one.
+	 *
+	 * @param int    $source Source term.
+	 * @param string $slug   French slug, or empty for the source slug with `-fr`.
+	 */
+	private function term_translation( int $source, string $slug = '' ): int {
+		$term = get_term( $source );
+		$this->assertInstanceOf( \WP_Term::class, $term, 'Fixture: the source term exists.' );
+		$parent  = $term->parent > 0 ? $this->term_translation( (int) $term->parent ) : 0;
+		$created = self::factory()->term->create(
+			array(
+				'taxonomy' => $term->taxonomy,
+				'name'     => $term->name,
+				'slug'     => '' === $slug ? $term->slug . '-fr' : $slug,
+				'parent'   => $parent,
+			)
+		);
+		$this->assertIsInt( $created );
+		pll_set_term_language( $created, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $source,
+				'fr' => $created,
+			)
+		);
+		$this->assertSame( $created, (int) pll_get_term( $source, 'fr' ), 'Fixture: the terms are linked.' );
+		return $created;
+	}
+
+	/**
+	 * The path of a term archive, as WordPress builds it.
+	 *
+	 * @param int $term Term.
+	 */
+	private function term_path( int $term ): string {
+		$link = get_term_link( $term );
+		$this->assertIsString( $link, 'Fixture: the term has an archive link.' );
+		return (string) wp_parse_url( $link, PHP_URL_PATH );
+	}
+
+	/**
+	 * The number of checked URLs in `verify`'s success line.
+	 *
+	 * @param string $out Output.
+	 */
+	private function checked( string $out ): int {
+		$this->assertMatchesRegularExpression( '/\d+ translated URLs render the same\./', $out );
+		preg_match( '/(\d+) translated URLs render the same\./', $out, $match );
+		return (int) $match[1];
+	}
+
+	/**
+	 * A page.
+	 *
+	 * @param string $title       Title.
+	 * @param string $description Meta description.
+	 */
+	private static function html( string $title, string $description ): string {
+		return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content="' . esc_attr( $description ) . '"></head><body><h1>' . esc_html( $title ) . '</h1></body></html>';
+	}
+
+	/**
+	 * Every address answers with the same head, except those given; the requested paths are recorded.
+	 *
+	 * @param array<string, array<string, mixed>> $polylang Polylang's answers by path.
+	 */
+	private function pages_answer( array $polylang = array() ): void {
+		$this->requested       = array(
+			'tp'  => array(),
+			'pll' => array(),
+		);
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $polylang ) {
+			$path                          = (string) wp_parse_url( $url, PHP_URL_PATH );
+			$this->requested[ $context ][] = $path;
+			if ( 'pll' === $context && isset( $polylang[ $path ] ) ) {
+				return $polylang[ $path ];
+			}
+			return self::html( 'Page', 'Text' );
+		};
+	}
+}
