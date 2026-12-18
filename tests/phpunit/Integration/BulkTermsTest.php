@@ -213,7 +213,6 @@ class BulkTermsTest extends WP_UnitTestCase {
 	 *
 	 * @spec BULK-18
 	 * @group security
-	 * @group pending
 	 */
 	public function test_term_list_offers_the_action_only_where_it_applies(): void {
 		$this->boot_bulk();
@@ -232,7 +231,6 @@ class BulkTermsTest extends WP_UnitTestCase {
 	 * The action creates linked terms in every missing language, copies name/description, sets the parent and fires the hook.
 	 *
 	 * @spec BULK-19, BULK-22, BULK-27
-	 * @group pending
 	 */
 	public function test_bulk_terms_are_created_linked_preserve_hierarchy_and_fire_the_hook(): void {
 		$materials = $this->make_term( 'category', 'Materials', 'en', 0, 'Natural fibres.' );
@@ -280,7 +278,6 @@ class BulkTermsTest extends WP_UnitTestCase {
 	 * A child selected without its parent's translation is skipped for that language; the other language continues.
 	 *
 	 * @spec BULK-22
-	 * @group pending
 	 */
 	public function test_a_child_without_a_parent_translation_is_skipped_for_that_language(): void {
 		$parent = $this->make_term( 'category', 'Archive parent', 'en' );
@@ -300,7 +297,6 @@ class BulkTermsTest extends WP_UnitTestCase {
 	 * A second run creates nothing; copy_content off copies only the name; the limit cuts selections at 100.
 	 *
 	 * @spec BULK-20, BULK-21, BULK-26
-	 * @group pending
 	 */
 	public function test_second_run_copy_off_notice_and_limit(): void {
 		$term = $this->make_term( 'category', 'Second run', 'en', 0, 'Description.' );
@@ -360,7 +356,6 @@ class BulkTermsTest extends WP_UnitTestCase {
 	 *
 	 * @spec BULK-23
 	 * @group security
-	 * @group pending
 	 */
 	public function test_term_bulk_security_guards(): void {
 		$ok    = $this->make_term( 'category', 'Guarded term', 'en' );
@@ -451,7 +446,6 @@ class BulkTermsTest extends WP_UnitTestCase {
 	 *
 	 * @spec BULK-24
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_term_bulk_coexistence_off_by_default_and_pro(): void {
 		$builtin = array_values( array_filter( \CompanionForPolylang\Modules\Registry::builtin(), static fn( $m ) => 'bulk' === $m->id() ) );
@@ -480,7 +474,6 @@ class BulkTermsTest extends WP_UnitTestCase {
 	 *
 	 * @spec BULK-25
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_term_bulk_adds_no_query_when_not_applying_the_action(): void {
 		$this->boot_bulk();

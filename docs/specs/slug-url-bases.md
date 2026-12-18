@@ -1,6 +1,6 @@
 # Translated archive, author, search and feed bases (SLUG-19 to SLUG-28)
 
-Status: approved
+Status: implemented
 
 Owner approval: 2026-12-18. The owner approved the spec text in the task ("approce and do whatis best for future").
 

@@ -136,7 +136,6 @@ class SlugUrlBasesTest extends WP_UnitTestCase {
 	 *
 	 * @spec SLUG-19, SLUG-21, SLUG-25, SLUG-26, SLUG-27
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_special_links_use_each_languages_base_or_the_registered_base(): void {
 		$this->boot_special();
@@ -171,7 +170,6 @@ class SlugUrlBasesTest extends WP_UnitTestCase {
 	 *
 	 * @spec SLUG-20
 	 * @group seo
-	 * @group pending
 	 */
 	public function test_special_rewrite_rules_exist_for_translated_bases_only(): void {
 		$this->boot_special();
@@ -200,7 +198,6 @@ class SlugUrlBasesTest extends WP_UnitTestCase {
 	 *
 	 * @spec SLUG-22, SLUG-25
 	 * @group security
-	 * @group pending
 	 */
 	public function test_special_bases_are_sanitized_and_conflicts_rejected(): void {
 		$module = $this->settings_module();
@@ -264,7 +261,6 @@ class SlugUrlBasesTest extends WP_UnitTestCase {
 	 *
 	 * @spec SLUG-23
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_special_base_save_rebuilds_rules_once(): void {
 		$this->boot_special();
@@ -296,7 +292,6 @@ class SlugUrlBasesTest extends WP_UnitTestCase {
 	 *
 	 * @spec SLUG-24, SLUG-28
 	 * @group coexistence
-	 * @group pending
 	 */
 	public function test_special_bases_coexist_and_rebuild_once_with_other_bases(): void {
 		$this->lang( 'fr' );
