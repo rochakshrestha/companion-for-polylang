@@ -203,7 +203,7 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 		$term = get_term( $source );
 		$this->assertInstanceOf( \WP_Term::class, $term, 'Fixture: the source term exists.' );
 		$parent  = $term->parent > 0 ? $this->term_translation( (int) $term->parent ) : 0;
-		$created     = self::factory()->term->create(
+		$created = self::factory()->term->create(
 			array(
 				'taxonomy' => $term->taxonomy,
 				'name'     => $term->name,
