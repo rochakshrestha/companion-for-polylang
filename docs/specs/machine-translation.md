@@ -64,14 +64,15 @@ Stored under `cfpll_settings[mt]` (`HasSettings`):
 | `model` | string | `gemini-2.5-flash` | Gemini model name, sanitized to `[a-z0-9.-]`; ignored for Google. |
 
 The API key is **not** stored in `cfpll_settings`. It is a write-only field on the module's tab,
-stored in the separate option `cfpll_mt_api_key`, not autoloaded. Saving a non-empty key updates
-that option; saving an empty key keeps the existing key; a "Remove saved API key" checkbox deletes
-it. The saved key is never printed back into the settings screen or any other output.
+stored in the existing non-autoloaded secrets option `cfpll_secrets` under the key `mt` (`Options::SECRETS_NAME`).
+Saving a non-empty key updates that key and keeps other modules' secrets; saving an empty key keeps
+the existing key; a "Remove saved API key" checkbox deletes only that key (and deletes the option
+when no secret remains). The saved key is never printed back into the settings screen or any other output.
 
 ## Data stored
 
 - `cfpll_settings[mt]`: `provider`, `model` (autoloaded with the other settings).
-- `cfpll_mt_api_key`: the site's provider API key, one string, **not autoloaded**; deleted by uninstall.
+- `cfpll_secrets` (existing option): the MT entry `mt` holds the site's provider API key, one string, **not autoloaded**; deleted by uninstall together with the option.
 - Ordinary posts for created translations. The action's counts travel in the redirect query args
   `cfpll_mt_created` and `cfpll_mt_skipped` and are never stored. No translation cache, transient or
   provider response is stored.
@@ -90,9 +91,9 @@ BULK-17, and Polylang's normal copy of terms, metas, page template, featured ima
 
 - **MT-01** [security] Given an administrator saves the MT tab with provider `gemini`, model
   `gemini-test`, and API key `test-key`, then `cfpll_settings[mt]` holds exactly
-  `provider => gemini`, `model => gemini-test`; `cfpll_mt_api_key` holds `test-key` and is not
+  `provider => gemini`, `model => gemini-test`; `cfpll_secrets['mt']` holds `test-key`, other secret keys are kept, and the option is not
   autoloaded. Given the tab is saved again with an empty key field, the saved key stays; given the
-  "Remove saved API key" checkbox is checked, the option is deleted. Given an invalid provider or
+  "Remove saved API key" checkbox is checked, the `mt` key is deleted and the option is deleted when no other secret remains. Given an invalid provider or
   model, they are sanitized to `google` and `gemini-2.5-flash`. Unknown keys are dropped. A save
   without the `cfpll-options` nonce or by a user without `manage_options` changes nothing (CORE-12).
   Control: a valid save persists the values and the settings screen never contains the saved key.
@@ -153,7 +154,7 @@ BULK-17, and Polylang's normal copy of terms, metas, page template, featured ima
 - **MT-10** [security] Given a provider request or a failed provider response, then the API key is
   sent only over HTTPS to the selected provider's fixed endpoint (Google body `key` or Gemini
   `x-goog-api-key` header), never to another host, never in a URL/query string, never in a post
-  field, option other than `cfpll_mt_api_key`, admin notice, error output or settings HTML. A
+  field, option other than `cfpll_secrets`, admin notice, error output or settings HTML. A
   provider error response's body is not printed in the notice. Control: the mocked request of
   MT-04/MT-05 carries the key only in its allowed location and the created post does not contain it.
 - **MT-11** Given a selection of more than 10 posts, then only the first 10 (in the order WordPress
@@ -177,7 +178,7 @@ BULK-17, and Polylang's normal copy of terms, metas, page template, featured ima
   (`google` or `gemini`). It does not fire `cfpll_after_bulk_translation`.
 - **MT-14** [performance] Given the module is on, then a front-end request, an admin request that is
   not a post list, and a post-list request that does not apply the action make no HTTP request and
-  run no database query from the module; `cfpll_mt_api_key` is not autoloaded. Applying the action
+  run no database query from the module; `cfpll_secrets` is not autoloaded. Applying the action
   makes exactly one HTTP request per target language per processed post and no more than 10 posts'
   requests; it does not cron, schedule or retry in the background.
 
