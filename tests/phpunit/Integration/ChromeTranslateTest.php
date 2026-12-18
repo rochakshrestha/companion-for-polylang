@@ -52,7 +52,6 @@ class ChromeTranslateTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-06
 	 * @group security
-	 * @group pending
 	 */
 	public function test_links_in_a_translation(): void {
 		$this->assertSame( '<p>As is</p>', Translator::apply( '<p>As is</p>', array() ), 'An empty dictionary changes nothing.' );
