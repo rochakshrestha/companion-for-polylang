@@ -1,6 +1,6 @@
 # Bulk create term translations (BULK-18 to BULK-27)
 
-Status: draft
+Status: approved
 
 Owner approval: 2026-12-18. The owner approved the spec text in the task ("approce and do whatis best for future").
 

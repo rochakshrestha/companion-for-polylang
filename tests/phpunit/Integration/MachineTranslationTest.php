@@ -1,0 +1,846 @@
+<?php
+/**
+ * Optional machine translation with Google Cloud Translation and Gemini (docs/specs/machine-translation.md,
+ * MT-01 to MT-14).
+ *
+ * @package CompanionForPolylang
+ */
+
+namespace CompanionForPolylang\Tests\Integration;
+
+// phpcs:disable WordPress.NamingConventions.ValidHookName.UseUnderscores -- Core hooks with dynamic names.
+
+use CompanionForPolylang\Admin\Settings;
+use CompanionForPolylang\Dependency;
+use CompanionForPolylang\Modules\HasSettings;
+use CompanionForPolylang\Options;
+use CompanionForPolylang\Plugin;
+use CompanionForPolylang\Tests\Fixtures\BulkSite;
+use WP_UnitTestCase;
+
+/**
+ * Settings, provider HTTP calls (mocked via pre_http_request), drafts, security, hook and cost.
+ */
+class MachineTranslationTest extends WP_UnitTestCase {
+
+	use BulkSite;
+
+	/**
+	 * Captured HTTP requests: [url, args].
+	 *
+	 * @var array<int, array{0: string, 1: array<string, mixed>}>
+	 */
+	private array $http = array();
+
+	/**
+	 * Machine-translation hook calls: [source, target, lang, provider].
+	 *
+	 * @var array<int, array{0: mixed, 1: mixed, 2: mixed, 3: mixed}>
+	 */
+	private array $mt_calls = array();
+
+	/**
+	 * Languages and Polylang objects.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->set_up_bulk_site();
+		add_action(
+			'cfpll_after_machine_translation',
+			function ( $source = null, $target = null, $lang = null, $provider = null ) {
+				$this->mt_calls[] = array( $source, $target, $lang, $provider );
+			},
+			10,
+			4
+		);
+	}
+
+	/**
+	 * Clears request state and hooks.
+	 */
+	public function tear_down(): void {
+		unset( $_GET['cfpll_mt_created'], $_GET['cfpll_mt_skipped'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		remove_all_filters( 'pre_http_request' );
+		unregister_setting( Settings::GROUP, Options::OPTION_NAME );
+		$this->tear_down_bulk_site();
+		parent::tear_down();
+	}
+
+	/**
+	 * The registered MT module with settings. Control assertion: fails on the base without the module.
+	 */
+	private function mt_module(): HasSettings {
+		$modules = ( new Plugin() )->registry()->all();
+		$this->assertArrayHasKey( 'mt', $modules, 'No module with id "mt" is registered.' );
+		$this->assertInstanceOf( HasSettings::class, $modules['mt'], 'The "mt" module has no settings.' );
+		return $modules['mt'];
+	}
+
+	/**
+	 * Boots the MT module on/off with a key and settings.
+	 *
+	 * @param bool                 $enabled  Module switch.
+	 * @param array<string, mixed> $settings Settings.
+	 * @param string|null          $key      API key; null deletes cfpll_secrets.
+	 */
+	private function boot_mt( bool $enabled = true, array $settings = array(), ?string $key = 'test-key' ): Plugin {
+		if ( null === $key ) {
+			delete_option( Options::SECRETS_NAME );
+		} else {
+			$secrets       = get_option( Options::SECRETS_NAME );
+			$secrets       = is_array( $secrets ) ? $secrets : array();
+			$secrets['mt'] = $key;
+			update_option( Options::SECRETS_NAME, $secrets, false );
+		}
+		$option = array( 'modules' => array( 'mt' => $enabled ) );
+		if ( array() !== $settings ) {
+			$option['mt'] = $settings;
+		}
+		update_option( Options::OPTION_NAME, $option );
+		$this->mt_plugin = new Plugin();
+		$this->mt_plugin->boot();
+		$this->assertTrue( true );
+		return $this->mt_plugin;
+	}
+
+	/**
+	 * Booted plugin.
+	 *
+	 * @var Plugin|null
+	 */
+	private ?Plugin $mt_plugin = null;
+
+	/**
+	 * Key of the "Create machine translations" post-list action, or ''.
+	 *
+	 * @param string $post_type Post type of the screen.
+	 */
+	private function mt_key( string $post_type = 'post' ): string {
+		$key = array_search( 'Create machine translations', $this->bulk_actions( $post_type ), true );
+		return is_string( $key ) ? $key : '';
+	}
+
+	/**
+	 * Applies the MT bulk action as edit.php does after its nonce check.
+	 *
+	 * @param int[]       $ids       Post IDs.
+	 * @param string      $post_type Post type.
+	 * @param string|null $nonce     Nonce or null for valid; '' for none.
+	 * @param string|null $action    Action key or null for ours.
+	 */
+	private function run_mt( array $ids, string $post_type = 'post', ?string $nonce = null, ?string $action = null ): string {
+		$action = $action ?? $this->mt_key( $post_type );
+		$this->assertNotSame( '', $action, 'The post list offers no "Create machine translations" action.' );
+		$nonce = $nonce ?? wp_create_nonce( 'bulk-posts' );
+		unset( $_REQUEST['_wpnonce'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		if ( '' !== $nonce ) {
+			$_REQUEST['_wpnonce'] = $nonce; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		}
+		return (string) apply_filters( 'handle_bulk_actions-edit-' . $post_type, 'edit.php?post_type=' . $post_type, $action, $ids );
+	}
+
+	/**
+	 * Runs the MT action and swallows wp_die() from a failed nonce.
+	 *
+	 * @param int[]       $ids       Post IDs.
+	 * @param string|null $nonce     Nonce.
+	 * @param string      $post_type Post type.
+	 * @param string|null $action    Action key.
+	 */
+	private function run_mt_or_die( array $ids, ?string $nonce, string $post_type = 'post', ?string $action = null ): ?string {
+		try {
+			return $this->run_mt( $ids, $post_type, $nonce, $action );
+		} catch ( \WPDieException $e ) {
+			unset( $e );
+			return null;
+		}
+	}
+
+	/**
+	 * A redirect query arg.
+	 *
+	 * @param string $location Redirect location.
+	 * @param string $name     Arg name.
+	 */
+	private function mt_arg( string $location, string $name ): ?string {
+		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $args );
+		return isset( $args[ $name ] ) && is_string( $args[ $name ] ) ? $args[ $name ] : null;
+	}
+
+	/**
+	 * Visible text of the MT result notice.
+	 *
+	 * @param string $created Value of cfpll_mt_created.
+	 * @param string $skipped Value of cfpll_mt_skipped.
+	 */
+	private function mt_notice( string $created, string $skipped = '0' ): string {
+		$_GET['cfpll_mt_created'] = $created; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		$_GET['cfpll_mt_skipped'] = $skipped; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		set_current_screen( 'edit-post' );
+		ob_start();
+		do_action( 'admin_notices' );
+		return $this->text( (string) ob_get_clean() );
+	}
+
+	/**
+	 * A standard mocked HTTP response.
+	 *
+	 * @param string $body Body JSON/string.
+	 * @param int    $code Status code.
+	 * @return array<string, mixed>
+	 */
+	private function response( string $body, int $code = 200 ): array {
+		return array(
+			'headers'  => array( 'content-type' => 'application/json' ),
+			'body'     => $body,
+			'response' => array(
+				'code'    => $code,
+				'message' => 200 === $code ? 'OK' : 'Error',
+			),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	}
+
+	/**
+	 * Mocks provider HTTP; the callback receives (url, args) and returns a response array.
+	 *
+	 * @param callable $handler Handler.
+	 */
+	private function mock_http( callable $handler ): void {
+		remove_all_filters( 'pre_http_request' );
+		add_filter(
+			'pre_http_request',
+			function ( $pre, $args, $url ) use ( $handler ) {
+				$this->http[] = array( (string) $url, (array) $args );
+				return $handler( (string) $url, (array) $args );
+			},
+			10,
+			3
+		);
+	}
+
+	/**
+	 * A Google response with one translated text per source field.
+	 *
+	 * @param string[] $translations Translations in request order.
+	 */
+	private function google_response( array $translations ): array {
+		return $this->response(
+			(string) wp_json_encode(
+				array(
+					'data' => array(
+						'translations' => array_map( static fn( string $text ): array => array( 'translatedText' => $text ), $translations ),
+					),
+				)
+			)
+		);
+	}
+
+	/**
+	 * A Gemini response carrying a JSON object in its text part.
+	 *
+	 * @param array<string, string> $fields Fields.
+	 */
+	private function gemini_response( array $fields ): array {
+		return $this->response(
+			(string) wp_json_encode(
+				array(
+					'candidates' => array(
+						array(
+							'content' => array(
+								'parts' => array(
+									array( 'text' => wp_json_encode( $fields ) ),
+								),
+							),
+						),
+					),
+				)
+			)
+		);
+	}
+
+	/**
+	 * Settings, write-only key, sanitization and escaping.
+	 *
+	 * @spec MT-01, MT-02
+	 * @group security
+	 * @group pending
+	 */
+	public function test_mt_settings_store_secret_write_only_and_sanitize(): void {
+		$module = $this->mt_module();
+		update_option( Options::SECRETS_NAME, array( 'keep' => 'other' ), false );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		( new Settings( new Plugin() ) )->register_setting();
+
+		update_option(
+			Options::OPTION_NAME,
+			array(
+				'_tab' => 'mt',
+				'mt'   => array(
+					'provider' => 'gemini',
+					'model'    => 'gemini-test',
+					'api_key'  => 'test-key',
+				),
+			)
+		);
+		$stored = (array) get_option( Options::OPTION_NAME );
+		$this->assertSame(
+			array(
+				'provider' => 'gemini',
+				'model'    => 'gemini-test',
+			),
+			$stored['mt'] ?? null
+		);
+		$this->assertSame(
+			array(
+				'keep' => 'other',
+				'mt'   => 'test-key',
+			),
+			get_option( Options::SECRETS_NAME )
+		);
+		global $wpdb;
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Options::SECRETS_NAME ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertContains( $autoload, array( 'no', 'off' ) );
+
+		// Empty key keeps it; remove checkbox deletes only mt.
+		update_option(
+			Options::OPTION_NAME,
+			array(
+				'_tab' => 'mt',
+				'mt'   => array(
+					'provider' => 'google',
+					'model'    => 'bad model!',
+					'api_key'  => '',
+				),
+			)
+		);
+		$this->assertSame( 'google', ( (array) get_option( Options::OPTION_NAME ) )['mt']['provider'] ?? null );
+		$this->assertSame( 'gemini-2.5-flash', ( (array) get_option( Options::OPTION_NAME ) )['mt']['model'] ?? null );
+		$this->assertSame( 'test-key', ( (array) get_option( Options::SECRETS_NAME ) )['mt'] ?? null );
+		update_option(
+			Options::OPTION_NAME,
+			array(
+				'_tab' => 'mt',
+				'mt'   => array(
+					'provider'       => 'google',
+					'model'          => 'gemini-2.5-flash',
+					'remove_api_key' => '1',
+				),
+			)
+		);
+		$this->assertSame( array( 'keep' => 'other' ), get_option( Options::SECRETS_NAME ) );
+
+		update_option( Options::SECRETS_NAME, array( 'mt' => 'test-key' ), false );
+		ob_start();
+		$module->render_settings( Options::module_settings( $module ), 'cfpll_settings[mt]' );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'type="password"', $html );
+		$this->assertStringNotContainsString( 'value="test-key"', $html );
+		$this->assertStringNotContainsString( 'test-key', $html, 'The saved key is never printed.' );
+
+		ob_start();
+		$module->render_settings(
+			array(
+				'provider' => "a&<>'",
+				'model'    => 'm&<>',
+			),
+			'cfpll_settings[mt]'
+		);
+		$escaped = (string) ob_get_clean();
+		$this->assertStringContainsString( 'a&amp;&lt;&gt;&#039;', $escaped );
+		$this->assertStringContainsString( 'm&amp;&lt;&gt;', $escaped );
+	}
+
+	/**
+	 * The action is offered only with a key, for translated types and users who can create posts.
+	 *
+	 * @spec MT-03
+	 * @group pending
+	 */
+	public function test_mt_action_is_offered_only_with_key_and_capability(): void {
+		$this->boot_mt( true, array(), 'test-key' );
+		$this->assertSame( $this->mt_module()->id(), 'mt' );
+		$this->login();
+		$this->assertNotSame( '', $this->mt_key( 'post' ), 'Control: with a key an administrator sees the action.' );
+		$this->assertSame( '', $this->mt_key( self::$memo ), 'An untranslated post type has no entry.' );
+
+		$this->login( 'subscriber' );
+		$this->assertSame( '', $this->mt_key( 'post' ), 'A user who cannot create posts does not see it.' );
+
+		delete_option( Options::SECRETS_NAME );
+		$this->login();
+		$this->assertSame( '', $this->mt_key( 'post' ), 'Without a key there is no action.' );
+	}
+
+	/**
+	 * Google drafts: translated fields, copy rules, request shape, notice and hook.
+	 *
+	 * @spec MT-04, MT-13
+	 * @group pending
+	 */
+	public function test_google_creates_linked_drafts_and_sends_the_expected_request(): void {
+		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$admin = $this->login();
+		$p     = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => '<p>Warm wool.</p>',
+				'post_excerpt' => 'Soft.',
+			)
+		);
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url );
+				$body = json_decode( (string) ( $args['body'] ?? '' ), true );
+				if ( 'fr' === ( $body['target'] ?? '' ) ) {
+					return $this->google_response( array( 'Laine', '<p>Laine chaude.</p>', 'Douce.' ) );
+				}
+				return $this->google_response( array( 'ऊन', '<p>नरम ऊन।</p>', 'मुलायम।' ) );
+			}
+		);
+
+		$location = $this->run_mt( array( $p ) );
+
+		$this->assertSame( '2', $this->mt_arg( $location, 'cfpll_mt_created' ) );
+		$this->assertSame( '0', $this->mt_arg( $location, 'cfpll_mt_skipped' ) );
+		$group = $this->group_of( $p );
+		$this->assertSame( array( 'en', 'fr', 'ne' ), array_keys( $group ) );
+		foreach (
+			array(
+				'fr' => array( 'Laine', '<p>Laine chaude.</p>', 'Douce.' ),
+				'ne' => array( 'ऊन', '<p>नरम ऊन।</p>', 'मुलायम।' ),
+			) as $lang => $fields
+		) {
+			$new = $this->fresh( $group[ $lang ] );
+			$this->assertSame( 'draft', $new->post_status );
+			$this->assertSame( (string) $admin, (string) $new->post_author );
+			$this->assertSame( '', $new->post_name, 'A draft has no slug.' );
+			$this->assertSame( $lang, pll_get_post_language( $new->ID ) );
+			$this->assertSame( $fields[0], $new->post_title );
+			$this->assertSame( $fields[1], $new->post_content );
+			$this->assertSame( $fields[2], $new->post_excerpt );
+		}
+
+		$this->assertCount( 2, $this->http );
+		$targets = array();
+		foreach ( $this->http as list( $url, $args ) ) {
+			$this->assertSame( 'https://translation.googleapis.com/language/translate/v2', $url );
+			$this->assertStringNotContainsString( 'test-key', $url );
+			$body = json_decode( (string) $args['body'], true );
+			$this->assertSame( 'test-key', $body['key'] );
+			$this->assertSame( 'en', $body['source'] );
+			$this->assertSame( 'html', $body['format'] );
+			$this->assertSame( array( 'Wool', '<p>Warm wool.</p>', 'Soft.' ), $body['q'] );
+			$targets[] = $body['target'];
+		}
+		sort( $targets );
+		$this->assertSame( array( 'fr', 'ne' ), $targets );
+		$this->assertCount( 2, $this->mt_calls );
+		foreach ( $this->mt_calls as $call ) {
+			$this->assertSame( $p, $call[0] );
+			$this->assertSame( 'google', $call[3] );
+			$this->assertSame( $call[2], pll_get_post_language( (int) $call[1] ) );
+		}
+		$this->assertStringContainsString( '2 translations created.', $this->mt_notice( '2', '0' ) );
+	}
+
+	/**
+	 * Gemini provider: fixed endpoint/model, key header, prompt JSON request and draft fields.
+	 *
+	 * @spec MT-05
+	 * @group pending
+	 */
+	public function test_gemini_provider_creates_a_draft_with_its_request_shape(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider' => 'gemini',
+				'model'    => 'gemini-test',
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$p = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => '<p>Warm wool.</p>',
+				'post_excerpt' => 'Soft.',
+			)
+		);
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->gemini_response(
+					array(
+						'title'   => 'Laine',
+						'content' => '<p>Laine chaude.</p>',
+						'excerpt' => 'Douce.',
+					)
+				);
+			}
+		);
+
+		$location = $this->run_mt( array( $p ) );
+
+		$this->assertSame( '2', $this->mt_arg( $location, 'cfpll_mt_created' ), 'fr and ne each get a Gemini draft.' );
+		$this->assertCount( 2, $this->http );
+		foreach ( $this->http as list( $url, $args ) ) {
+			$this->assertSame( 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent', $url );
+			$this->assertStringNotContainsString( 'test-key', $url );
+			$headers = array_change_key_case( (array) ( $args['headers'] ?? array() ), CASE_LOWER );
+			$this->assertSame( 'test-key', $headers['x-goog-api-key'] ?? null );
+			$body = json_decode( (string) $args['body'], true );
+			$this->assertSame( 'application/json', $body['generationConfig']['responseMimeType'] ?? null );
+			$prompt = (string) ( $body['contents'][0]['parts'][0]['text'] ?? '' );
+			$this->assertStringContainsString( 'Wool', $prompt );
+			$this->assertStringContainsString( 'Warm wool.', $prompt );
+			$this->assertStringContainsString( 'title', $prompt );
+			$this->assertStringContainsString( 'content', $prompt );
+			$this->assertStringContainsString( 'excerpt', $prompt );
+		}
+		$group = $this->group_of( $p );
+		$this->assertSame( 'Laine', $this->fresh( $group['fr'] )->post_title );
+		$this->assertSame( '<p>Laine chaude.</p>', $this->fresh( $group['fr'] )->post_content );
+		$this->assertSame( 'Douce.', $this->fresh( $group['fr'] )->post_excerpt );
+	}
+
+	/**
+	 * Existing translations are untouched, complete posts are not skipped, and a non-default source works.
+	 *
+	 * @spec MT-06
+	 * @group pending
+	 */
+	public function test_existing_complete_and_non_default_sources(): void {
+		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$p    = $this->make_post( 'en' );
+		$p_fr = $this->translate_post( $p, 'fr' );
+		$done = $this->make_post( 'en' );
+		$this->translate_post( $done, 'fr' );
+		$this->translate_post( $done, 'ne' );
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->google_response( array( 'Traduit', 'Tradbie', 'Tradciu' ) );
+			}
+		);
+
+		$location = $this->run_mt( array( $p, $done ) );
+
+		$this->assertSame( '1', $this->mt_arg( $location, 'cfpll_mt_created' ), 'Only the missing ne translation of p is created.' );
+		$this->assertSame( '0', $this->mt_arg( $location, 'cfpll_mt_skipped' ), 'A complete post is not skipped.' );
+		$this->assertSame( $p_fr, $this->group_of( $p )['fr'], 'The existing fr translation is untouched.' );
+		$this->assertCount( 1, $this->http, 'Only p->ne calls the provider.' );
+		$body = json_decode( (string) $this->http[0][1]['body'], true );
+		$this->assertSame( 'ne', $body['target'] );
+
+		$this->http = array();
+		$fr         = $this->make_post( 'fr', array( 'post_title' => 'Laine' ) );
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url );
+				$body = json_decode( (string) $args['body'], true );
+				return $this->google_response( array( 'Wool ' . $body['target'], 'C', 'E' ) );
+			}
+		);
+		$this->run_mt( array( $fr ) );
+		$this->assertCount( 2, $this->http );
+		foreach ( $this->http as list( $url, $args ) ) {
+			unset( $url );
+			$body = json_decode( (string) $args['body'], true );
+			$this->assertSame( 'fr', $body['source'], 'The selected post language is the source.' );
+		}
+		$this->assertSame( array( 'en', 'fr', 'ne' ), array_keys( $this->group_of( $fr ) ) );
+	}
+
+	/**
+	 * Empty fields stay empty; failed provider responses create no partial draft.
+	 *
+	 * @spec MT-07, MT-08
+	 * @group pending
+	 */
+	public function test_empty_fields_and_provider_failures(): void {
+		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$p = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => '<p>Warm wool.</p>',
+				'post_excerpt' => '',
+			)
+		);
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url );
+				$body = json_decode( (string) $args['body'], true );
+				if ( 'fr' === $body['target'] ) {
+					return $this->google_response( array( 'Laine', '<p>Laine chaude.</p>' ) );
+				}
+				if ( 'ne' === $body['target'] ) {
+					return $this->response( '{"error":"no"}', 500 );
+				}
+				return $this->google_response( array( 'Only one', 'translation' ) );
+			}
+		);
+
+		$location = $this->run_mt( array( $p ) );
+		$this->assertSame( '1', $this->mt_arg( $location, 'cfpll_mt_created' ), 'fr succeeds with two fields.' );
+		$this->assertSame( '1', $this->mt_arg( $location, 'cfpll_mt_skipped' ), 'ne fails.' );
+		$group = $this->group_of( $p );
+		$this->assertArrayHasKey( 'fr', $group );
+		$this->assertArrayNotHasKey( 'ne', $group );
+		$this->assertSame( '', $this->fresh( $group['fr'] )->post_excerpt );
+		$body = json_decode( (string) $this->http[0][1]['body'], true );
+		$this->assertSame( array( 'Wool', '<p>Warm wool.</p>' ), $body['q'], 'Only non-empty fields are sent.' );
+
+		// A response with the wrong number of fields creates no translation and no partial post.
+		$second     = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Second',
+				'post_content' => '<p>Content.</p>',
+				'post_excerpt' => 'Excerpt.',
+			)
+		);
+		$this->http = array();
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->response( '{"data":{"translations":[{"translatedText":"One"}]}}' );
+			}
+		);
+		$before = $this->count_posts_of( 'post' );
+		$failed = $this->run_mt( array( $second ) );
+		$this->assertSame( '0', $this->mt_arg( $failed, 'cfpll_mt_created' ) );
+		$this->assertSame( '1', $this->mt_arg( $failed, 'cfpll_mt_skipped' ) );
+		$this->assertSame( $before, $this->count_posts_of( 'post' ), 'No auto-draft or partial post remains.' );
+		$this->assertSame( array( 'en' => $second ), $this->group_of( $second ) );
+
+		// WP_Error, malformed JSON and Gemini invalid JSON take the same failure path.
+		foreach (
+			array(
+				'wp error' => static fn() => new \WP_Error( 'http', 'down' ),
+				'bad json' => fn() => $this->response( 'not json' ),
+			) as $label => $make
+		) {
+			$this->http = array();
+			add_filter(
+				'pre_http_request',
+				function ( $pre, $args, $url ) use ( $make ) {
+					unset( $args, $url );
+					return $make();
+				},
+				10,
+				3
+			);
+			$post = $this->make_post(
+				'en',
+				array(
+					'post_title'   => 'Failure ' . $label,
+					'post_content' => 'C',
+					'post_excerpt' => 'E',
+				)
+			);
+			$loc  = $this->run_mt( array( $post ) );
+			$this->assertSame( '0', $this->mt_arg( $loc, 'cfpll_mt_created' ), $label );
+			remove_all_filters( 'pre_http_request' );
+		}
+	}
+
+	/**
+	 * Action nonce, capability, post guards and no key: no post and no provider request.
+	 *
+	 * @spec MT-09
+	 * @group security
+	 * @group pending
+	 */
+	public function test_mt_action_security_guards(): void {
+		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$key = $this->mt_key( 'post' );
+		$this->assertNotSame( '', $key, 'Control: the action is offered.' );
+		$ok = $this->make_post( 'en' );
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->google_response( array( 'T', 'C', 'E' ) );
+			}
+		);
+		$this->run_mt( array( $ok ) );
+		$this->assertSame( '2', $this->mt_arg( (string) $this->run_mt( array( $this->make_post( 'en' ) ) ), 'cfpll_mt_created' ), 'One post has two translations.' );
+
+		$before     = $this->count_posts_of( 'post' );
+		$this->http = array();
+		$bad        = $this->make_post( 'en' );
+		$this->run_mt_or_die( array( $bad ), 'not-a-nonce' );
+		$this->run_mt_or_die( array( $bad ), '' );
+		$this->assertSame( $before, $this->count_posts_of( 'post' ) );
+
+		$this->login( 'subscriber' );
+		$this->run_mt_or_die( array( $bad ), null, 'post', $key );
+		$this->assertSame( $before, $this->count_posts_of( 'post' ) );
+
+		$this->login( 'administrator' );
+		$trash = $this->make_post( 'en', array( 'post_status' => 'trash' ) );
+		$auto  = $this->make_post( 'en', array( 'post_status' => 'auto-draft' ) );
+		$page  = $this->make_post( 'en', array( 'post_type' => 'page' ) );
+		$loc   = $this->run_mt( array( $trash, $auto, $page, 0, 999999 ) );
+		$this->assertSame( '0', $this->mt_arg( $loc, 'cfpll_mt_created' ) );
+		$this->assertSame( array(), $this->http, 'No HTTP request for refused posts.' );
+
+		// Other action key is ignored.
+		$other = $this->make_post( 'en' );
+		$res   = $this->run_mt( array( $other ), 'post', null, 'trash' );
+		$this->assertSame( 'edit.php?post_type=post', $res );
+		$this->assertSame( array( 'en' => $other ), $this->group_of( $other ) );
+
+		// No key: a forged request makes no HTTP call and creates nothing.
+		delete_option( Options::SECRETS_NAME );
+		$nokey      = $this->make_post( 'en' );
+		$before_key = $this->count_posts_of( 'post' );
+		$this->run_mt( array( $nokey ), 'post', null, $key );
+		$this->assertSame( $before_key, $this->count_posts_of( 'post' ) );
+		$this->assertSame( array(), $this->http );
+	}
+
+	/**
+	 * The key goes only to the fixed provider endpoint and is never printed in notices or posts.
+	 *
+	 * @spec MT-10
+	 * @group security
+	 * @group pending
+	 */
+	public function test_mt_key_is_only_sent_to_the_fixed_provider_request(): void {
+		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$p = $this->make_post( 'en' );
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->response( '{"error":"bad key test-key"}', 500 );
+			}
+		);
+		$this->run_mt( array( $p ) );
+		$this->assertCount( 2, $this->http );
+		foreach ( $this->http as list( $url, $args ) ) {
+			$this->assertSame( 'https://translation.googleapis.com/language/translate/v2', $url );
+			$this->assertStringNotContainsString( 'test-key', $url );
+			$this->assertStringContainsString( 'test-key', (string) $args['body'], 'The key travels in the body of the fixed endpoint.' );
+		}
+		$notice = $this->mt_notice( '0', '1' );
+		$this->assertStringNotContainsString( 'test-key', $notice );
+		$this->assertStringNotContainsString( 'bad key', $notice );
+		$this->assertSame( array( 'en' => $p ), $this->group_of( $p ) );
+	}
+
+	/**
+	 * Limit, notice wording and removable args.
+	 *
+	 * @spec MT-11
+	 * @group pending
+	 */
+	public function test_mt_limit_notice_and_removable_args(): void {
+		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$ids = array();
+		for ( $i = 0; $i < 11; $i++ ) {
+			$ids[] = $this->make_post( 'en', array( 'post_title' => 'Limit ' . $i ) );
+		}
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->google_response( array( 'T', 'C', 'E' ) );
+			}
+		);
+
+		$loc = $this->run_mt( $ids );
+
+		$this->assertSame( '20', $this->mt_arg( $loc, 'cfpll_mt_created' ), 'The first 10 posts get two drafts each.' );
+		$this->assertSame( '1', $this->mt_arg( $loc, 'cfpll_mt_skipped' ) );
+		$this->assertSame( array( 'en' => $ids[10] ), $this->group_of( $ids[10] ) );
+		$this->assertContains( 'cfpll_mt_created', wp_removable_query_args() );
+		$this->assertContains( 'cfpll_mt_skipped', wp_removable_query_args() );
+		$notice = $this->mt_notice( '3', '1' );
+		$this->assertStringContainsString( '3 translations created.', $notice );
+		$this->assertStringContainsString( '1 post was skipped.', $notice );
+		$this->assertStringContainsString( 'No translations were missing.', $this->mt_notice( '0' ) );
+		$this->assertStringContainsString( '1 translation created.', $this->mt_notice( '1' ) );
+	}
+
+	/**
+	 * Off by default and held back by Pro.
+	 *
+	 * @spec MT-12
+	 * @group coexistence
+	 * @group pending
+	 */
+	public function test_mt_coexistence_off_by_default_and_pro(): void {
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$builtin = array_values( array_filter( \CompanionForPolylang\Modules\Registry::builtin(), static fn( $m ) => 'mt' === $m->id() ) );
+		$this->assertCount( 1, $builtin );
+		$this->assertTrue( $builtin[0]->overlaps_pro() );
+
+		delete_option( Options::OPTION_NAME );
+		$off = new Plugin();
+		$off->boot();
+		$this->assertNotContains( 'mt', $off->registry()->booted(), 'Off by default.' );
+		$this->login();
+		$this->assertSame( '', $this->mt_key( 'post' ), 'With the module off there is no action.' );
+
+		$pro = new Plugin();
+		$this->assertNotContains( 'mt', $pro->registry()->boot( array( 'mt' => true ), Dependency::PRO_ACTIVE, $pro->adapter() ), 'Held back while Pro is active.' );
+
+		$this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
+		$this->login();
+		$this->assertNotSame( '', $this->mt_key( 'post' ), 'Control: on with a key, the action exists.' );
+	}
+
+	/**
+	 * No HTTP request or module query on ordinary requests; the secret is not autoloaded.
+	 *
+	 * @spec MT-14
+	 * @group performance
+	 * @group pending
+	 */
+	public function test_mt_cost_and_secret_autoload(): void {
+		$plugin = $this->boot_mt( true, array( 'provider' => 'google' ), 'test-key' );
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->assertContains( 'mt', $plugin->registry()->booted() );
+		global $wpdb;
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Options::SECRETS_NAME ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertContains( $autoload, array( 'no', 'off' ) );
+
+		$p = $this->make_post( 'en' );
+		$this->login();
+		$this->http = array();
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->google_response( array( 'T', 'C', 'E' ) );
+			}
+		);
+
+		$queries = $this->our_queries(
+			function () use ( $p ): void {
+				$this->front_end_request( $p );
+				set_current_screen( 'edit-post' );
+				do_action( 'load-edit.php' );
+				apply_filters( 'bulk_actions-edit-post', array() );
+			}
+		);
+
+		$this->assertSame( array(), $queries, 'Ordinary requests add no module query.' );
+		$this->assertSame( array(), $this->http, 'Ordinary requests make no provider request.' );
+	}
+}
