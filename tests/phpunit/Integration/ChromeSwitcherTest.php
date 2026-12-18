@@ -164,7 +164,6 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 	 * pll_the_languages( [ 'raw' => true ] ), locales, current item, dictionary label and fallback name.
 	 *
 	 * @spec CHROME-08
-	 * @group pending
 	 */
 	public function test_shortcode_and_block_render_the_same_switcher_with_dictionary_labels_and_fallback(): void {
 		$this->front_end();
@@ -213,7 +212,6 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-06 CHROME-08
 	 * @group security
-	 * @group pending
 	 */
 	public function test_switcher_labels_are_escaped(): void {
 		$this->front_end();
@@ -258,7 +256,6 @@ class ChromeSwitcherTest extends WP_UnitTestCase {
 	 *
 	 * @spec CHROME-09
 	 * @group performance
-	 * @group pending
 	 */
 	public function test_the_switcher_reads_no_dictionary_in_the_default_language(): void {
 		$reads = 0;
