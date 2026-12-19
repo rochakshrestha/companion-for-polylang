@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-19T02:12:20+00:00\n"
-"Project-Id-Version: Companion for Polylang 1.6.0\n"
+"POT-Creation-Date: 2026-12-19T08:35:26+00:00\n"
+"Project-Id-Version: Companion for Polylang 1.6.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -68,147 +68,151 @@ msgid "Companion"
 msgstr ""
 
 #: src/Admin/Settings.php:165
-#: src/Admin/Settings.php:384
+#: src/Admin/Settings.php:385
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/Settings.php:188
+#: src/Admin/Settings.php:184
+msgid "Extra features for free Polylang: translated slugs, content duplication, field sync, media, SEO and more."
+msgstr ""
+
+#: src/Admin/Settings.php:200
 msgid "Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang."
 msgstr ""
 
-#: src/Admin/Settings.php:191
+#: src/Admin/Settings.php:203
 msgid "Official Polylang documentation"
 msgstr ""
 
-#: src/Admin/Settings.php:193
+#: src/Admin/Settings.php:205
 msgid "For official premium support and advanced features, see Polylang Pro"
 msgstr ""
 
-#: src/Admin/Settings.php:218
-#: src/Admin/Settings.php:314
+#: src/Admin/Settings.php:219
+#: src/Admin/Settings.php:315
 msgid "Modules"
 msgstr ""
 
 #. translators: %s: module title.
-#: src/Admin/Settings.php:223
+#: src/Admin/Settings.php:224
 #, php-format
 msgid "%s (off)"
 msgstr ""
 
-#: src/Admin/Settings.php:228
+#: src/Admin/Settings.php:229
 msgid "Companion settings"
 msgstr ""
 
-#: src/Admin/Settings.php:249
+#: src/Admin/Settings.php:250
 msgid "Content and fields"
 msgstr ""
 
-#: src/Admin/Settings.php:250
+#: src/Admin/Settings.php:251
 msgid "Translation"
 msgstr ""
 
-#: src/Admin/Settings.php:251
+#: src/Admin/Settings.php:252
 msgid "SEO and status"
 msgstr ""
 
-#: src/Admin/Settings.php:252
+#: src/Admin/Settings.php:253
 msgid "Import and export"
 msgstr ""
 
-#: src/Admin/Settings.php:253
+#: src/Admin/Settings.php:254
 msgid "Other"
 msgstr ""
 
-#: src/Admin/Settings.php:288
+#: src/Admin/Settings.php:289
 msgid "Save Changes"
 msgstr ""
 
-#: src/Admin/Settings.php:289
+#: src/Admin/Settings.php:290
 msgid "Unsaved changes"
 msgstr ""
 
 #. translators: 1: modules on, 2: total modules.
-#: src/Admin/Settings.php:324
-#: src/Admin/Settings.php:329
-#: src/Admin/Settings.php:498
-#: src/Admin/Settings.php:503
+#: src/Admin/Settings.php:325
+#: src/Admin/Settings.php:330
+#: src/Admin/Settings.php:499
+#: src/Admin/Settings.php:504
 #, php-format
 msgid "%1$d of %2$d modules on."
 msgstr ""
 
-#: src/Admin/Settings.php:339
+#: src/Admin/Settings.php:340
 msgid "No modules are available yet."
 msgstr ""
 
-#: src/Admin/Settings.php:343
+#: src/Admin/Settings.php:344
 msgid "Filter modules"
 msgstr ""
 
-#: src/Admin/Settings.php:344
+#: src/Admin/Settings.php:345
 msgid "Search modules…"
 msgstr ""
 
-#: src/Admin/Settings.php:347
+#: src/Admin/Settings.php:348
 msgid "Module category"
 msgstr ""
 
-#: src/Admin/Settings.php:349
+#: src/Admin/Settings.php:350
 msgid "All modules"
 msgstr ""
 
-#: src/Admin/Settings.php:356
-#: src/Admin/Settings.php:376
+#: src/Admin/Settings.php:357
+#: src/Admin/Settings.php:377
 msgid "On"
 msgstr ""
 
-#: src/Admin/Settings.php:356
-#: src/Admin/Settings.php:376
+#: src/Admin/Settings.php:357
+#: src/Admin/Settings.php:377
 msgid "Off"
 msgstr ""
 
-#: src/Admin/Settings.php:381
+#: src/Admin/Settings.php:382
 msgid "Off while Polylang Pro is active."
 msgstr ""
 
-#: src/Admin/Settings.php:390
+#: src/Admin/Settings.php:391
 msgid "No modules match your filters."
 msgstr ""
 
-#: src/Admin/Settings.php:406
+#: src/Admin/Settings.php:407
 msgid "This module is off while Polylang Pro is active, because Polylang Pro has a similar feature. Its settings are kept."
 msgstr ""
 
-#: src/Admin/Settings.php:408
+#: src/Admin/Settings.php:409
 msgid "This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab."
 msgstr ""
 
-#: src/Admin/Settings.php:467
+#: src/Admin/Settings.php:468
 msgid "At a glance"
 msgstr ""
 
-#: src/Admin/Settings.php:469
+#: src/Admin/Settings.php:470
 msgid "Open Translation status"
 msgstr ""
 
 #. translators: %s: Polylang version.
-#: src/Admin/Settings.php:479
+#: src/Admin/Settings.php:480
 #, php-format
 msgid "Polylang: active, version %s."
 msgstr ""
 
-#: src/Admin/Settings.php:482
+#: src/Admin/Settings.php:483
 msgid "Polylang: active."
 msgstr ""
 
 #. translators: %d: number of languages.
-#: src/Admin/Settings.php:491
+#: src/Admin/Settings.php:492
 #, php-format
 msgid "%d language."
 msgid_plural "%d languages."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/Settings.php:512
+#: src/Admin/Settings.php:513
 msgid "Some modules are switched off while Polylang Pro is active."
 msgstr ""
 
@@ -460,375 +464,468 @@ msgstr ""
 msgid "Fills a new translation with the title, content and excerpt of the original, with images and links pointing to their translations."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:35
+#: src/Modules/Health/Audit.php:37
 #: src/Modules/Health/Report.php:59
 msgid "Language alternate links (hreflang)"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:36
-msgid "One valid hreflang set per page, each page listing itself, links absolute and on this site, every alternate linking back, and no duplicate x-default."
+#: src/Modules/Health/Audit.php:38
+msgid "Translations link to each other and every page lists itself."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:39
+#: src/Modules/Health/Audit.php:41
 msgid "Canonical URLs"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:40
-msgid "Each page's canonical points to itself, not to another language or another address."
+#: src/Modules/Health/Audit.php:42
+msgid "Each page points to itself as the main URL."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:43
+#: src/Modules/Health/Audit.php:45
 msgid "Page language"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:44
-msgid "Each page's HTML lang attribute matches the language it belongs to."
+#: src/Modules/Health/Audit.php:46
+msgid "The page language matches the language it belongs to."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:47
+#: src/Modules/Health/Audit.php:49
 msgid "Translated URLs open in their language"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:48
-msgid "Every sampled URL answers 200 in its own language without a redirect, an error or a failed fetch."
+#: src/Modules/Health/Audit.php:50
+msgid "Each translated URL opens normally without redirecting."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:51
+#: src/Modules/Health/Audit.php:53
 msgid "Indexability"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:52
-msgid "No sampled page or hreflang target asks search engines not to index it."
+#: src/Modules/Health/Audit.php:54
+msgid "No sampled page is hidden from search engines."
 msgstr ""
 
 #. translators: %s: error message.
-#: src/Modules/Health/Audit.php:187
+#: src/Modules/Health/Audit.php:189
 #: src/Modules/Health/Report.php:400
 #, php-format
 msgid "This page could not be checked: %s"
 msgstr ""
 
 #. translators: %d: HTTP status code.
-#: src/Modules/Health/Audit.php:192
+#: src/Modules/Health/Audit.php:194
 #: src/Modules/Health/Report.php:405
 #, php-format
 msgid "This page could not be checked: the server answered with an error (HTTP %d)."
 msgstr ""
 
 #. translators: 1: language name, 2: URL.
-#: src/Modules/Health/Audit.php:202
+#: src/Modules/Health/Audit.php:204
 #, php-format
 msgid "This %1$s page redirects to another address (%2$s), so search engines may not index it."
 msgstr ""
 
 #. translators: 1: language name, 2: URL.
-#: src/Modules/Health/Audit.php:203
+#: src/Modules/Health/Audit.php:205
 #: src/Modules/Health/Report.php:732
 msgid "This page redirects to another address, so links and alternate links to it lead to a redirect."
 msgstr ""
 
 #. translators: %d: HTTP status code.
-#: src/Modules/Health/Audit.php:210
+#: src/Modules/Health/Audit.php:212
 #: src/Modules/Health/Report.php:643
 #, php-format
 msgid "This page returns an error (HTTP %d), so search engines may not index it."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Health/Audit.php:222
+#: src/Modules/Health/Audit.php:224
 #: src/Modules/Health/Report.php:679
 #, php-format
 msgid "The canonical of this page points to another address (%s), so search engines may drop this page."
 msgstr ""
 
 #. translators: 1: language name of the page, 2: the language the page declares.
-#: src/Modules/Health/Audit.php:234
+#: src/Modules/Health/Audit.php:236
 #: src/Modules/Health/Report.php:701
 #, php-format
 msgid "This page is %1$s but declares %2$s in its lang attribute."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:244
+#: src/Modules/Health/Audit.php:246
 msgid "This page asks search engines not to index it."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Health/Audit.php:252
+#: src/Modules/Health/Audit.php:254
 #: src/Modules/Health/Report.php:574
 #, php-format
 msgid "The hreflang link to %s goes to a page that asks search engines not to index it."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:385
+#: src/Modules/Health/Audit.php:422
 msgid "Multilingual SEO audit"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:387
-msgid "Add a second language to run the multilingual SEO audit."
+#: src/Modules/Health/Audit.php:424
+msgid "Only reads your pages. Changes nothing."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:390
-msgid "The SEO audit finished."
+#: src/Modules/Health/Audit.php:424
+msgid "Read-only"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:396
-msgid "Run SEO audit"
-msgstr ""
-
-#: src/Modules/Health/Audit.php:397
-msgid "Open Site Health"
-msgstr ""
-
-#: src/Modules/Health/Audit.php:404
-msgid "Configuration summary"
-msgstr ""
-
-#: src/Modules/Health/Audit.php:420
-msgid "No SEO audit has been run yet."
-msgstr ""
-
-#: src/Modules/Health/Audit.php:421
-msgid "The audit fetches a sample of your pages as a logged-out visitor and checks hreflang links, canonical URLs, page languages, same-language URLs and indexability. It only reads your site."
+#: src/Modules/Health/Audit.php:425
+msgid "Checks how search engines see your translated pages."
 msgstr ""
 
 #: src/Modules/Health/Audit.php:428
+msgid "Add a second language to run the multilingual SEO audit."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:431
+msgid "The SEO audit finished."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:433
+msgid "The SEO audit ran but its results could not be saved. Please try again."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:439
+msgid "Reads a sample of pages as a visitor. Changes nothing."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:439
+msgid "Run SEO audit"
+msgstr ""
+
+#: src/Modules/Health/Audit.php:440
+msgid "View the same checks in Site Health."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:440
+msgid "Open Site Health"
+msgstr ""
+
+#: src/Modules/Health/Audit.php:449
+msgid "Configuration summary"
+msgstr ""
+
+#: src/Modules/Health/Audit.php:450
+msgid "Current settings. Not changed by the audit."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:466
+msgid "No SEO audit has been run yet."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:467
+msgid "Click Run SEO audit to check a sample of your pages."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:474
 msgid "Multilingual SEO ready"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:429
+#: src/Modules/Health/Audit.php:475
 msgid "SEO improvements recommended"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:430
+#: src/Modules/Health/Audit.php:476
 #: src/Modules/Health/Report.php:79
 msgid "Some pages could not be checked"
 msgstr ""
 
+#: src/Modules/Health/Audit.php:479
+msgid "No action needed."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:480
+msgid "Fix the items marked Needs attention, then run again."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:481
+msgid "Some pages could not be loaded. Check loopback requests, then run again."
+msgstr ""
+
 #. translators: 1: languages, 2: pages, 3: checks passed, 4: checks total, 5: date and time.
-#: src/Modules/Health/Audit.php:448
+#: src/Modules/Health/Audit.php:499
 #, php-format
 msgid "Languages: %1$d. Pages checked: %2$d. Checks passed: %3$d of %4$d. Last run: %5$s."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:453
+#: src/Modules/Health/Audit.php:504
 msgid "unknown"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:465
+#: src/Modules/Health/Audit.php:517
+msgid "What the audit checks"
+msgstr ""
+
+#: src/Modules/Health/Audit.php:533
 msgid "SEO checks"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:470
+#: src/Modules/Health/Audit.php:538
 msgid "Passed"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:470
-#: src/Modules/Health/Audit.php:539
-#: src/Modules/Health/Audit.php:601
+#: src/Modules/Health/Audit.php:538
+#: src/Modules/Health/Audit.php:625
+#: src/Modules/Health/Audit.php:687
 msgid "Needs attention"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:470
-#: src/Modules/Health/Audit.php:516
+#: src/Modules/Health/Audit.php:538
+#: src/Modules/Health/Audit.php:602
 msgid "Not checked"
 msgstr ""
 
 #. translators: %d: issues.
-#: src/Modules/Health/Audit.php:482
-#: src/Modules/Health/Audit.php:554
+#: src/Modules/Health/Audit.php:553
+#: src/Modules/Health/Audit.php:640
 #, php-format
 msgid "%d issue"
 msgid_plural "%d issues"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Modules/Health/Audit.php:487
+#: src/Modules/Health/Audit.php:558
 msgid "View URLs and issues"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:499
+#: src/Modules/Health/Audit.php:571
+msgid "Read-only check. No issues found."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:574
+msgid "Read-only check. Issues found; see the URLs below."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:576
+msgid "Read-only check. A page could not be loaded."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:585
 msgid "By language"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:515
+#: src/Modules/Health/Audit.php:601
 msgid "No pages checked"
 msgstr ""
 
 #. translators: 1: passed checks, 2: total checks.
-#: src/Modules/Health/Audit.php:535
+#: src/Modules/Health/Audit.php:621
 #, php-format
 msgid "%1$d of %2$d checks passed"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:539
-#: src/Modules/Health/Audit.php:601
+#: src/Modules/Health/Audit.php:625
+#: src/Modules/Health/Audit.php:687
 msgid "Could not check"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:539
-#: src/Modules/Health/Audit.php:601
+#: src/Modules/Health/Audit.php:625
+#: src/Modules/Health/Audit.php:687
 msgid "OK"
 msgstr ""
 
 #. translators: %s: language name.
-#: src/Modules/Health/Audit.php:546
+#: src/Modules/Health/Audit.php:632
 #, php-format
 msgid "%s — default language"
 msgstr ""
 
 #. translators: %d: pages checked.
-#: src/Modules/Health/Audit.php:552
+#: src/Modules/Health/Audit.php:638
 #, php-format
 msgid "%d page checked"
 msgid_plural "%d pages checked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Modules/Health/Audit.php:578
+#: src/Modules/Health/Audit.php:640
+msgid "Read-only. OK = no issues; Needs attention = issues found; Could not check = page failed to load."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:664
 msgid "URLs checked"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:586
+#: src/Modules/Health/Audit.php:672
 msgid "Each URL fetched during the last SEO audit, with its language, status and issues."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:588
+#: src/Modules/Health/Audit.php:674
 #: src/Modules/Status/StatusPage.php:240
 msgid "Language"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:589
+#: src/Modules/Health/Audit.php:675
 msgid "URL"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:590
+#: src/Modules/Health/Audit.php:676
 msgid "HTTP"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:591
+#: src/Modules/Health/Audit.php:677
 msgid "HTML lang"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:592
+#: src/Modules/Health/Audit.php:678
 msgid "Canonical"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:593
+#: src/Modules/Health/Audit.php:679
 msgid "Hreflang set"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:594
-msgid "Status and issues"
+#: src/Modules/Health/Audit.php:680
+#: src/Modules/Health/Audit.php:782
+#: src/Modules/Status/StatusPage.php:240
+msgid "Status"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:611
-#: src/Modules/Health/Audit.php:612
-#: src/Modules/Health/Audit.php:613
+#: src/Modules/Health/Audit.php:697
+#: src/Modules/Health/Audit.php:698
+#: src/Modules/Health/Audit.php:699
 #: src/Modules/Slug/SlugModule.php:269
 msgid "None"
 msgstr ""
 
 #. translators: %d: hreflang links.
-#: src/Modules/Health/Audit.php:613
+#: src/Modules/Health/Audit.php:699
 #, php-format
 msgid "%d link"
 msgid_plural "%d links"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Modules/Health/Audit.php:650
+#: src/Modules/Health/Audit.php:740
 msgid "Language from content"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:651
+#: src/Modules/Health/Audit.php:741
 msgid "Directory"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:652
+#: src/Modules/Health/Audit.php:742
 msgid "Subdomain"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:653
+#: src/Modules/Health/Audit.php:743
 msgid "Domain"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:668
+#: src/Modules/Health/Audit.php:758
 msgid "Yoast SEO — compatible"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:668
+#: src/Modules/Health/Audit.php:758
 msgid "Rank Math — compatible"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:668
+#: src/Modules/Health/Audit.php:758
 msgid "No supported SEO plugin detected"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:671
+#: src/Modules/Health/Audit.php:761
 msgid "WordPress core sitemaps enabled"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:673
+#: src/Modules/Health/Audit.php:763
 msgid "Handled by your SEO plugin"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:674
+#: src/Modules/Health/Audit.php:764
 msgid "Sitemaps disabled"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:676
+#: src/Modules/Health/Audit.php:766
 msgid "Polylang URL mode"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:676
+#: src/Modules/Health/Audit.php:766
 msgid "Unknown"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:677
+#: src/Modules/Health/Audit.php:766
+msgid "How Polylang puts the language in your URLs."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:767
 #: src/Modules/Slug/SlugModule.php:39
 msgid "Translated URL slugs"
 msgstr ""
 
 #. translators: %d: custom bases.
-#: src/Modules/Health/Audit.php:677
+#: src/Modules/Health/Audit.php:767
 #, php-format
 msgid "On — %d custom bases"
 msgstr ""
 
 #. translators: %d: custom bases.
-#: src/Modules/Health/Audit.php:677
+#: src/Modules/Health/Audit.php:767
 msgid "Off — standard Polylang URLs"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:680
+#: src/Modules/Health/Audit.php:767
+msgid "Whether translated slugs are on and how many custom bases are set."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:770
 #: src/Modules/Slug/SlugModule.php:272
 #: src/Modules/Slug/SlugModule.php:274
 msgid "hreflang x-default"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:682
+#: src/Modules/Health/Audit.php:770
+msgid "Which URL is used as x-default in hreflang links."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:772
 msgid "SEO plugin compatibility"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:683
+#: src/Modules/Health/Audit.php:772
+msgid "Whether Yoast SEO or Rank Math is active."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:773
 msgid "Sitemaps"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:687
+#: src/Modules/Health/Audit.php:773
+msgid "Whether WordPress or your SEO plugin provides sitemaps."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:775
+msgid "OK = good. Info = for reference. Needs attention = review this setting."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:778
 msgid "Read-only summary of the site configuration used for multilingual SEO."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:689
+#: src/Modules/Health/Audit.php:780
 msgid "Setting"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:690
+#: src/Modules/Health/Audit.php:781
 msgid "Value"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:691
-#: src/Modules/Status/StatusPage.php:240
-msgid "Status"
+#: src/Modules/Health/Audit.php:786
+msgid "Configured as expected."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:786
+msgid "Review this setting."
+msgstr ""
+
+#: src/Modules/Health/Audit.php:786
+msgid "For reference only."
 msgstr ""
 
 #: src/Modules/Health/HealthModule.php:50
@@ -839,22 +936,22 @@ msgstr ""
 msgid "Adds two tests to Tools → Site Health that fetch a sample of your pages and report hreflang, canonical and page-language problems. It only reads your pages."
 msgstr ""
 
-#: src/Modules/Health/HealthModule.php:180
+#: src/Modules/Health/HealthModule.php:181
 msgid "Sorry, you are not allowed to run the multilingual check."
 msgstr ""
 
-#: src/Modules/Health/HealthModule.php:201
-#: src/Modules/Health/HealthModule.php:202
+#: src/Modules/Health/HealthModule.php:203
+#: src/Modules/Health/HealthModule.php:204
 msgid "SEO audit"
 msgstr ""
 
-#: src/Modules/Health/HealthModule.php:214
+#: src/Modules/Health/HealthModule.php:216
 #: src/Modules/Status/StatusModule.php:91
 #: src/Modules/Tpi/BundleScreen.php:339
 msgid "Sorry, you are not allowed to access this page."
 msgstr ""
 
-#: src/Modules/Health/HealthModule.php:225
+#: src/Modules/Health/HealthModule.php:227
 msgid "Sorry, you are not allowed to run the SEO audit."
 msgstr ""
 

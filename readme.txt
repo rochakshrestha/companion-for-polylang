@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,6 +106,12 @@ The distributed zip contains readable PHP source and needs no build step. Develo
 7. Translation exchange (XLIFF): export and import forms.
 
 == Changelog ==
+
+= 1.6.1 =
+* Fixed: SEO audit results now persist reliably after running the audit, including a fallback for sites where transients are cleared early, and a clear notice if results cannot be saved.
+* Improved: SEO audit page has plain-language guidance, hover help, a read-only badge and a clearer status key.
+* Improved: SEO audit URL table shows status in a compact column and moves issues to a full-width row beneath each affected URL.
+* Improved: Companion settings page keeps the disclaimer at the bottom, leads with a short plugin tagline at the top, and the Save Changes bar scrolls with the page.
 
 = 1.6.0 =
 * Improved: Modern admin interface across the Companion settings, module tabs, SEO audit, Translation status, Translation exchange and TranslatePress bundle screens: card layouts, module search and category filters, live on/off state and counts, save bar with an unsaved-changes notice, clearer empty states, status pills and responsive tables.
