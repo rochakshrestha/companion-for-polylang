@@ -210,16 +210,26 @@ final class Settings {
 	}
 
 	/**
-	 * Tab links: Modules first, then one per module with settings, in registry order.
+	 * Tab links: Modules first, then one per enabled module with settings, in registry order.
+	 * An off or held-back module's tab still appears as the active tab while it is viewed from its
+	 * module card's Settings link.
 	 *
 	 * @param string $current Current tab.
 	 */
 	private function render_tab_links( string $current ): void {
-		$base = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
-		$tabs = array( self::MODULES_TAB => array( __( 'Modules', 'companion-for-polylang' ), $base ) );
-		foreach ( $this->plugin->registry()->with_settings() as $id => $module ) {
+		$base     = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
+		$registry = $this->plugin->registry();
+		$settings = Options::get();
+		$blocked  = $registry->blocked_by_pro();
+		$tabs     = array( self::MODULES_TAB => array( __( 'Modules', 'companion-for-polylang' ), $base ) );
+		foreach ( $registry->with_settings() as $id => $module ) {
+			$id      = (string) $id;
+			$enabled = $registry->switched_on( $settings['modules'], $id ) && ! in_array( $id, $blocked, true );
+			if ( ! $enabled && $id !== $current ) {
+				continue;
+			}
 			$label = $module->title();
-			if ( ! Options::is_module_enabled( (string) $id ) ) {
+			if ( ! $enabled ) {
 				/* translators: %s: module title. */
 				$label = sprintf( __( '%s (off)', 'companion-for-polylang' ), $label );
 			}

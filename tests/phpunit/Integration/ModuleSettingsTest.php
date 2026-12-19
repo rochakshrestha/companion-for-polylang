@@ -107,7 +107,7 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 			: '/href="[^"]*page=cfpll(?:&#038;|&amp;|&)tab=' . preg_quote( $tab, '/' ) . '"/';
 		preg_match_all( '/<a\b[^>]*>/', $html, $tags );
 		foreach ( $tags[0] as $tag ) {
-			if ( preg_match( $href, $tag ) ) {
+			if ( str_contains( $tag, 'class="nav-tab' ) && preg_match( $href, $tag ) ) {
 				return $tag;
 			}
 		}
@@ -117,8 +117,17 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 	/**
 	 * @spec CORE-11
 	 */
-	public function test_modules_tab_comes_first_then_one_tab_per_settings_module(): void {
+	public function test_modules_tab_comes_first_then_one_tab_per_enabled_settings_module(): void {
 		$this->add_standard_modules();
+		update_option(
+			Options::OPTION_NAME,
+			array(
+				'modules' => array(
+					'alpha' => true,
+					'beta'  => true,
+				),
+			)
+		);
 
 		$html = $this->render( 'administrator' );
 
@@ -170,11 +179,19 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 		$this->add_standard_modules();
 		update_option( Options::OPTION_NAME, array( 'modules' => array( 'alpha' => false ) ) );
 
+		$modules_tab = $this->render( 'administrator' );
+		$this->assertSame( '', $this->tab_link( $modules_tab, 'alpha' ), 'A switched-off module gets no nav tab.' );
+		$this->assertSame( '', $this->tab_link( $modules_tab, 'beta' ), 'Another switched-off module gets no nav tab.' );
+		$this->assertStringContainsString( 'tab=alpha', $modules_tab, 'Its module card still links to its settings.' );
+
 		$html = $this->render( 'administrator', 'alpha' );
 
 		$this->assertStringContainsString( 'name="cfpll_settings[alpha][color]" value="red"', $html );
 		$this->assertStringContainsString( 'cfpll-module-off', $html );
 		$this->assertLessThan( strpos( $html, 'cfpll_settings[alpha][color]' ), strpos( $html, 'cfpll-module-off' ) );
+		$this->assertStringContainsString( 'aria-current="page"', $this->tab_link( $html, 'alpha' ) );
+		$this->assertMatchesRegularExpression( '/<a\b[^>]*href="[^"]*tab=alpha"[^>]*aria-current="page"[^>]*>[^<]*\(off\)<\/a>/', $html, 'The off tab is active and labelled as off while viewed.' );
+		$this->assertSame( '', $this->tab_link( $html, 'beta' ), 'Other switched-off modules stay hidden.' );
 	}
 
 	/**
@@ -197,9 +214,13 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'cfpll-module-off', $html );
 		$note = strpos( $html, 'cfpll-module-off' );
 		$this->assertStringContainsString( 'Polylang Pro', substr( $html, (int) $note, strpos( $html, 'cfpll_settings[alpha][color]' ) - (int) $note ) );
+		$this->assertMatchesRegularExpression( '/<a\b[^>]*href="[^"]*tab=alpha"[^>]*aria-current="page"[^>]*>[^<]*\(off\)<\/a>/', $html, 'The held-back module tab appears as off while viewed.' );
 
-		// Control: beta is neither off nor held back, so its tab has no note.
-		$this->assertStringNotContainsString( 'cfpll-module-off', $this->render( 'administrator', 'beta', $plugin ) );
+		// Control: beta is neither off nor held back, so its tab has no note and gets a normal nav tab.
+		$beta = $this->render( 'administrator', 'beta', $plugin );
+		$this->assertStringNotContainsString( 'cfpll-module-off', $beta );
+		$this->assertStringContainsString( 'aria-current="page"', $this->tab_link( $beta, 'beta' ) );
+		$this->assertDoesNotMatchRegularExpression( '/<a\b[^>]*href="[^"]*tab=beta"[^>]*>[^<]*\(off\)<\/a>/', $beta, 'An enabled module tab is not labelled off.' );
 	}
 
 	/**
@@ -229,6 +250,7 @@ class ModuleSettingsTest extends WP_UnitTestCase {
 	 */
 	public function test_an_invalid_tab_shows_the_modules_tab( mixed $tab ): void {
 		$this->add_standard_modules();
+		update_option( Options::OPTION_NAME, array( 'modules' => array( 'alpha' => true ) ) );
 
 		$html = $this->render( 'administrator', $tab );
 

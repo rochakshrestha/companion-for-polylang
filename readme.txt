@@ -112,6 +112,7 @@ The distributed zip contains readable PHP source and needs no build step. Develo
 * Improved: SEO audit page has plain-language guidance, hover help, a read-only badge and a clearer status key.
 * Improved: SEO audit URL table shows status in a compact column and moves issues to a full-width row beneath each affected URL.
 * Improved: Companion settings page keeps the disclaimer at the bottom, leads with a short plugin tagline at the top, and the Save Changes bar scrolls with the page.
+* Improved: Module settings tabs appear only for enabled modules; settings for a switched-off module remain reachable from its Settings link on the Modules tab.
 
 = 1.6.0 =
 * Improved: Modern admin interface across the Companion settings, module tabs, SEO audit, Translation status, Translation exchange and TranslatePress bundle screens: card layouts, module search and category filters, live on/off state and counts, save bar with an unsaved-changes notice, clearer empty states, status pills and responsive tables.
