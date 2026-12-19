@@ -165,6 +165,7 @@ final class SlugModule implements HasSettings {
 		endif;
 		?>
 		<p class="description"><?php esc_html_e( 'Leave a field empty to keep the registered base in that language.', 'companion-for-polylang' ); ?></p>
+		<p class="description cfpll-inline-hint"><?php esc_html_e( 'For example, enter produits for French to create /fr/produits/.', 'companion-for-polylang' ); ?></p>
 		<?php foreach ( $types as $key => $meta ) : ?>
 			<?php $stored = isset( $bases[ $key ] ) && is_array( $bases[ $key ] ) ? $bases[ $key ] : array(); ?>
 			<table class="form-table cfpll-slug-type" role="presentation">

@@ -338,19 +338,20 @@ final class BundleScreen {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'companion-for-polylang' ), '', array( 'response' => 403 ) );
 		}
-		echo '<div class="wrap"><h1>' . esc_html__( 'Apply TranslatePress bundle', 'companion-for-polylang' ) . '</h1>';
+		echo '<div class="wrap cfpll-admin cfpll-tpi-bundle"><h1>' . esc_html__( 'Apply TranslatePress bundle', 'companion-for-polylang' ) . '</h1>';
 		if ( ! Options::is_module_enabled( TpiModule::ID ) ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( self::tpi_off_message() ) . '</p></div></div>';
 			return;
 		}
 		$this->notice();
 		$state = self::state();
+		echo '<div class="cfpll-panel">';
 		if ( null === $state ) {
 			$this->render_upload();
 		} else {
 			$this->render_bundle( $state );
 		}
-		echo '</div>';
+		echo '</div></div>';
 	}
 
 	/**
@@ -378,7 +379,7 @@ final class BundleScreen {
 	 * @param string $fields    Extra fields, already escaped.
 	 */
 	private static function form( string $step, string $label, string $button, bool $multipart = false, string $fields = '' ): void {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' . ( $multipart ? ' enctype="multipart/form-data"' : '' ) . '>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' . ( $multipart ? ' enctype="multipart/form-data"' : '' ) . ' class="cfpll-tool-form">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '" />';
 		echo '<input type="hidden" name="step" value="' . esc_attr( $step ) . '" />';
 		wp_nonce_field( self::ACTION );

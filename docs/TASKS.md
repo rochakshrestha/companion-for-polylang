@@ -45,5 +45,6 @@ decisions in `docs/decisions/`. Ordered by what blocks others.
 - Production test-report fixes implemented for baseline verify, verify context/locale, term SEO meta, Chrome commands/matching/import, migration guide and status totals.
 - 1.5.0 tagged (TranslatePress import improvements, XLIFF, Chrome, SEO audit screen, bulk term translations, special URL bases and machine translation).
 - 1.5.1 tagged (machine translation settings: provider console links and Gemini model dropdown).
+- 1.6.0 tagged (modern admin UI, live module controls, provider-aware machine translation settings, RTL/accessibility polish and updated WordPress.org screenshots).
 
-See `docs/ROADMAP.md` for shipped features and git tags for releases (0.1.0 – 1.5.1).
+See `docs/ROADMAP.md` for shipped features and git tags for releases (0.1.0 – 1.6.0).

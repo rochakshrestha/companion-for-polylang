@@ -47,7 +47,37 @@ final class Settings {
 	public function hook(): void {
 		add_action( 'admin_menu', array( $this, 'add_page' ), 20 ); // After Polylang adds its menu.
 		add_action( 'admin_init', array( $this, 'register_setting' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( CFPLL_FILE ), array( $this, 'action_links' ) );
+	}
+
+	/**
+	 * Adds the shared admin stylesheet and script on Companion screens only.
+	 */
+	public function enqueue_assets(): void {
+		$screen    = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$screen_id = $screen instanceof \WP_Screen ? (string) $screen->id : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only fallback screen check against known slugs.
+		$page    = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$screens = array( 'languages_page_cfpll', 'languages_page_cfpll-status', 'languages_page_cfpll-seo-audit', 'tools_page_cfpll-xliff', 'tools_page_cfpll-tpi-bundle' );
+		$pages   = array( self::PAGE_SLUG, 'cfpll-status', 'cfpll-seo-audit', 'cfpll-xliff', 'cfpll-tpi-bundle' );
+		$is_ours = '' !== $screen_id ? in_array( $screen_id, $screens, true ) : in_array( $page, $pages, true );
+		if ( ! $is_ours ) {
+			return;
+		}
+		wp_enqueue_style(
+			'cfpll-admin',
+			plugins_url( 'assets/css/admin.css', CFPLL_FILE ),
+			array(),
+			CFPLL_VERSION
+		);
+		wp_enqueue_script(
+			'cfpll-admin',
+			plugins_url( 'assets/js/admin.js', CFPLL_FILE ),
+			array(),
+			CFPLL_VERSION,
+			true
+		);
 	}
 
 	/**
@@ -147,8 +177,11 @@ final class Settings {
 
 		$tab = $this->current_tab();
 		?>
-		<div class="wrap cfpll-settings">
-			<h1><?php esc_html_e( 'Companion for Polylang', 'companion-for-polylang' ); ?></h1>
+		<div class="wrap cfpll-admin cfpll-settings">
+			<header class="cfpll-page-header">
+				<h1><?php esc_html_e( 'Companion for Polylang', 'companion-for-polylang' ); ?></h1>
+				<span class="cfpll-version-badge" aria-hidden="true">v<?php echo esc_html( CFPLL_VERSION ); ?></span>
+			</header>
 
 			<div class="notice notice-info inline cfpll-disclaimer">
 				<p>
@@ -192,7 +225,7 @@ final class Settings {
 			$tabs[ $id ] = array( $label, add_query_arg( 'tab', $id, $base ) );
 		}
 		?>
-		<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Companion settings', 'companion-for-polylang' ); ?>">
+		<nav class="nav-tab-wrapper cfpll-tabs" aria-label="<?php esc_attr_e( 'Companion settings', 'companion-for-polylang' ); ?>">
 			<?php
 			foreach ( $tabs as $id => list( $label, $url ) ) {
 				if ( $id === $current ) {
@@ -207,6 +240,58 @@ final class Settings {
 	}
 
 	/**
+	 * Module categories used by the filter on the Modules tab.
+	 *
+	 * @return array<string, string>
+	 */
+	private function module_groups(): array {
+		return array(
+			'content'     => __( 'Content and fields', 'companion-for-polylang' ),
+			'translation' => __( 'Translation', 'companion-for-polylang' ),
+			'seo'         => __( 'SEO and status', 'companion-for-polylang' ),
+			'import'      => __( 'Import and export', 'companion-for-polylang' ),
+			'other'       => __( 'Other', 'companion-for-polylang' ),
+		);
+	}
+
+	/**
+	 * Category of one module.
+	 *
+	 * @param string $id Module id.
+	 */
+	private function module_group( string $id ): string {
+		$groups = array(
+			'dup'        => 'content',
+			'bulk'       => 'content',
+			'media'      => 'content',
+			'sync'       => 'content',
+			'acf'        => 'content',
+			'blk'        => 'content',
+			'chrome'     => 'translation',
+			'mt'         => 'translation',
+			'slug'       => 'seo',
+			'health'     => 'seo',
+			'status'     => 'seo',
+			'tpi'        => 'import',
+			'tpi_bundle' => 'import',
+			'xliff'      => 'import',
+		);
+		return $groups[ $id ] ?? 'other';
+	}
+
+	/**
+	 * Sticky save bar and unsaved-changes indicator of a settings form.
+	 */
+	private function render_save_bar(): void {
+		?>
+		<div class="cfpll-save-bar">
+			<?php submit_button( __( 'Save Changes', 'companion-for-polylang' ), 'primary', 'submit', false ); ?>
+			<span class="cfpll-unsaved" role="status" aria-live="polite" hidden><?php esc_html_e( 'Unsaved changes', 'companion-for-polylang' ); ?></span>
+		</div>
+		<?php
+	}
+
+	/**
 	 * The Modules tab: one on/off switch per registered module.
 	 */
 	private function render_modules_tab(): void {
@@ -214,75 +299,99 @@ final class Settings {
 		$registry = $this->plugin->registry();
 		$modules  = $registry->all();
 		$pro      = Dependency::PRO_ACTIVE === $this->plugin->status();
+		$count    = count( $modules );
 		?>
-		<form method="post" action="options.php">
+		<form method="post" action="options.php" class="cfpll-form">
 			<?php
 			settings_fields( self::GROUP );
 			$this->render_tab_field( self::MODULES_TAB );
-			?>
-			<h2><?php esc_html_e( 'Modules', 'companion-for-polylang' ); ?></h2>
-			<?php
-			$on = 0;
-			foreach ( array_keys( $modules ) as $id ) {
-				if ( $registry->switched_on( $settings['modules'], $id ) ) {
-					++$on;
-				}
+			if ( ! empty( $modules ) ) {
+				$this->render_save_bar();
 			}
 			?>
-			<p class="cfpll-modules-count">
-				<?php
-				echo esc_html(
-					sprintf(
-						/* translators: 1: modules on, 2: total modules. */
-						__( '%1$d of %2$d modules on.', 'companion-for-polylang' ),
-						$on,
-						count( $modules )
-					)
-				);
-				?>
-			</p>
-
-			<?php if ( empty( $modules ) ) : ?>
-				<p class="cfpll-no-modules"><?php esc_html_e( 'No modules are available yet.', 'companion-for-polylang' ); ?></p>
-			<?php else : ?>
-				<table class="form-table" role="presentation">
-					<tbody>
-					<?php foreach ( $modules as $id => $module ) : ?>
+			<div class="cfpll-panel">
+				<div class="cfpll-panel-header">
+					<h2><?php esc_html_e( 'Modules', 'companion-for-polylang' ); ?></h2>
+					<?php
+					$on = 0;
+					foreach ( array_keys( $modules ) as $id ) {
+						if ( $registry->switched_on( $settings['modules'], $id ) ) {
+							++$on;
+						}
+					}
+					?>
+					<?php /* translators: 1: modules on, 2: total modules. */ ?>
+					<p class="cfpll-modules-count" data-total="<?php echo esc_attr( (string) $count ); ?>" data-template="<?php echo esc_attr__( '%1$d of %2$d modules on.', 'companion-for-polylang' ); ?>" aria-live="polite">
 						<?php
-						$field_id = 'cfpll-module-' . $id;
-						$blocked  = $pro && $module->overlaps_pro();
+						echo esc_html(
+							sprintf(
+								/* translators: 1: modules on, 2: total modules. */
+								__( '%1$d of %2$d modules on.', 'companion-for-polylang' ),
+								$on,
+								$count
+							)
+						);
 						?>
-						<tr>
-							<th scope="row">
-								<label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $module->title() ); ?></label>
-							</th>
-							<td>
-								<input
-									type="checkbox"
-									id="<?php echo esc_attr( $field_id ); ?>"
-									name="<?php echo esc_attr( Options::OPTION_NAME . '[modules][' . $id . ']' ); ?>"
-									value="1"
-									aria-describedby="<?php echo esc_attr( $field_id . '-desc' ); ?>"
-									<?php checked( $registry->switched_on( $settings['modules'], $id ) ); ?>
-									<?php disabled( $blocked ); ?>
-								/>
-								<p class="description" id="<?php echo esc_attr( $field_id . '-desc' ); ?>">
-									<?php echo esc_html( $module->description() ); ?>
-									<?php if ( $blocked ) : ?>
-										<strong><?php esc_html_e( 'Off while Polylang Pro is active.', 'companion-for-polylang' ); ?></strong>
-									<?php endif; ?>
-									<?php if ( $module instanceof HasSettings ) : ?>
-										<a href="<?php echo esc_url( add_query_arg( 'tab', $id, admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) ); ?>"><?php esc_html_e( 'Settings', 'companion-for-polylang' ); ?></a>
-									<?php endif; ?>
-								</p>
-							</td>
-						</tr>
-					<?php endforeach; ?>
-					</tbody>
-				</table>
-				<?php submit_button(); ?>
-			<?php endif; ?>
-					</form>
+					</p>
+				</div>
+				<div class="cfpll-panel-body">
+					<?php if ( empty( $modules ) ) : ?>
+						<p class="cfpll-no-modules cfpll-empty-state"><?php esc_html_e( 'No modules are available yet.', 'companion-for-polylang' ); ?></p>
+					<?php else : ?>
+						<div class="cfpll-module-toolbar">
+							<div class="cfpll-module-search-wrap">
+								<label class="screen-reader-text" for="cfpll-module-search"><?php esc_html_e( 'Filter modules', 'companion-for-polylang' ); ?></label>
+								<input type="search" id="cfpll-module-search" class="cfpll-module-search" placeholder="<?php echo esc_attr__( 'Search modules…', 'companion-for-polylang' ); ?>" />
+							</div>
+							<div class="cfpll-module-group-wrap">
+								<label class="screen-reader-text" for="cfpll-module-group"><?php esc_html_e( 'Module category', 'companion-for-polylang' ); ?></label>
+								<select id="cfpll-module-group" class="cfpll-module-group">
+									<option value=""><?php esc_html_e( 'All modules', 'companion-for-polylang' ); ?></option>
+									<?php foreach ( $this->module_groups() as $group => $label ) : ?>
+										<option value="<?php echo esc_attr( $group ); ?>"><?php echo esc_html( $label ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+						</div>
+						<div class="cfpll-module-grid" data-on-label="<?php echo esc_attr__( 'On', 'companion-for-polylang' ); ?>" data-off-label="<?php echo esc_attr__( 'Off', 'companion-for-polylang' ); ?>">
+							<?php foreach ( $modules as $id => $module ) : ?>
+								<?php
+								$field_id = 'cfpll-module-' . $id;
+								$blocked  = $pro && $module->overlaps_pro();
+								$is_on    = $registry->switched_on( $settings['modules'], $id );
+								$search   = wp_strip_all_tags( $module->title() . ' ' . $module->description() );
+								?>
+								<div class="cfpll-module-card<?php echo $is_on ? ' is-on' : ' is-off'; ?><?php echo $blocked ? ' is-blocked' : ''; ?>" data-module="<?php echo esc_attr( (string) $id ); ?>" data-group="<?php echo esc_attr( $this->module_group( (string) $id ) ); ?>" data-search="<?php echo esc_attr( $search ); ?>">
+									<div class="cfpll-module-card-top">
+										<input
+											type="checkbox"
+											id="<?php echo esc_attr( $field_id ); ?>"
+											name="<?php echo esc_attr( Options::OPTION_NAME . '[modules][' . $id . ']' ); ?>"
+											value="1"
+											aria-describedby="<?php echo esc_attr( $field_id . '-desc' ); ?>"
+											<?php checked( $is_on ); ?>
+											<?php disabled( $blocked ); ?>
+										/>
+										<label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $module->title() ); ?></label>
+										<span class="cfpll-state-badge<?php echo $is_on ? ' is-on' : ' is-off'; ?>" aria-live="polite"><?php echo esc_html( $is_on ? __( 'On', 'companion-for-polylang' ) : __( 'Off', 'companion-for-polylang' ) ); ?></span>
+									</div>
+									<p class="description" id="<?php echo esc_attr( $field_id . '-desc' ); ?>">
+										<?php echo esc_html( $module->description() ); ?>
+										<?php if ( $blocked ) : ?>
+											<strong><?php esc_html_e( 'Off while Polylang Pro is active.', 'companion-for-polylang' ); ?></strong>
+										<?php endif; ?>
+										<?php if ( $module instanceof HasSettings ) : ?>
+											<a href="<?php echo esc_url( add_query_arg( 'tab', $id, admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) ); ?>"><?php esc_html_e( 'Settings', 'companion-for-polylang' ); ?></a>
+										<?php endif; ?>
+									</p>
+								</div>
+							<?php endforeach; ?>
+						</div>
+						<p class="cfpll-no-match cfpll-empty-state" id="cfpll-modules-no-match" hidden><?php esc_html_e( 'No modules match your filters.', 'companion-for-polylang' ); ?></p>
+					<?php endif; ?>
+				</div>
+			</div>
+		</form>
 		<?php
 	}
 
@@ -301,17 +410,24 @@ final class Settings {
 			$note = '';
 		}
 		?>
-		<form method="post" action="options.php">
+		<form method="post" action="options.php" class="cfpll-form">
 			<?php
 			settings_fields( self::GROUP );
 			$this->render_tab_field( $id );
+			$this->render_save_bar();
 			?>
-			<h2><?php echo esc_html( $module->title() ); ?></h2>
-			<?php if ( '' !== $note ) : ?>
-				<div class="notice notice-warning inline cfpll-module-off"><p><?php echo esc_html( $note ); ?></p></div>
-			<?php endif; ?>
-			<?php $module->render_settings( Options::module_settings( $module ), Options::OPTION_NAME . '[' . $id . ']' ); ?>
-			<?php submit_button(); ?>
+			<div class="cfpll-panel">
+				<div class="cfpll-panel-header">
+					<h2><?php echo esc_html( $module->title() ); ?></h2>
+					<p class="cfpll-panel-description"><?php echo esc_html( $module->description() ); ?></p>
+				</div>
+				<?php if ( '' !== $note ) : ?>
+					<div class="notice notice-warning inline cfpll-module-off"><p><?php echo esc_html( $note ); ?></p></div>
+				<?php endif; ?>
+				<div class="cfpll-panel-body">
+					<?php $module->render_settings( Options::module_settings( $module ), Options::OPTION_NAME . '[' . $id . ']' ); ?>
+				</div>
+			</div>
 		</form>
 		<?php
 	}
@@ -347,9 +463,14 @@ final class Settings {
 		$languages = function_exists( 'pll_languages_list' ) ? count( (array) pll_languages_list() ) : 0;
 		?>
 		<div class="cfpll-summary">
-			<h2><?php esc_html_e( 'At a glance', 'companion-for-polylang' ); ?></h2>
-			<ul>
-				<li>
+			<div class="cfpll-summary-header">
+				<h2><?php esc_html_e( 'At a glance', 'companion-for-polylang' ); ?></h2>
+				<?php if ( $registry->switched_on( $settings['modules'], 'status' ) ) : ?>
+					<a class="cfpll-summary-action" href="<?php echo esc_url( admin_url( 'admin.php?page=' . \CompanionForPolylang\Modules\Status\StatusModule::PAGE_SLUG ) ); ?>"><?php esc_html_e( 'Open Translation status', 'companion-for-polylang' ); ?></a>
+				<?php endif; ?>
+			</div>
+			<ul class="cfpll-stat-grid">
+				<li class="cfpll-stat cfpll-stat-polylang">
 					<?php
 					echo esc_html(
 						'' !== $version
@@ -362,7 +483,7 @@ final class Settings {
 					);
 					?>
 				</li>
-				<li>
+				<li class="cfpll-stat cfpll-stat-languages">
 					<?php
 					echo esc_html(
 						sprintf(
@@ -373,7 +494,8 @@ final class Settings {
 					);
 					?>
 				</li>
-				<li>
+				<?php /* translators: 1: modules on, 2: total modules. */ ?>
+				<li class="cfpll-stat cfpll-stat-modules" data-total="<?php echo esc_attr( (string) count( $modules ) ); ?>" data-template="<?php echo esc_attr__( '%1$d of %2$d modules on.', 'companion-for-polylang' ); ?>" aria-live="polite">
 					<?php
 					echo esc_html(
 						sprintf(
@@ -385,9 +507,6 @@ final class Settings {
 					);
 					?>
 				</li>
-				<?php if ( $registry->switched_on( $settings['modules'], 'status' ) ) : ?>
-					<li><a href="<?php echo esc_url( admin_url( 'admin.php?page=' . \CompanionForPolylang\Modules\Status\StatusModule::PAGE_SLUG ) ); ?>"><?php esc_html_e( 'Open Translation status', 'companion-for-polylang' ); ?></a></li>
-				<?php endif; ?>
 			</ul>
 			<?php if ( array() !== $registry->blocked_by_pro() ) : ?>
 				<p><?php esc_html_e( 'Some modules are switched off while Polylang Pro is active.', 'companion-for-polylang' ); ?></p>

@@ -47,16 +47,16 @@ final class StatusPage {
 	 * Prints the page.
 	 */
 	public function render(): void {
-		echo '<div class="wrap"><h1>' . esc_html__( 'Translation status', 'companion-for-polylang' ) . '</h1>';
+		echo '<div class="wrap cfpll-admin cfpll-status-page"><h1>' . esc_html__( 'Translation status', 'companion-for-polylang' ) . '</h1>';
 
 		$names = $this->language_names();
 		if ( count( $names ) < 2 ) {
-			echo '<p>' . esc_html__( 'Add a second language to see which posts miss a translation.', 'companion-for-polylang' ) . '</p></div>';
+			echo '<div class="cfpll-empty-state"><p>' . esc_html__( 'Add a second language to see which posts miss a translation.', 'companion-for-polylang' ) . '</p></div></div>';
 			return;
 		}
 		$types = $this->report->types();
 		if ( array() === $types ) {
-			echo '<p>' . esc_html__( 'No post type with translations is available to you.', 'companion-for-polylang' ) . '</p></div>';
+			echo '<div class="cfpll-empty-state"><p>' . esc_html__( 'No post type with translations is available to you.', 'companion-for-polylang' ) . '</p></div></div>';
 			return;
 		}
 
@@ -132,9 +132,9 @@ final class StatusPage {
 			}
 		}
 		if ( ! $any ) {
-			echo '<p>' . esc_html__( 'Every post has a translation in every language.', 'companion-for-polylang' ) . '</p>';
+			echo '<div class="cfpll-empty-state"><p>' . esc_html__( 'Every post has a translation in every language.', 'companion-for-polylang' ) . '</p></div>';
 		}
-		echo '<table class="widefat striped"><caption>' . esc_html__( 'Translation groups that miss a language, by post type', 'companion-for-polylang' ) . '</caption><thead><tr><th scope="col">' . esc_html__( 'Post type', 'companion-for-polylang' ) . '</th>';
+		echo '<div class="cfpll-table-wrap"><table class="widefat striped"><caption>' . esc_html__( 'Translation groups that miss a language, by post type', 'companion-for-polylang' ) . '</caption><thead><tr><th scope="col">' . esc_html__( 'Post type', 'companion-for-polylang' ) . '</th>';
 		foreach ( $names as $slug => $name ) {
 			echo '<th scope="col">' . esc_html( $name ) . ' (' . esc_html( $slug ) . ')</th>';
 		}
@@ -210,7 +210,7 @@ final class StatusPage {
 				$groups
 			)
 		) . '</td></tr>';
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 	}
 
 	/**
@@ -229,7 +229,7 @@ final class StatusPage {
 		$slice = array_slice( $ids, ( $paged - 1 ) * self::PER_PAGE, self::PER_PAGE );
 
 		echo '<p><a href="' . esc_url( $this->url() ) . '">' . esc_html__( '← Back to the summary', 'companion-for-polylang' ) . '</a></p>';
-		echo '<table class="widefat striped"><caption>' . esc_html(
+		echo '<div class="cfpll-table-wrap"><table class="widefat striped"><caption>' . esc_html(
 			sprintf(
 				/* translators: 1: post type name, 2: language name. */
 				__( '%1$s without a %2$s translation', 'companion-for-polylang' ),
@@ -244,7 +244,7 @@ final class StatusPage {
 		foreach ( $slice as $id ) {
 			$this->row( $id, $lang );
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 
 		if ( $pages > 1 ) {
 			echo '<div class="tablenav"><div class="tablenav-pages">' . wp_kses_post(

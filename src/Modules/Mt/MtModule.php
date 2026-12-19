@@ -153,10 +153,22 @@ final class MtModule implements HasSettings {
 	 * @param string               $name_prefix Field name prefix.
 	 */
 	public function render_settings( array $values, string $name_prefix ): void {
-		$provider = isset( $values['provider'] ) && is_string( $values['provider'] ) ? $values['provider'] : 'google';
-		$model    = isset( $values['model'] ) && is_string( $values['model'] ) ? $values['model'] : 'gemini-2.5-flash';
-		$secrets  = get_option( Options::SECRETS_NAME );
-		$has_key  = is_array( $secrets ) && isset( $secrets['mt'] ) && is_string( $secrets['mt'] ) && '' !== $secrets['mt'];
+		$provider         = isset( $values['provider'] ) && is_string( $values['provider'] ) ? $values['provider'] : 'google';
+		$current_provider = 'gemini' === $provider ? 'gemini' : 'google';
+		$model            = isset( $values['model'] ) && is_string( $values['model'] ) ? $values['model'] : 'gemini-2.5-flash';
+		$secrets          = get_option( Options::SECRETS_NAME );
+		$has_key          = is_array( $secrets ) && isset( $secrets['mt'] ) && is_string( $secrets['mt'] ) && '' !== $secrets['mt'];
+		$links            = array(
+			'google' => array(
+				'key'   => array( __( 'Create an API key', 'companion-for-polylang' ), 'https://console.cloud.google.com/apis/credentials' ),
+				'usage' => array( __( 'Check usage and quotas', 'companion-for-polylang' ), 'https://console.cloud.google.com/apis/dashboard' ),
+			),
+			'gemini' => array(
+				'key'   => array( __( 'Get a Gemini API key', 'companion-for-polylang' ), 'https://aistudio.google.com/apikey' ),
+				'usage' => array( __( 'Check API usage', 'companion-for-polylang' ), 'https://console.cloud.google.com/apis/dashboard' ),
+			),
+		);
+		$current_links    = $links[ $current_provider ];
 		?>
 		<table class="form-table" role="presentation">
 			<tbody>
@@ -169,7 +181,7 @@ final class MtModule implements HasSettings {
 						</select>
 					</td>
 				</tr>
-				<tr>
+				<tr id="cfpll-mt-model-row"<?php echo 'gemini' === $current_provider ? '' : ' hidden'; ?>>
 					<th scope="row"><label for="cfpll-mt-model"><?php esc_html_e( 'Gemini model', 'companion-for-polylang' ); ?></label></th>
 					<td>
 						<?php $models = $this->gemini_models(); ?>
@@ -188,7 +200,9 @@ final class MtModule implements HasSettings {
 					<td>
 						<input type="password" class="regular-text" id="cfpll-mt-key" name="<?php echo esc_attr( $name_prefix . '[api_key]' ); ?>" value="" autocomplete="off" />
 						<p class="description">
-							<?php echo esc_html( $has_key ? __( 'A key is saved. Leave this empty to keep it.', 'companion-for-polylang' ) : __( 'No key is saved yet.', 'companion-for-polylang' ) ); ?>
+							<span class="cfpll-status-pill <?php echo $has_key ? 'is-good' : 'is-muted'; ?>">
+								<?php echo esc_html( $has_key ? __( 'A key is saved. Leave this empty to keep it.', 'companion-for-polylang' ) : __( 'No key is saved yet.', 'companion-for-polylang' ) ); ?>
+							</span>
 						</p>
 						<p>
 							<label>
@@ -199,16 +213,20 @@ final class MtModule implements HasSettings {
 						<p class="description">
 							<?php esc_html_e( 'Google bills your project directly. Companion for Polylang does not track usage or costs.', 'companion-for-polylang' ); ?>
 						</p>
-						<p>
-							<?php if ( 'gemini' === $provider ) : ?>
-								<a href="<?php echo esc_url( 'https://aistudio.google.com/apikey' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get a Gemini API key', 'companion-for-polylang' ); ?></a>
-								&middot;
-								<a href="<?php echo esc_url( 'https://console.cloud.google.com/apis/dashboard' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check API usage', 'companion-for-polylang' ); ?></a>
-							<?php else : ?>
-								<a href="<?php echo esc_url( 'https://console.cloud.google.com/apis/credentials' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Create an API key', 'companion-for-polylang' ); ?></a>
-								&middot;
-								<a href="<?php echo esc_url( 'https://console.cloud.google.com/apis/dashboard' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check usage and quotas', 'companion-for-polylang' ); ?></a>
-							<?php endif; ?>
+						<p
+							class="cfpll-mt-links"
+							data-google-key-href="<?php echo esc_url( $links['google']['key'][1] ); ?>"
+							data-google-key-label="<?php echo esc_attr( $links['google']['key'][0] ); ?>"
+							data-google-usage-href="<?php echo esc_url( $links['google']['usage'][1] ); ?>"
+							data-google-usage-label="<?php echo esc_attr( $links['google']['usage'][0] ); ?>"
+							data-gemini-key-href="<?php echo esc_url( $links['gemini']['key'][1] ); ?>"
+							data-gemini-key-label="<?php echo esc_attr( $links['gemini']['key'][0] ); ?>"
+							data-gemini-usage-href="<?php echo esc_url( $links['gemini']['usage'][1] ); ?>"
+							data-gemini-usage-label="<?php echo esc_attr( $links['gemini']['usage'][0] ); ?>"
+						>
+							<a class="cfpll-mt-link-key" href="<?php echo esc_url( $current_links['key'][1] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $current_links['key'][0] ); ?></a>
+							&middot;
+							<a class="cfpll-mt-link-usage" href="<?php echo esc_url( $current_links['usage'][1] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $current_links['usage'][0] ); ?></a>
 						</p>
 					</td>
 				</tr>

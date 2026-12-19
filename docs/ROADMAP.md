@@ -50,6 +50,9 @@ Done in 1.5.0:
 Done in 1.5.1:
 - **MT** The Machine translation tab links to the selected provider's API key and usage pages, notes that Google bills the project directly, and offers the Gemini model as a dropdown of supported models.
 
+Done in 1.6.0:
+- **Admin UI** Modern card-based settings and tools screens, module search and category filters, live module state and counts, a sticky save bar with an unsaved-changes notice, provider-aware Machine translation settings, RTL and accessibility polish, and updated WordPress.org screenshots.
+
 Still planned: page builder compatibility (the owner will name the first builder).
 
 ## Phase 3

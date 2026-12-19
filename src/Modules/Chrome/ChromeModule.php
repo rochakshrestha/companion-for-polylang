@@ -237,7 +237,16 @@ final class ChromeModule implements HasSettings {
 			$loaded += (int) $row['strings'];
 		}
 		if ( 0 === $loaded ) {
+			echo '<div class="cfpll-empty-state">';
 			echo '<p class="cfpll-chrome-empty">' . esc_html__( 'No chrome strings loaded.', 'companion-for-polylang' ) . '</p>';
+			echo '<p>' . wp_kses_post(
+				sprintf(
+					/* translators: %s: WP-CLI command. */
+					__( 'Load a dictionary with %s, or export page strings from TranslatePress with wp cfpll tp-import export-strings.', 'companion-for-polylang' ),
+					'<code>wp cfpll chrome import --dir=&lt;path&gt;</code>'
+				)
+			) . '</p>';
+			echo '</div>';
 			return;
 		}
 

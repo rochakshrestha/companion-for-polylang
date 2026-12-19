@@ -381,18 +381,8 @@ final class Audit {
 		$audit     = self::stored();
 		$done      = isset( $_GET['cfpll_seo'] ) && 'done' === sanitize_key( wp_unslash( $_GET['cfpll_seo'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice selection.
 		?>
-		<div class="wrap cfpll-seo-audit">
+		<div class="wrap cfpll-admin cfpll-seo-audit">
 			<h1><?php esc_html_e( 'Multilingual SEO audit', 'companion-for-polylang' ); ?></h1>
-			<style>
-				.cfpll-seo-summary{border-left:5px solid #2271b1;background:#fff;padding:16px 20px;margin:16px 0;box-shadow:0 1px 1px rgba(0,0,0,.04)}
-				.cfpll-seo-summary[data-status="good"]{border-left-color:#00a32a}.cfpll-seo-summary[data-status="recommended"]{border-left-color:#dba617}.cfpll-seo-summary[data-status="not_checked"]{border-left-color:#727272}
-				.cfpll-seo-badge{display:inline-block;padding:2px 8px;border-radius:3px;font-weight:600;border:1px solid currentColor}
-				.cfpll-seo-badge[data-status="good"]{color:#007017}.cfpll-seo-badge[data-status="recommended"]{color:#8a5a00}.cfpll-seo-badge[data-status="not_checked"]{color:#50575e}
-				.cfpll-seo-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0}
-				.cfpll-seo-check{background:#fff;border:1px solid #dcdcde;padding:12px 14px}.cfpll-seo-check h3{margin:0 0 6px;font-size:14px}
-				.cfpll-seo-languages{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}.cfpll-seo-language{background:#fff;border:1px solid #dcdcde;padding:10px 12px}
-				.cfpll-seo-config td:last-child,.cfpll-seo-urls td:last-child{width:45%}.cfpll-seo-issues{margin:0;padding-left:16px}
-			</style>
 			<?php if ( count( $languages ) < 2 ) : ?>
 				<p><?php esc_html_e( 'Add a second language to run the multilingual SEO audit.', 'companion-for-polylang' ); ?></p>
 			<?php else : ?>
@@ -400,6 +390,12 @@ final class Audit {
 					<div class="notice notice-success inline"><p><?php esc_html_e( 'The SEO audit finished.', 'companion-for-polylang' ); ?></p></div>
 				<?php endif; ?>
 				<?php self::summary( $audit ); ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="cfpll-seo-audit-form">
+					<input type="hidden" name="action" value="cfpll_seo_audit" />
+					<?php wp_nonce_field( 'cfpll_seo_audit' ); ?>
+					<button type="submit" class="button button-primary" id="cfpll-seo-audit-run" name="cfpll-seo-audit-run"><?php esc_html_e( 'Run SEO audit', 'companion-for-polylang' ); ?></button>
+					<a class="button" href="<?php echo esc_url( admin_url( 'site-health.php' ) ); ?>"><?php esc_html_e( 'Open Site Health', 'companion-for-polylang' ); ?></a>
+				</form>
 				<?php if ( null !== $audit ) : ?>
 					<?php self::check_cards( $audit ); ?>
 					<?php self::language_cards( $audit ); ?>
@@ -407,12 +403,6 @@ final class Audit {
 				<?php endif; ?>
 				<h2><?php esc_html_e( 'Configuration summary', 'companion-for-polylang' ); ?></h2>
 				<?php self::config_table( $polylang ); ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="cfpll-seo-audit-form">
-					<input type="hidden" name="action" value="cfpll_seo_audit" />
-					<?php wp_nonce_field( 'cfpll_seo_audit' ); ?>
-					<button type="submit" class="button button-primary" id="cfpll-seo-audit-run" name="cfpll-seo-audit-run"><?php esc_html_e( 'Run SEO audit', 'companion-for-polylang' ); ?></button>
-					<a class="button" href="<?php echo esc_url( admin_url( 'site-health.php' ) ); ?>"><?php esc_html_e( 'Open Site Health', 'companion-for-polylang' ); ?></a>
-				</form>
 			<?php endif; ?>
 		</div>
 		<?php
@@ -591,6 +581,7 @@ final class Audit {
 				<span id="cfpll-seo-issues-<?php echo esc_attr( $check ); ?>" class="cfpll-seo-anchor"></span>
 			<?php endif; ?>
 		<?php endforeach; ?>
+		<div class="cfpll-table-wrap">
 		<table class="widefat striped cfpll-seo-urls">
 			<caption><?php esc_html_e( 'Each URL fetched during the last SEO audit, with its language, status and issues.', 'companion-for-polylang' ); ?></caption>
 			<thead><tr>
@@ -644,6 +635,7 @@ final class Audit {
 			<?php endforeach; ?>
 			</tbody>
 		</table>
+		</div>
 		<?php
 	}
 
@@ -690,6 +682,7 @@ final class Audit {
 		$rows[] = array( __( 'SEO plugin compatibility', 'companion-for-polylang' ), $plugin, ( $yoast || $rank ) ? 'OK' : 'Info' );
 		$rows[] = array( __( 'Sitemaps', 'companion-for-polylang' ), $sitemap[0], $sitemap[1] );
 		?>
+		<div class="cfpll-table-wrap">
 		<table class="widefat striped cfpll-seo-config">
 			<caption><?php esc_html_e( 'Read-only summary of the site configuration used for multilingual SEO.', 'companion-for-polylang' ); ?></caption>
 			<thead><tr>
@@ -703,6 +696,7 @@ final class Audit {
 			<?php endforeach; ?>
 			</tbody>
 		</table>
+		</div>
 		<?php
 	}
 }
