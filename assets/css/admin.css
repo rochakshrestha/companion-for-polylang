@@ -1450,9 +1450,6 @@
 
 /* Save bar and unsaved indicator */
 .cfpll-admin .cfpll-save-bar {
-	position: sticky;
-	top: 44px;
-	z-index: 5;
 	display: flex;
 	align-items: center;
 	gap: 12px;
@@ -1462,9 +1459,8 @@
 	padding: 10px 14px;
 	border: 1px solid var(--cfpll-border);
 	border-radius: var(--cfpll-radius);
-	background: rgba(255, 255, 255, .94);
-	box-shadow: 0 4px 18px rgba(0, 0, 0, .08);
-	backdrop-filter: blur(8px);
+	background: var(--cfpll-surface);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
 	box-sizing: border-box;
 }
 
@@ -1570,7 +1566,6 @@
 	}
 
 	.cfpll-admin .cfpll-save-bar {
-		top: 58px;
 		width: 100%;
 	}
 }

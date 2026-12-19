@@ -281,7 +281,7 @@ final class Settings {
 	}
 
 	/**
-	 * Sticky save bar and unsaved-changes indicator of a settings form.
+	 * Save bar and unsaved-changes indicator of a settings form.
 	 */
 	private function render_save_bar(): void {
 		?>

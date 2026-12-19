@@ -108,7 +108,7 @@ The distributed zip contains readable PHP source and needs no build step. Develo
 == Changelog ==
 
 = 1.6.0 =
-* Improved: Modern admin interface across the Companion settings, module tabs, SEO audit, Translation status, Translation exchange and TranslatePress bundle screens: card layouts, module search and category filters, live on/off state and counts, sticky save bar with an unsaved-changes notice, clearer empty states, status pills and responsive tables.
+* Improved: Modern admin interface across the Companion settings, module tabs, SEO audit, Translation status, Translation exchange and TranslatePress bundle screens: card layouts, module search and category filters, live on/off state and counts, save bar with an unsaved-changes notice, clearer empty states, status pills and responsive tables.
 * Improved: Machine translation settings now show the Gemini model only for Gemini and update the provider API key and usage links immediately when the provider changes.
 * Improved: Right-to-left support across admin screens, visible toggle states, keyboard focus styles and reduced-motion support.
 * Improved: Updated WordPress.org screenshots, including the Machine translation tab, the multilingual SEO audit and Translation exchange.
