@@ -677,7 +677,7 @@ final class Audit {
 				<th scope="col"><?php esc_html_e( 'HTML lang', 'companion-for-polylang' ); ?></th>
 				<th scope="col"><?php esc_html_e( 'Canonical', 'companion-for-polylang' ); ?></th>
 				<th scope="col"><?php esc_html_e( 'Hreflang set', 'companion-for-polylang' ); ?></th>
-				<th scope="col"><?php esc_html_e( 'Status and issues', 'companion-for-polylang' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Status', 'companion-for-polylang' ); ?></th>
 			</tr></thead>
 			<tbody>
 			<?php foreach ( (array) $audit['rows'] as $row ) : ?>
@@ -698,26 +698,30 @@ final class Audit {
 					<td><?php echo esc_html( '' !== (string) ( $row['canonical'] ?? '' ) ? (string) $row['canonical'] : __( 'None', 'companion-for-polylang' ) ); ?></td>
 					<td><?php echo esc_html( 0 === (int) ( $row['alternates'] ?? 0 ) ? __( 'None', 'companion-for-polylang' ) : sprintf( /* translators: %d: hreflang links. */ _n( '%d link', '%d links', (int) $row['alternates'], 'companion-for-polylang' ), (int) $row['alternates'] ) ); ?></td>
 					<td>
-						<?php
-						foreach ( $checks as $check ) :
-							if ( ! $placed[ $check ] ) :
-								$placed[ $check ] = true;
-								?>
-								<span id="cfpll-seo-issues-<?php echo esc_attr( $check ); ?>" class="cfpll-seo-anchor"></span>
-								<?php
-							endif;
-						endforeach;
-						?>
 						<span class="cfpll-seo-badge" data-status="<?php echo esc_attr( $status ); ?>" title="<?php echo esc_attr( self::status_help( $status ) ); ?>"><?php echo esc_html( $label ); ?></span>
-						<?php if ( array() !== $issues ) : ?>
+					</td>
+				</tr>
+				<?php if ( array() !== $issues ) : ?>
+					<tr class="cfpll-seo-url-issues" data-status="<?php echo esc_attr( $status ); ?>">
+						<td colspan="7">
+							<?php
+							foreach ( $checks as $check ) :
+								if ( ! $placed[ $check ] ) :
+									$placed[ $check ] = true;
+									?>
+									<span id="cfpll-seo-issues-<?php echo esc_attr( $check ); ?>" class="cfpll-seo-anchor"></span>
+									<?php
+								endif;
+							endforeach;
+							?>
 							<ul class="cfpll-seo-issues">
 								<?php foreach ( $issues as $message ) : ?>
 									<li><?php echo esc_html( (string) $message ); ?></li>
 								<?php endforeach; ?>
 							</ul>
-						<?php endif; ?>
-					</td>
-				</tr>
+						</td>
+					</tr>
+				<?php endif; ?>
 			<?php endforeach; ?>
 			</tbody>
 		</table>

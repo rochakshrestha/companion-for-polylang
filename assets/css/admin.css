@@ -1168,18 +1168,62 @@
 	border-spacing: 0;
 }
 
-.cfpll-admin .cfpll-seo-urls td:nth-child(2) {
+.cfpll-admin .cfpll-seo-urls {
+	table-layout: fixed;
+	min-width: 880px;
+}
+
+.cfpll-admin .cfpll-seo-urls th:nth-child(1) {
+	width: 76px;
+}
+
+.cfpll-admin .cfpll-seo-urls th:nth-child(2) {
+	width: 26%;
+}
+
+.cfpll-admin .cfpll-seo-urls th:nth-child(3) {
+	width: 64px;
+}
+
+.cfpll-admin .cfpll-seo-urls th:nth-child(4) {
+	width: 92px;
+}
+
+.cfpll-admin .cfpll-seo-urls th:nth-child(5) {
+	width: 23%;
+}
+
+.cfpll-admin .cfpll-seo-urls th:nth-child(6) {
+	width: 100px;
+}
+
+.cfpll-admin .cfpll-seo-urls th:nth-child(7) {
+	width: 136px;
+}
+
+.cfpll-admin .cfpll-seo-urls td:nth-child(2),
+.cfpll-admin .cfpll-seo-urls td:nth-child(5) {
 	overflow-wrap: anywhere;
 }
 
+.cfpll-admin .cfpll-seo-urls .cfpll-seo-url-issues td {
+	padding-top: 10px;
+	background: var(--cfpll-surface-muted);
+}
+
 .cfpll-admin .cfpll-seo-issues {
-	margin: 6px 0 0;
-	padding-inline-start: 16px;
+	margin: 0;
+	padding-inline-start: 18px;
+	columns: 2 320px;
+	column-gap: 28px;
+	color: var(--cfpll-muted);
 }
 
 .cfpll-admin .cfpll-seo-issues li {
-	margin: 3px 0;
+	margin: 2px 0;
 	font-size: 12.5px;
+	line-height: 1.5;
+	break-inside: avoid;
 }
 
 .cfpll-admin #cfpll-seo-audit-form {
