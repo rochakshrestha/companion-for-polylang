@@ -8,16 +8,16 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-18T16:53:02+00:00\n"
-"Project-Id-Version: Companion for Polylang 1.5.1\n"
+"POT-Creation-Date: 2026-12-19T02:12:20+00:00\n"
+"Project-Id-Version: Companion for Polylang 1.6.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
 "X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
 #: companion-for-polylang.php:9
-#: src/Admin/Settings.php:59
-#: src/Admin/Settings.php:151
+#: src/Admin/Settings.php:89
+#: src/Admin/Settings.php:182
 #: src/Modules/Health/Report.php:140
 msgid "Companion for Polylang"
 msgstr ""
@@ -63,92 +63,152 @@ msgstr ""
 msgid "Polylang Pro is active, so these Companion for Polylang modules are switched off to avoid conflicts. Use the matching Polylang Pro features instead: %s"
 msgstr ""
 
-#: src/Admin/Settings.php:60
+#: src/Admin/Settings.php:90
 msgid "Companion"
 msgstr ""
 
-#: src/Admin/Settings.php:135
-#: src/Admin/Settings.php:275
+#: src/Admin/Settings.php:165
+#: src/Admin/Settings.php:384
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/Settings.php:155
+#: src/Admin/Settings.php:188
 msgid "Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang."
 msgstr ""
 
-#: src/Admin/Settings.php:158
+#: src/Admin/Settings.php:191
 msgid "Official Polylang documentation"
 msgstr ""
 
-#: src/Admin/Settings.php:160
+#: src/Admin/Settings.php:193
 msgid "For official premium support and advanced features, see Polylang Pro"
 msgstr ""
 
-#: src/Admin/Settings.php:185
-#: src/Admin/Settings.php:223
+#: src/Admin/Settings.php:218
+#: src/Admin/Settings.php:314
 msgid "Modules"
 msgstr ""
 
 #. translators: %s: module title.
-#: src/Admin/Settings.php:190
+#: src/Admin/Settings.php:223
 #, php-format
 msgid "%s (off)"
 msgstr ""
 
-#: src/Admin/Settings.php:195
+#: src/Admin/Settings.php:228
 msgid "Companion settings"
 msgstr ""
 
+#: src/Admin/Settings.php:249
+msgid "Content and fields"
+msgstr ""
+
+#: src/Admin/Settings.php:250
+msgid "Translation"
+msgstr ""
+
+#: src/Admin/Settings.php:251
+msgid "SEO and status"
+msgstr ""
+
+#: src/Admin/Settings.php:252
+msgid "Import and export"
+msgstr ""
+
+#: src/Admin/Settings.php:253
+msgid "Other"
+msgstr ""
+
+#: src/Admin/Settings.php:288
+msgid "Save Changes"
+msgstr ""
+
+#: src/Admin/Settings.php:289
+msgid "Unsaved changes"
+msgstr ""
+
 #. translators: 1: modules on, 2: total modules.
-#: src/Admin/Settings.php:237
-#: src/Admin/Settings.php:381
+#: src/Admin/Settings.php:324
+#: src/Admin/Settings.php:329
+#: src/Admin/Settings.php:498
+#: src/Admin/Settings.php:503
 #, php-format
 msgid "%1$d of %2$d modules on."
 msgstr ""
 
-#: src/Admin/Settings.php:246
+#: src/Admin/Settings.php:339
 msgid "No modules are available yet."
 msgstr ""
 
-#: src/Admin/Settings.php:272
+#: src/Admin/Settings.php:343
+msgid "Filter modules"
+msgstr ""
+
+#: src/Admin/Settings.php:344
+msgid "Search modules…"
+msgstr ""
+
+#: src/Admin/Settings.php:347
+msgid "Module category"
+msgstr ""
+
+#: src/Admin/Settings.php:349
+msgid "All modules"
+msgstr ""
+
+#: src/Admin/Settings.php:356
+#: src/Admin/Settings.php:376
+msgid "On"
+msgstr ""
+
+#: src/Admin/Settings.php:356
+#: src/Admin/Settings.php:376
+msgid "Off"
+msgstr ""
+
+#: src/Admin/Settings.php:381
 msgid "Off while Polylang Pro is active."
 msgstr ""
 
-#: src/Admin/Settings.php:297
+#: src/Admin/Settings.php:390
+msgid "No modules match your filters."
+msgstr ""
+
+#: src/Admin/Settings.php:406
 msgid "This module is off while Polylang Pro is active, because Polylang Pro has a similar feature. Its settings are kept."
 msgstr ""
 
-#: src/Admin/Settings.php:299
+#: src/Admin/Settings.php:408
 msgid "This module is switched off. Its settings are kept and apply once you switch it on in the Modules tab."
 msgstr ""
 
-#: src/Admin/Settings.php:350
+#: src/Admin/Settings.php:467
 msgid "At a glance"
 msgstr ""
 
+#: src/Admin/Settings.php:469
+msgid "Open Translation status"
+msgstr ""
+
 #. translators: %s: Polylang version.
-#: src/Admin/Settings.php:358
+#: src/Admin/Settings.php:479
 #, php-format
 msgid "Polylang: active, version %s."
 msgstr ""
 
-#: src/Admin/Settings.php:361
+#: src/Admin/Settings.php:482
 msgid "Polylang: active."
 msgstr ""
 
 #. translators: %d: number of languages.
-#: src/Admin/Settings.php:370
+#: src/Admin/Settings.php:491
 #, php-format
 msgid "%d language."
 msgid_plural "%d languages."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/Settings.php:389
-msgid "Open Translation status"
-msgstr ""
-
-#: src/Admin/Settings.php:393
+#: src/Admin/Settings.php:512
 msgid "Some modules are switched off while Polylang Pro is active."
 msgstr ""
 
@@ -328,24 +388,30 @@ msgstr ""
 msgid "Translates the texts of your theme and blocks (template parts, menus, synced patterns, archive headings and theme strings) with a string dictionary per language, and maps their links to the translated pages. It does not touch post content or titles."
 msgstr ""
 
-#: src/Modules/Chrome/ChromeModule.php:240
+#: src/Modules/Chrome/ChromeModule.php:241
 msgid "No chrome strings loaded."
 msgstr ""
 
+#. translators: %s: WP-CLI command.
+#: src/Modules/Chrome/ChromeModule.php:245
+#, php-format
+msgid "Load a dictionary with %s, or export page strings from TranslatePress with wp cfpll tp-import export-strings."
+msgstr ""
+
 #. translators: %d: number of loaded strings.
-#: src/Modules/Chrome/ChromeModule.php:258
+#: src/Modules/Chrome/ChromeModule.php:267
 #, php-format
 msgid "%d string loaded."
 msgid_plural "%d strings loaded."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Modules/Chrome/ChromeModule.php:263
+#: src/Modules/Chrome/ChromeModule.php:272
 msgid "Missing originals:"
 msgstr ""
 
 #. translators: %d: total number of missing originals.
-#: src/Modules/Chrome/ChromeModule.php:274
+#: src/Modules/Chrome/ChromeModule.php:283
 #, php-format
 msgid "%d missing original in total."
 msgid_plural "%d missing originals in total."
@@ -497,270 +563,270 @@ msgstr ""
 msgid "Multilingual SEO audit"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:397
+#: src/Modules/Health/Audit.php:387
 msgid "Add a second language to run the multilingual SEO audit."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:400
+#: src/Modules/Health/Audit.php:390
 msgid "The SEO audit finished."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:408
-msgid "Configuration summary"
-msgstr ""
-
-#: src/Modules/Health/Audit.php:413
+#: src/Modules/Health/Audit.php:396
 msgid "Run SEO audit"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:414
+#: src/Modules/Health/Audit.php:397
 msgid "Open Site Health"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:430
+#: src/Modules/Health/Audit.php:404
+msgid "Configuration summary"
+msgstr ""
+
+#: src/Modules/Health/Audit.php:420
 msgid "No SEO audit has been run yet."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:431
+#: src/Modules/Health/Audit.php:421
 msgid "The audit fetches a sample of your pages as a logged-out visitor and checks hreflang links, canonical URLs, page languages, same-language URLs and indexability. It only reads your site."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:438
+#: src/Modules/Health/Audit.php:428
 msgid "Multilingual SEO ready"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:439
+#: src/Modules/Health/Audit.php:429
 msgid "SEO improvements recommended"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:440
+#: src/Modules/Health/Audit.php:430
 #: src/Modules/Health/Report.php:79
 msgid "Some pages could not be checked"
 msgstr ""
 
 #. translators: 1: languages, 2: pages, 3: checks passed, 4: checks total, 5: date and time.
-#: src/Modules/Health/Audit.php:458
+#: src/Modules/Health/Audit.php:448
 #, php-format
 msgid "Languages: %1$d. Pages checked: %2$d. Checks passed: %3$d of %4$d. Last run: %5$s."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:463
+#: src/Modules/Health/Audit.php:453
 msgid "unknown"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:475
+#: src/Modules/Health/Audit.php:465
 msgid "SEO checks"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:480
+#: src/Modules/Health/Audit.php:470
 msgid "Passed"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:480
-#: src/Modules/Health/Audit.php:549
-#: src/Modules/Health/Audit.php:610
+#: src/Modules/Health/Audit.php:470
+#: src/Modules/Health/Audit.php:539
+#: src/Modules/Health/Audit.php:601
 msgid "Needs attention"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:480
-#: src/Modules/Health/Audit.php:526
+#: src/Modules/Health/Audit.php:470
+#: src/Modules/Health/Audit.php:516
 msgid "Not checked"
 msgstr ""
 
 #. translators: %d: issues.
-#: src/Modules/Health/Audit.php:492
-#: src/Modules/Health/Audit.php:564
+#: src/Modules/Health/Audit.php:482
+#: src/Modules/Health/Audit.php:554
 #, php-format
 msgid "%d issue"
 msgid_plural "%d issues"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Modules/Health/Audit.php:497
+#: src/Modules/Health/Audit.php:487
 msgid "View URLs and issues"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:509
+#: src/Modules/Health/Audit.php:499
 msgid "By language"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:525
+#: src/Modules/Health/Audit.php:515
 msgid "No pages checked"
 msgstr ""
 
 #. translators: 1: passed checks, 2: total checks.
-#: src/Modules/Health/Audit.php:545
+#: src/Modules/Health/Audit.php:535
 #, php-format
 msgid "%1$d of %2$d checks passed"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:549
-#: src/Modules/Health/Audit.php:610
+#: src/Modules/Health/Audit.php:539
+#: src/Modules/Health/Audit.php:601
 msgid "Could not check"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:549
-#: src/Modules/Health/Audit.php:610
+#: src/Modules/Health/Audit.php:539
+#: src/Modules/Health/Audit.php:601
 msgid "OK"
 msgstr ""
 
 #. translators: %s: language name.
-#: src/Modules/Health/Audit.php:556
+#: src/Modules/Health/Audit.php:546
 #, php-format
 msgid "%s — default language"
 msgstr ""
 
 #. translators: %d: pages checked.
-#: src/Modules/Health/Audit.php:562
+#: src/Modules/Health/Audit.php:552
 #, php-format
 msgid "%d page checked"
 msgid_plural "%d pages checked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Modules/Health/Audit.php:588
+#: src/Modules/Health/Audit.php:578
 msgid "URLs checked"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:595
+#: src/Modules/Health/Audit.php:586
 msgid "Each URL fetched during the last SEO audit, with its language, status and issues."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:597
+#: src/Modules/Health/Audit.php:588
 #: src/Modules/Status/StatusPage.php:240
 msgid "Language"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:598
+#: src/Modules/Health/Audit.php:589
 msgid "URL"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:599
+#: src/Modules/Health/Audit.php:590
 msgid "HTTP"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:600
+#: src/Modules/Health/Audit.php:591
 msgid "HTML lang"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:601
+#: src/Modules/Health/Audit.php:592
 msgid "Canonical"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:602
+#: src/Modules/Health/Audit.php:593
 msgid "Hreflang set"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:603
+#: src/Modules/Health/Audit.php:594
 msgid "Status and issues"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:620
-#: src/Modules/Health/Audit.php:621
-#: src/Modules/Health/Audit.php:622
-#: src/Modules/Slug/SlugModule.php:268
+#: src/Modules/Health/Audit.php:611
+#: src/Modules/Health/Audit.php:612
+#: src/Modules/Health/Audit.php:613
+#: src/Modules/Slug/SlugModule.php:269
 msgid "None"
 msgstr ""
 
 #. translators: %d: hreflang links.
-#: src/Modules/Health/Audit.php:622
+#: src/Modules/Health/Audit.php:613
 #, php-format
 msgid "%d link"
 msgid_plural "%d links"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Modules/Health/Audit.php:658
+#: src/Modules/Health/Audit.php:650
 msgid "Language from content"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:659
+#: src/Modules/Health/Audit.php:651
 msgid "Directory"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:660
+#: src/Modules/Health/Audit.php:652
 msgid "Subdomain"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:661
+#: src/Modules/Health/Audit.php:653
 msgid "Domain"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:676
+#: src/Modules/Health/Audit.php:668
 msgid "Yoast SEO — compatible"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:676
+#: src/Modules/Health/Audit.php:668
 msgid "Rank Math — compatible"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:676
+#: src/Modules/Health/Audit.php:668
 msgid "No supported SEO plugin detected"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:679
+#: src/Modules/Health/Audit.php:671
 msgid "WordPress core sitemaps enabled"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:681
+#: src/Modules/Health/Audit.php:673
 msgid "Handled by your SEO plugin"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:682
+#: src/Modules/Health/Audit.php:674
 msgid "Sitemaps disabled"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:684
+#: src/Modules/Health/Audit.php:676
 msgid "Polylang URL mode"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:684
+#: src/Modules/Health/Audit.php:676
 msgid "Unknown"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:685
+#: src/Modules/Health/Audit.php:677
 #: src/Modules/Slug/SlugModule.php:39
 msgid "Translated URL slugs"
 msgstr ""
 
 #. translators: %d: custom bases.
-#: src/Modules/Health/Audit.php:685
+#: src/Modules/Health/Audit.php:677
 #, php-format
 msgid "On — %d custom bases"
 msgstr ""
 
 #. translators: %d: custom bases.
-#: src/Modules/Health/Audit.php:685
+#: src/Modules/Health/Audit.php:677
 msgid "Off — standard Polylang URLs"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:688
-#: src/Modules/Slug/SlugModule.php:271
-#: src/Modules/Slug/SlugModule.php:273
+#: src/Modules/Health/Audit.php:680
+#: src/Modules/Slug/SlugModule.php:272
+#: src/Modules/Slug/SlugModule.php:274
 msgid "hreflang x-default"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:690
+#: src/Modules/Health/Audit.php:682
 msgid "SEO plugin compatibility"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:691
+#: src/Modules/Health/Audit.php:683
 msgid "Sitemaps"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:694
+#: src/Modules/Health/Audit.php:687
 msgid "Read-only summary of the site configuration used for multilingual SEO."
 msgstr ""
 
-#: src/Modules/Health/Audit.php:696
+#: src/Modules/Health/Audit.php:689
 msgid "Setting"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:697
+#: src/Modules/Health/Audit.php:690
 msgid "Value"
 msgstr ""
 
-#: src/Modules/Health/Audit.php:698
+#: src/Modules/Health/Audit.php:691
 #: src/Modules/Status/StatusPage.php:240
 msgid "Status"
 msgstr ""
@@ -1057,56 +1123,56 @@ msgstr ""
 msgid "Adds a post-list bulk action that creates draft translations with Google Cloud Translation or Gemini using the site's own API key. It translates only the title, content and excerpt, and never runs on save or page views."
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:164
-msgid "Provider"
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:167
-msgid "Google Cloud Translation"
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:168
-msgid "Gemini"
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:173
-msgid "Gemini model"
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:187
-msgid "API key"
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:191
-msgid "A key is saved. Leave this empty to keep it."
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:191
-msgid "No key is saved yet."
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:196
-msgid "Remove saved API key"
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:200
-msgid "Google bills your project directly. Companion for Polylang does not track usage or costs."
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:204
-msgid "Get a Gemini API key"
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:206
-msgid "Check API usage"
-msgstr ""
-
-#: src/Modules/Mt/MtModule.php:208
+#: src/Modules/Mt/MtModule.php:163
 msgid "Create an API key"
 msgstr ""
 
-#: src/Modules/Mt/MtModule.php:210
+#: src/Modules/Mt/MtModule.php:164
 msgid "Check usage and quotas"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:167
+msgid "Get a Gemini API key"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:168
+msgid "Check API usage"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:176
+msgid "Provider"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:179
+msgid "Google Cloud Translation"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:180
+msgid "Gemini"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:185
+msgid "Gemini model"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:199
+msgid "API key"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:204
+msgid "A key is saved. Leave this empty to keep it."
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:204
+msgid "No key is saved yet."
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:210
+msgid "Remove saved API key"
+msgstr ""
+
+#: src/Modules/Mt/MtModule.php:214
+msgid "Google bills your project directly. Companion for Polylang does not track usage or costs."
 msgstr ""
 
 #: src/Modules/Mt/MtProvider.php:73
@@ -1155,27 +1221,31 @@ msgstr ""
 msgid "Leave a field empty to keep the registered base in that language."
 msgstr ""
 
+#: src/Modules/Slug/SlugModule.php:168
+msgid "For example, enter produits for French to create /fr/produits/."
+msgstr ""
+
 #. translators: 1: post type or taxonomy name, 2: its registered URL base.
-#: src/Modules/Slug/SlugModule.php:178
+#: src/Modules/Slug/SlugModule.php:179
 #, php-format
 msgid "%1$s (registered base: %2$s)"
 msgstr ""
 
-#: src/Modules/Slug/SlugModule.php:238
+#: src/Modules/Slug/SlugModule.php:239
 msgid "These pages have the same slug as a translated base in their language. The base wins, so each page opens only through its ?page_id= link until you change the base or the page slug:"
 msgstr ""
 
 #. translators: 1: page title, 2: language name, 3: the slug shared by the page and a base.
-#: src/Modules/Slug/SlugModule.php:245
+#: src/Modules/Slug/SlugModule.php:246
 #, php-format
 msgid "%1$s (%2$s): %3$s"
 msgstr ""
 
-#: src/Modules/Slug/SlugModule.php:266
+#: src/Modules/Slug/SlugModule.php:267
 msgid "As Polylang outputs it"
 msgstr ""
 
-#: src/Modules/Slug/SlugModule.php:267
+#: src/Modules/Slug/SlugModule.php:268
 msgid "Point to the default language version of each page"
 msgstr ""
 
@@ -1245,7 +1315,7 @@ msgid "Translation groups that miss a language, by post type"
 msgstr ""
 
 #: src/Modules/Status/StatusPage.php:137
-#: src/Modules/Sync/SyncModule.php:189
+#: src/Modules/Sync/SyncModule.php:190
 msgid "Post type"
 msgstr ""
 
@@ -1390,63 +1460,67 @@ msgstr ""
 msgid "Each rule keeps one custom field equal across translations. Clear a field name to remove its rule."
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:185
+#: src/Modules/Sync/SyncModule.php:176
+msgid "For example, keep price or phone_number the same across every translation."
+msgstr ""
+
+#: src/Modules/Sync/SyncModule.php:186
 msgid "Custom field name"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:191
+#: src/Modules/Sync/SyncModule.php:192
 msgid "All translated post types"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:198
+#: src/Modules/Sync/SyncModule.php:199
 msgid "Sync from"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:200
+#: src/Modules/Sync/SyncModule.php:201
 msgid "Any language"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:235
+#: src/Modules/Sync/SyncModule.php:236
 msgid "Taxonomies"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:236
+#: src/Modules/Sync/SyncModule.php:237
 msgid "Custom fields"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:237
+#: src/Modules/Sync/SyncModule.php:238
 msgid "Comment status"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:238
+#: src/Modules/Sync/SyncModule.php:239
 msgid "Ping status"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:239
+#: src/Modules/Sync/SyncModule.php:240
 msgid "Sticky posts"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:240
+#: src/Modules/Sync/SyncModule.php:241
 msgid "Published date"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:241
+#: src/Modules/Sync/SyncModule.php:242
 msgid "Post format"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:242
+#: src/Modules/Sync/SyncModule.php:243
 msgid "Page parent"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:243
+#: src/Modules/Sync/SyncModule.php:244
 msgid "Page template"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:244
+#: src/Modules/Sync/SyncModule.php:245
 msgid "Page order"
 msgstr ""
 
-#: src/Modules/Sync/SyncModule.php:245
+#: src/Modules/Sync/SyncModule.php:246
 msgid "Featured image"
 msgstr ""
 
@@ -1518,7 +1592,7 @@ msgid "Sorry, you are not allowed to apply a bundle."
 msgstr ""
 
 #: src/Modules/Tpi/BundleScreen.php:73
-#: src/Modules/Xliff/XliffScreen.php:157
+#: src/Modules/Xliff/XliffScreen.php:163
 msgid "The link has expired. Open the page again."
 msgstr ""
 
@@ -1575,146 +1649,146 @@ msgstr ""
 msgid "Applied %1$d of %2$d source posts…"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:362
+#: src/Modules/Tpi/BundleScreen.php:363
 msgid "The bundle passed every check. Below is what applying it does."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:363
+#: src/Modules/Tpi/BundleScreen.php:364
 msgid "Every post and term the import created was deleted."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:364
+#: src/Modules/Tpi/BundleScreen.php:365
 msgid "The uploaded bundle was deleted. What was already applied stays."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:393
+#: src/Modules/Tpi/BundleScreen.php:394
 msgid "Upload a bundle written by wp cfpll tp-import export on a copy of this site. It is checked, and nothing is written until you apply it."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:394
+#: src/Modules/Tpi/BundleScreen.php:395
 msgid "Bundle file (.json)"
 msgstr ""
 
 #. translators: %s: largest upload size.
-#: src/Modules/Tpi/BundleScreen.php:397
+#: src/Modules/Tpi/BundleScreen.php:398
 #, php-format
 msgid "Largest upload on this server: %s."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:398
+#: src/Modules/Tpi/BundleScreen.php:399
 msgid "Upload and check"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:402
+#: src/Modules/Tpi/BundleScreen.php:403
 msgid "Undo"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:403
+#: src/Modules/Tpi/BundleScreen.php:404
 msgid "Deletes every post and term an import created, as wp cfpll tp-import undo does. Translations that existed before and the source posts stay."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:404
+#: src/Modules/Tpi/BundleScreen.php:405
 msgid "Undo the import"
 msgstr ""
 
 #. translators: 1: site address, 2: time, 3: Companion version.
-#: src/Modules/Tpi/BundleScreen.php:419
+#: src/Modules/Tpi/BundleScreen.php:420
 #, php-format
 msgid "Bundle exported from %1$s at %2$s with Companion %3$s."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:426
+#: src/Modules/Tpi/BundleScreen.php:427
 msgid "The stored bundle cannot be read. Cancel and upload it again."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:427
-#: src/Modules/Tpi/BundleScreen.php:491
+#: src/Modules/Tpi/BundleScreen.php:428
+#: src/Modules/Tpi/BundleScreen.php:492
 msgid "Cancel"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:436
+#: src/Modules/Tpi/BundleScreen.php:437
 msgid "What applying it does"
 msgstr ""
 
 #. translators: %s: language slugs.
-#: src/Modules/Tpi/BundleScreen.php:438
+#: src/Modules/Tpi/BundleScreen.php:439
 #, php-format
 msgid "Languages: %s."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:441
+#: src/Modules/Tpi/BundleScreen.php:442
 msgid "Posts created"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:442
+#: src/Modules/Tpi/BundleScreen.php:443
 msgid "Posts updated"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:443
+#: src/Modules/Tpi/BundleScreen.php:444
 msgid "Terms created"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:444
+#: src/Modules/Tpi/BundleScreen.php:445
 msgid "Terms updated"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:445
+#: src/Modules/Tpi/BundleScreen.php:446
 msgid "Posts with misses"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:446
+#: src/Modules/Tpi/BundleScreen.php:447
 msgid "Skipped (changed here)"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:454
+#: src/Modules/Tpi/BundleScreen.php:455
 msgid "Blocking problems: fix them before applying."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:455
+#: src/Modules/Tpi/BundleScreen.php:456
 #: src/Modules/Tpi/Command.php:384
 msgid "Skipped, changed on this site after the export:"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:456
+#: src/Modules/Tpi/BundleScreen.php:457
 msgid "Skipped, edited since the import:"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:457
+#: src/Modules/Tpi/BundleScreen.php:458
 msgid "Skipped, translated before the import:"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:458
+#: src/Modules/Tpi/BundleScreen.php:459
 #: src/Modules/Tpi/Command.php:83
 msgid "URL changes:"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:472
+#: src/Modules/Tpi/BundleScreen.php:473
 msgid "Download the untranslated fields (CSV)"
 msgstr ""
 
 #. translators: 1: sources applied, 2: all sources.
-#: src/Modules/Tpi/BundleScreen.php:481
+#: src/Modules/Tpi/BundleScreen.php:482
 #, php-format
 msgid "An apply stopped after %1$d of %2$d source posts. Continue applies each remaining source once."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:487
+#: src/Modules/Tpi/BundleScreen.php:488
 msgid "Continue"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:487
+#: src/Modules/Tpi/BundleScreen.php:488
 msgid "Apply"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:501
+#: src/Modules/Tpi/BundleScreen.php:502
 msgid "Applying…"
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:502
+#: src/Modules/Tpi/BundleScreen.php:503
 msgid "A request failed. Click the button again to continue."
 msgstr ""
 
-#: src/Modules/Tpi/BundleScreen.php:503
+#: src/Modules/Tpi/BundleScreen.php:504
 msgid "Apply this bundle to this site? It creates and updates posts and terms."
 msgstr ""
 
@@ -2234,7 +2308,7 @@ msgid "One custom field key per line, such as price. Only these fields are expor
 msgstr ""
 
 #: src/Modules/Xliff/XliffScreen.php:25
-#: src/Modules/Xliff/XliffScreen.php:153
+#: src/Modules/Xliff/XliffScreen.php:159
 msgid "Sorry, you are not allowed to exchange translations."
 msgstr ""
 
@@ -2242,65 +2316,65 @@ msgstr ""
 msgid "Add at least two languages in Languages to exchange translations."
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:35
+#: src/Modules/Xliff/XliffScreen.php:37
 msgid "Export"
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:36
+#: src/Modules/Xliff/XliffScreen.php:38
 msgid "Download the title, content, excerpt and the custom fields listed on the XLIFF settings tab of one language, as an XLIFF 1.2 file for a translator."
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:41
+#: src/Modules/Xliff/XliffScreen.php:43
 msgid "Download XLIFF file"
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:44
+#: src/Modules/Xliff/XliffScreen.php:48
 msgid "Import"
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:45
+#: src/Modules/Xliff/XliffScreen.php:49
 msgid "Upload the file with its targets translated. Only existing translations are updated: nothing is created, and units whose target is empty keep their current value."
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:50
+#: src/Modules/Xliff/XliffScreen.php:54
 msgid "XLIFF file"
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:54
+#: src/Modules/Xliff/XliffScreen.php:58
 msgid "Import translations"
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:191
+#: src/Modules/Xliff/XliffScreen.php:197
 msgid "The translations were imported."
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:192
+#: src/Modules/Xliff/XliffScreen.php:198
 msgid "Some units could not be imported. The others were saved."
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:193
+#: src/Modules/Xliff/XliffScreen.php:199
 msgid "No XLIFF file was uploaded."
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:194
+#: src/Modules/Xliff/XliffScreen.php:200
 msgid "Choose two different languages."
 msgstr ""
 
 #. translators: 1: updated units, 2: skipped units.
-#: src/Modules/Xliff/XliffScreen.php:205
+#: src/Modules/Xliff/XliffScreen.php:211
 #, php-format
 msgid "%1$s updated, %2$s skipped."
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:222
+#: src/Modules/Xliff/XliffScreen.php:228
 msgid "From"
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:223
+#: src/Modules/Xliff/XliffScreen.php:229
 msgid "To"
 msgstr ""
 
-#: src/Modules/Xliff/XliffScreen.php:224
+#: src/Modules/Xliff/XliffScreen.php:230
 msgid "Into"
 msgstr ""
 

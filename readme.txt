@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.5.1
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -97,12 +97,21 @@ The distributed zip contains readable PHP source and needs no build step. Develo
 
 == Screenshots ==
 
-1. The Companion page: one switch per module, and the result of the multilingual check.
+1. The Companion page: one switch per module, search and category filters, and the result of the multilingual check.
 2. A new French translation opened with Polylang's "+", already filled with the English title and content.
 3. Translated URL slugs: a base for categories and tags in each language, the hreflang x-default choice and shared slugs.
 4. Basic synchronization: single custom fields kept the same across translations, and a summary of what syncs.
+5. Machine translation settings: provider links, billing note and the Gemini model dropdown.
+6. Multilingual SEO audit: readiness summary, check cards, language cards and the URL table.
+7. Translation exchange (XLIFF): export and import forms.
 
 == Changelog ==
+
+= 1.6.0 =
+* Improved: Modern admin interface across the Companion settings, module tabs, SEO audit, Translation status, Translation exchange and TranslatePress bundle screens: card layouts, module search and category filters, live on/off state and counts, sticky save bar with an unsaved-changes notice, clearer empty states, status pills and responsive tables.
+* Improved: Machine translation settings now show the Gemini model only for Gemini and update the provider API key and usage links immediately when the provider changes.
+* Improved: Right-to-left support across admin screens, visible toggle states, keyboard focus styles and reduced-motion support.
+* Improved: Updated WordPress.org screenshots, including the Machine translation tab, the multilingual SEO audit and Translation exchange.
 
 = 1.5.1 =
 * Improved: Machine translation settings now link to the selected provider's API key and usage pages, with a note that Google bills your project directly and Companion does not track usage or costs.

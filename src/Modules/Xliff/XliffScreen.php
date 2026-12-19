@@ -26,33 +26,39 @@ final class XliffScreen {
 		}
 		$languages = self::languages();
 		?>
-		<div class="wrap">
+		<div class="wrap cfpll-admin cfpll-xliff">
 			<h1><?php echo esc_html__( 'Translation exchange (XLIFF)', 'companion-for-polylang' ); ?></h1>
 			<?php $this->notice(); ?>
 			<?php if ( count( $languages ) < 2 ) : ?>
-				<p><?php esc_html_e( 'Add at least two languages in Languages to exchange translations.', 'companion-for-polylang' ); ?></p>
+				<div class="cfpll-panel"><div class="cfpll-panel-body"><p><?php esc_html_e( 'Add at least two languages in Languages to exchange translations.', 'companion-for-polylang' ); ?></p></div></div>
 			<?php else : ?>
-				<h2><?php esc_html_e( 'Export', 'companion-for-polylang' ); ?></h2>
-				<p><?php esc_html_e( 'Download the title, content, excerpt and the custom fields listed on the XLIFF settings tab of one language, as an XLIFF 1.2 file for a translator.', 'companion-for-polylang' ); ?></p>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-					<input type="hidden" name="action" value="<?php echo esc_attr( XliffModule::EXPORT_ACTION ); ?>" />
-					<?php wp_nonce_field( XliffModule::EXPORT_ACTION ); ?>
-					<?php $this->language_selects( $languages, 'export' ); ?>
-					<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Download XLIFF file', 'companion-for-polylang' ); ?></button></p>
-				</form>
+				<div class="cfpll-tool-grid">
+					<section class="cfpll-tool-card">
+						<h2><?php esc_html_e( 'Export', 'companion-for-polylang' ); ?></h2>
+						<p><?php esc_html_e( 'Download the title, content, excerpt and the custom fields listed on the XLIFF settings tab of one language, as an XLIFF 1.2 file for a translator.', 'companion-for-polylang' ); ?></p>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="cfpll-tool-form">
+							<input type="hidden" name="action" value="<?php echo esc_attr( XliffModule::EXPORT_ACTION ); ?>" />
+							<?php wp_nonce_field( XliffModule::EXPORT_ACTION ); ?>
+							<?php $this->language_selects( $languages, 'export' ); ?>
+							<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Download XLIFF file', 'companion-for-polylang' ); ?></button></p>
+						</form>
+					</section>
 
-				<h2><?php esc_html_e( 'Import', 'companion-for-polylang' ); ?></h2>
-				<p><?php esc_html_e( 'Upload the file with its targets translated. Only existing translations are updated: nothing is created, and units whose target is empty keep their current value.', 'companion-for-polylang' ); ?></p>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
-					<input type="hidden" name="action" value="<?php echo esc_attr( XliffModule::IMPORT_ACTION ); ?>" />
-					<?php wp_nonce_field( XliffModule::IMPORT_ACTION ); ?>
-					<p>
-						<label for="cfpll-xliff-file"><?php esc_html_e( 'XLIFF file', 'companion-for-polylang' ); ?></label>
-						<input type="file" id="cfpll-xliff-file" name="xliff_file" accept=".xliff,.xlf,.xml" required />
-					</p>
-					<?php $this->language_selects( $languages, 'import', false ); ?>
-					<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Import translations', 'companion-for-polylang' ); ?></button></p>
-				</form>
+					<section class="cfpll-tool-card">
+						<h2><?php esc_html_e( 'Import', 'companion-for-polylang' ); ?></h2>
+						<p><?php esc_html_e( 'Upload the file with its targets translated. Only existing translations are updated: nothing is created, and units whose target is empty keep their current value.', 'companion-for-polylang' ); ?></p>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data" class="cfpll-tool-form">
+							<input type="hidden" name="action" value="<?php echo esc_attr( XliffModule::IMPORT_ACTION ); ?>" />
+							<?php wp_nonce_field( XliffModule::IMPORT_ACTION ); ?>
+							<p>
+								<label for="cfpll-xliff-file"><?php esc_html_e( 'XLIFF file', 'companion-for-polylang' ); ?></label>
+								<input type="file" id="cfpll-xliff-file" name="xliff_file" accept=".xliff,.xlf,.xml" required />
+							</p>
+							<?php $this->language_selects( $languages, 'import', false ); ?>
+							<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Import translations', 'companion-for-polylang' ); ?></button></p>
+						</form>
+					</section>
+				</div>
 			<?php endif; ?>
 		</div>
 		<?php

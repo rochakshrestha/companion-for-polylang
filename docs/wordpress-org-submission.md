@@ -8,9 +8,9 @@ Owner-only from step 2 onwards. Everything before it can be checked by anyone wi
   that *start* with another product's trademark; the "… for Polylang" form is accepted and credits
   Polylang (`docs/PLAN.md`, Decisions).
 - **Non-affiliation disclaimer** in `readme.txt`, `README.md` and the settings page (CORE-08).
-- **`readme.txt`**: description, installation, FAQ, four screenshot captions that match the four
+- **`readme.txt`**: description, installation, FAQ, seven screenshot captions that match the seven
   images in `.wordpress-org/`, changelog, `Requires at least: 6.8`, `Requires PHP: 8.3`,
-  `Tested up to`, `Stable tag: 1.5.1`.
+  `Tested up to`, `Stable tag: 1.6.0`.
 - **Plugin Check and packaging** are CI gates: gate 14 (`wp plugin check` on the built zip) and
   gate 15 (the zip installs on a fresh site; uninstall leaves no `cfpll_` rows).
 - **Deploy pipeline:** `.github/workflows/release.yml` builds the zip on every tag, smoke-tests it,
@@ -43,7 +43,7 @@ Check the zip's contents (`bash bin/build-zip.sh`): `vendor/`, `node_modules/`, 
 3. When accepted, the reviewer creates the SVN repository.
 4. Add the secrets `SVN_USERNAME` and `SVN_PASSWORD` (Settings → Secrets → Actions) and set the
    repository variable `WPORG_DEPLOY` to `true` (Settings → Variables → Actions).
-5. Tag the next release (`1.5.1` after this release). The release workflow deploys the same zip it
+5. Tag the next release (`1.6.0` after this release). The release workflow deploys the same zip it
    attached to the GitHub release, so the two never drift.
 
 ## After approval
@@ -51,7 +51,7 @@ Check the zip's contents (`bash bin/build-zip.sh`): `vendor/`, `node_modules/`, 
 - `Stable tag` in `readme.txt` is what WordPress.org serves: a tag is only live once the SVN deploy
   for it finished. Check the plugin page after the workflow is green.
 - Optional, and worth doing before the first release: a banner (772×250) and an icon (128×128 and
-  256×256) in `.wordpress-org/`; the four screenshots already there are used as they are.
+  256×256) in `.wordpress-org/`; the seven screenshots already there are used as they are.
 - Updates reach users from WordPress.org, so the GitHub release is for people who install the zip by
   hand. Keep both in step; `readme.txt`'s changelog is the source of truth for both.
 

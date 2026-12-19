@@ -173,6 +173,7 @@ final class SyncModule implements HasSettings {
 		?>
 		<h3><?php esc_html_e( 'Rules', 'companion-for-polylang' ); ?></h3>
 		<p class="description"><?php esc_html_e( 'Each rule keeps one custom field equal across translations. Clear a field name to remove its rule.', 'companion-for-polylang' ); ?></p>
+		<p class="description cfpll-inline-hint"><?php esc_html_e( 'For example, keep price or phone_number the same across every translation.', 'companion-for-polylang' ); ?></p>
 		<table class="widefat striped cfpll-sync-form" role="presentation">
 			<tbody>
 			<?php foreach ( $rows as $i => $row ) : ?>
