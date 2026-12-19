@@ -22,6 +22,8 @@ defined( 'ABSPATH' ) || exit;
 final class Audit {
 
 	public const TRANSIENT = 'cfpll_seo_audit';
+	public const OPTION    = 'cfpll_seo_audit_last';
+	public const LIFETIME  = WEEK_IN_SECONDS + DAY_IN_SECONDS;
 	public const PAGE_SLUG = 'cfpll-seo-audit';
 
 	/**
@@ -33,23 +35,23 @@ final class Audit {
 		return array(
 			'hreflang'     => array(
 				__( 'Language alternate links (hreflang)', 'companion-for-polylang' ),
-				__( 'One valid hreflang set per page, each page listing itself, links absolute and on this site, every alternate linking back, and no duplicate x-default.', 'companion-for-polylang' ),
+				__( 'Each page should list its translated versions once, with full URLs on this site, and every translation should link back. Search engines use these links to show the right language.', 'companion-for-polylang' ),
 			),
 			'canonical'    => array(
 				__( 'Canonical URLs', 'companion-for-polylang' ),
-				__( 'Each page\'s canonical points to itself, not to another language or another address.', 'companion-for-polylang' ),
+				__( 'The canonical link tells search engines which address is the main version. It should point to the page itself, not to another language or another address.', 'companion-for-polylang' ),
 			),
 			'page-lang'    => array(
 				__( 'Page language', 'companion-for-polylang' ),
-				__( 'Each page\'s HTML lang attribute matches the language it belongs to.', 'companion-for-polylang' ),
+				__( 'The HTML lang value should match the language the page is written in, so browsers and search engines know which language it uses.', 'companion-for-polylang' ),
 			),
 			'urls'         => array(
 				__( 'Translated URLs open in their language', 'companion-for-polylang' ),
-				__( 'Every sampled URL answers 200 in its own language without a redirect, an error or a failed fetch.', 'companion-for-polylang' ),
+				__( 'Each translated URL should open normally (HTTP 200) in its own language, without redirecting to another address or failing to load.', 'companion-for-polylang' ),
 			),
 			'indexability' => array(
 				__( 'Indexability', 'companion-for-polylang' ),
-				__( 'No sampled page or hreflang target asks search engines not to index it.', 'companion-for-polylang' ),
+				__( 'Noindex tells search engines not to list a page. Sampled pages and pages linked as translations should not ask search engines to hide them.', 'companion-for-polylang' ),
 			),
 		);
 	}
@@ -332,12 +334,21 @@ final class Audit {
 	}
 
 	/**
-	 * Stores a snapshot.
+	 * Stores a snapshot in a transient, with a non-autoloaded option fallback for sites where
+	 * transients are dropped or cleared early.
 	 *
 	 * @param array<string, mixed> $audit Snapshot.
 	 */
 	public static function store( array $audit ): void {
-		set_transient( self::TRANSIENT, $audit, WEEK_IN_SECONDS + DAY_IN_SECONDS );
+		set_transient( self::TRANSIENT, $audit, self::LIFETIME );
+		update_option(
+			self::OPTION,
+			array(
+				'time'  => time(),
+				'audit' => $audit,
+			),
+			false
+		);
 	}
 
 	/**
@@ -347,10 +358,35 @@ final class Audit {
 	 */
 	public static function stored(): ?array {
 		$audit = get_transient( self::TRANSIENT );
-		if ( ! is_array( $audit ) || ! isset( $audit['checks'], $audit['rows'], $audit['languages'] ) || ! is_array( $audit['checks'] ) || ! is_array( $audit['rows'] ) ) {
-			return null;
+		if ( self::is_snapshot( $audit ) ) {
+			return $audit;
 		}
-		return $audit;
+		$saved = get_option( self::OPTION );
+		if (
+			is_array( $saved )
+			&& isset( $saved['time'], $saved['audit'] )
+			&& time() - (int) $saved['time'] <= self::LIFETIME
+			&& self::is_snapshot( $saved['audit'] )
+		) {
+			return $saved['audit'];
+		}
+		return null;
+	}
+
+	/**
+	 * Removes the fallback snapshot when the transient is deleted.
+	 */
+	public static function forget(): void {
+		delete_option( self::OPTION );
+	}
+
+	/**
+	 * Whether a value looks like an audit snapshot.
+	 *
+	 * @param mixed $audit Value.
+	 */
+	private static function is_snapshot( $audit ): bool {
+		return is_array( $audit ) && isset( $audit['checks'], $audit['rows'], $audit['languages'] ) && is_array( $audit['checks'] ) && is_array( $audit['rows'] );
 	}
 
 	/**
@@ -380,6 +416,7 @@ final class Audit {
 		$languages = (array) pll_languages_list( array( 'fields' => '' ) );
 		$audit     = self::stored();
 		$done      = isset( $_GET['cfpll_seo'] ) && 'done' === sanitize_key( wp_unslash( $_GET['cfpll_seo'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice selection.
+		$failed    = isset( $_GET['cfpll_seo'] ) && 'failed' === sanitize_key( wp_unslash( $_GET['cfpll_seo'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice selection.
 		?>
 		<div class="wrap cfpll-admin cfpll-seo-audit">
 			<h1><?php esc_html_e( 'Multilingual SEO audit', 'companion-for-polylang' ); ?></h1>
@@ -392,6 +429,8 @@ final class Audit {
 			<?php else : ?>
 				<?php if ( $done ) : ?>
 					<div class="notice notice-success inline"><p><?php esc_html_e( 'The SEO audit finished.', 'companion-for-polylang' ); ?></p></div>
+				<?php elseif ( $failed ) : ?>
+					<div class="notice notice-error inline"><p><?php esc_html_e( 'The SEO audit ran but its results could not be saved. Please try again.', 'companion-for-polylang' ); ?></p></div>
 				<?php endif; ?>
 				<?php self::summary( $audit ); ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="cfpll-seo-audit-form">
@@ -404,8 +443,11 @@ final class Audit {
 					<?php self::check_cards( $audit ); ?>
 					<?php self::language_cards( $audit ); ?>
 					<?php self::url_table( $audit ); ?>
+				<?php else : ?>
+					<?php self::getting_started(); ?>
 				<?php endif; ?>
 				<h2><?php esc_html_e( 'Configuration summary', 'companion-for-polylang' ); ?></h2>
+				<p class="cfpll-seo-section-help"><?php esc_html_e( 'These are your current site settings, shown for context only. The audit does not change any of them.', 'companion-for-polylang' ); ?></p>
 				<?php self::config_table( $polylang ); ?>
 			<?php endif; ?>
 		</div>
@@ -422,7 +464,7 @@ final class Audit {
 			?>
 			<div class="cfpll-seo-summary" data-status="not_checked">
 				<h2><?php esc_html_e( 'No SEO audit has been run yet.', 'companion-for-polylang' ); ?></h2>
-				<p><?php esc_html_e( 'The audit fetches a sample of your pages as a logged-out visitor and checks hreflang links, canonical URLs, page languages, same-language URLs and indexability. It only reads your site.', 'companion-for-polylang' ); ?></p>
+				<p><?php esc_html_e( 'Run the audit to check whether your translated pages are easy for search engines to understand. It reads a small sample of your pages as a normal visitor would and then tells you what passed and what needs attention.', 'companion-for-polylang' ); ?></p>
 			</div>
 			<?php
 			return;
@@ -433,6 +475,11 @@ final class Audit {
 			'recommended' => __( 'SEO improvements recommended', 'companion-for-polylang' ),
 			'not_checked' => __( 'Some pages could not be checked', 'companion-for-polylang' ),
 		)[ $status ];
+		$next   = array(
+			'good'        => __( 'Nothing needs fixing in the sampled pages. Run the audit again after you change translations, URLs or SEO settings.', 'companion-for-polylang' ),
+			'recommended' => __( 'Open the checks marked Needs attention below, fix the listed problems on those URLs, then run the audit again.', 'companion-for-polylang' ),
+			'not_checked' => __( 'Some pages could not be fetched. Make sure your site can request its own pages (loopback requests), then run the audit again. Any results that were collected are still shown below.', 'companion-for-polylang' ),
+		)[ $status ];
 		$passed = 0;
 		$total  = count( self::checks() );
 		foreach ( (array) $audit['checks'] as $check ) {
@@ -442,7 +489,7 @@ final class Audit {
 		}
 		$time = (int) ( $audit['time'] ?? 0 );
 		printf(
-			'<div class="cfpll-seo-summary" data-status="%s"><h2><span class="cfpll-seo-icon" aria-hidden="true">%s</span> %s</h2><p>%s</p></div>',
+			'<div class="cfpll-seo-summary" data-status="%s"><h2><span class="cfpll-seo-icon" aria-hidden="true">%s</span> %s</h2><p>%s</p><p class="cfpll-seo-next">%s</p></div>',
 			esc_attr( $status ),
 			esc_html( 'good' === $status ? '✓' : ( 'recommended' === $status ? '!' : '–' ) ),
 			esc_html( $label ),
@@ -456,8 +503,31 @@ final class Audit {
 					$total,
 					$time > 0 ? (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time ) : __( 'unknown', 'companion-for-polylang' )
 				)
-			)
+			),
+			esc_html( $next )
 		);
+	}
+
+	/**
+	 * Plain-language introduction shown before the first audit.
+	 */
+	private static function getting_started(): void {
+		?>
+		<div class="cfpll-seo-getting-started">
+			<h2><?php esc_html_e( 'How the audit works', 'companion-for-polylang' ); ?></h2>
+			<ol class="cfpll-seo-steps">
+				<li><strong><?php esc_html_e( 'Run the audit.', 'companion-for-polylang' ); ?></strong> <?php esc_html_e( 'It fetches a small sample of pages from each language as a logged-out visitor.', 'companion-for-polylang' ); ?></li>
+				<li><strong><?php esc_html_e( 'Read the results.', 'companion-for-polylang' ); ?></strong> <?php esc_html_e( 'Each check says what it found and links to the exact URLs that need attention.', 'companion-for-polylang' ); ?></li>
+				<li><strong><?php esc_html_e( 'Fix and run again.', 'companion-for-polylang' ); ?></strong> <?php esc_html_e( 'The audit only reads your pages. Make changes in your site or Polylang settings, then run it again to see if the issue is gone.', 'companion-for-polylang' ); ?></li>
+			</ol>
+			<h3><?php esc_html_e( 'What the audit checks', 'companion-for-polylang' ); ?></h3>
+			<ul class="cfpll-seo-preview">
+				<?php foreach ( self::checks() as list( $title, $explanation ) ) : ?>
+					<li><strong><?php echo esc_html( $title ); ?></strong> <?php echo esc_html( $explanation ); ?></li>
+				<?php endforeach; ?>
+			</ul>
+		</div>
+		<?php
 	}
 
 	/**
@@ -466,7 +536,7 @@ final class Audit {
 	 * @param array<string, mixed>|null $audit Snapshot.
 	 */
 	private static function check_cards( ?array $audit ): void {
-		echo '<h2>' . esc_html__( 'SEO checks', 'companion-for-polylang' ) . '</h2><div class="cfpll-seo-checks">';
+		echo '<h2>' . esc_html__( 'SEO checks', 'companion-for-polylang' ) . '</h2><p class="cfpll-seo-section-help">' . esc_html__( 'Each card covers one area search engines check. Open the link on a card to see the affected URLs and what to fix.', 'companion-for-polylang' ) . '</p><div class="cfpll-seo-checks">';
 		foreach ( self::checks() as $key => list( $title, $explanation ) ) {
 			$check  = null !== $audit && isset( $audit['checks'][ $key ] ) && is_array( $audit['checks'][ $key ] ) ? $audit['checks'][ $key ] : null;
 			$status = null === $check ? 'not_checked' : (string) ( $check['status'] ?? 'not_checked' );
@@ -518,7 +588,7 @@ final class Audit {
 	 * @param array<string, mixed> $audit Snapshot.
 	 */
 	private static function language_cards( array $audit ): void {
-		echo '<h2>' . esc_html__( 'By language', 'companion-for-polylang' ) . '</h2><div class="cfpll-seo-languages">';
+		echo '<h2>' . esc_html__( 'By language', 'companion-for-polylang' ) . '</h2><p class="cfpll-seo-section-help">' . esc_html__( 'A quick summary for each language: how many of its sampled pages were checked and how many checks passed.', 'companion-for-polylang' ) . '</p><div class="cfpll-seo-languages">';
 		$cats    = array_keys( self::checks() );
 		$default = function_exists( 'pll_default_language' ) ? (string) pll_default_language() : '';
 		foreach ( (array) $audit['languages'] as $slug => $language ) {
@@ -598,6 +668,7 @@ final class Audit {
 		}
 		?>
 		<h2><?php esc_html_e( 'URLs checked', 'companion-for-polylang' ); ?></h2>
+		<p class="cfpll-seo-section-help"><?php esc_html_e( 'Every URL the audit fetched, with its language, HTTP status, declared page language, canonical link and the issues found on that page.', 'companion-for-polylang' ); ?></p>
 		<?php foreach ( $keys as $check ) : ?>
 			<?php if ( ! $present[ $check ] ) : ?>
 				<span id="cfpll-seo-issues-<?php echo esc_attr( $check ); ?>" class="cfpll-seo-anchor"></span>
