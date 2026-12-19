@@ -946,14 +946,6 @@
 	font-size: 16px;
 }
 
-.cfpll-admin .cfpll-seo-getting-started h3 {
-	margin: 18px 0 8px;
-	padding-top: 16px;
-	border-top: 1px solid var(--cfpll-border-soft);
-	font-size: 14px;
-}
-
-.cfpll-admin .cfpll-seo-steps,
 .cfpll-admin .cfpll-seo-preview {
 	margin: 0;
 	padding-inline-start: 20px;
@@ -962,12 +954,10 @@
 	line-height: 1.6;
 }
 
-.cfpll-admin .cfpll-seo-steps li,
 .cfpll-admin .cfpll-seo-preview li {
-	margin: 0 0 8px;
+	margin: 0 0 6px;
 }
 
-.cfpll-admin .cfpll-seo-steps strong,
 .cfpll-admin .cfpll-seo-preview strong {
 	color: var(--cfpll-text);
 }
