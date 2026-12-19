@@ -168,7 +168,7 @@ final class Settings {
 	}
 
 	/**
-	 * Renders the page: the disclaimer, the tab links, then the current tab.
+	 * Renders the page: the plugin header, the tab links and current tab, then the disclaimer.
 	 */
 	public function render(): void {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
@@ -181,18 +181,8 @@ final class Settings {
 			<header class="cfpll-page-header">
 				<h1><?php esc_html_e( 'Companion for Polylang', 'companion-for-polylang' ); ?></h1>
 				<span class="cfpll-version-badge" aria-hidden="true">v<?php echo esc_html( CFPLL_VERSION ); ?></span>
+				<p class="cfpll-page-tagline"><?php esc_html_e( 'Extra features for free Polylang: translated slugs, content duplication, field sync, media, SEO and more.', 'companion-for-polylang' ); ?></p>
 			</header>
-
-			<div class="notice notice-info inline cfpll-disclaimer">
-				<p>
-					<?php esc_html_e( 'Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.', 'companion-for-polylang' ); ?>
-				</p>
-				<p>
-					<a href="https://polylang.pro/documentation/"><?php esc_html_e( 'Official Polylang documentation', 'companion-for-polylang' ); ?></a>
-					&middot;
-					<a href="https://polylang.pro/"><?php esc_html_e( 'For official premium support and advanced features, see Polylang Pro', 'companion-for-polylang' ); ?></a>
-				</p>
-			</div>
 
 			<?php $this->render_summary( $tab ); ?>
 			<?php
@@ -204,21 +194,42 @@ final class Settings {
 				$this->render_modules_tab();
 			}
 			?>
+
+			<div class="notice notice-info inline cfpll-disclaimer">
+				<p>
+					<?php esc_html_e( 'Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.', 'companion-for-polylang' ); ?>
+				</p>
+				<p>
+					<a href="https://polylang.pro/documentation/"><?php esc_html_e( 'Official Polylang documentation', 'companion-for-polylang' ); ?></a>
+					&middot;
+					<a href="https://polylang.pro/"><?php esc_html_e( 'For official premium support and advanced features, see Polylang Pro', 'companion-for-polylang' ); ?></a>
+				</p>
+			</div>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Tab links: Modules first, then one per module with settings, in registry order.
+	 * Tab links: Modules first, then one per enabled module with settings, in registry order.
+	 * An off or held-back module's tab still appears as the active tab while it is viewed from its
+	 * module card's Settings link.
 	 *
 	 * @param string $current Current tab.
 	 */
 	private function render_tab_links( string $current ): void {
-		$base = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
-		$tabs = array( self::MODULES_TAB => array( __( 'Modules', 'companion-for-polylang' ), $base ) );
-		foreach ( $this->plugin->registry()->with_settings() as $id => $module ) {
+		$base     = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
+		$registry = $this->plugin->registry();
+		$settings = Options::get();
+		$blocked  = $registry->blocked_by_pro();
+		$tabs     = array( self::MODULES_TAB => array( __( 'Modules', 'companion-for-polylang' ), $base ) );
+		foreach ( $registry->with_settings() as $id => $module ) {
+			$id      = (string) $id;
+			$enabled = $registry->switched_on( $settings['modules'], $id ) && ! in_array( $id, $blocked, true );
+			if ( ! $enabled && $id !== $current ) {
+				continue;
+			}
 			$label = $module->title();
-			if ( ! Options::is_module_enabled( (string) $id ) ) {
+			if ( ! $enabled ) {
 				/* translators: %s: module title. */
 				$label = sprintf( __( '%s (off)', 'companion-for-polylang' ), $label );
 			}
@@ -280,7 +291,7 @@ final class Settings {
 	}
 
 	/**
-	 * Sticky save bar and unsaved-changes indicator of a settings form.
+	 * Save bar and unsaved-changes indicator of a settings form.
 	 */
 	private function render_save_bar(): void {
 		?>

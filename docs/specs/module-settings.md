@@ -8,6 +8,8 @@ Owner approval: 2026-11-15. The owner also approved these changes made while wri
 - The form posts `_tab`; a save survives WordPress running the sanitize callback twice on a fresh site.
 - "Held back by Polylang Pro" is defined as listed in `Registry::blocked_by_pro()`.
 
+The owner approved this amendment on 2026-12-19: module settings tabs are shown only while the module is enabled, and an off or held-back module's tab is reachable from its Settings link on the Modules tab and appears as the active tab while it is viewed.
+
 <!-- CORE-11 and CORE-12 extend docs/specs/foundation.md. They live in their own file because
 foundation.md is `implemented`, and gate 5 would fail there until their tests exist. -->
 
@@ -41,7 +43,7 @@ None of its own. Module settings are stored under `cfpll_settings[<module id>]`,
 Nothing new: everything stays inside the existing `cfpll_settings` option, so CORE-10 (uninstall) already covers it.
 
 ## Acceptance criteria
-- **CORE-11** [security] Given registered modules, some of which implement `HasSettings`, when an administrator opens the settings page, then it shows a "Modules" tab (the on/off switches, the default) followed by one tab per `HasSettings` module, in registry order, as links to `admin.php?page=cfpll&tab=<id>`, with `aria-current="page"` on the active tab. A module without `HasSettings` gets no tab. A `tab` value that is not the id of such a module (missing, unknown, or not a valid id) shows the Modules tab. The tab of a module that is switched off, or held back by Polylang Pro, still opens, and says so above its fields.
+- **CORE-11** [security] Given registered modules, some of which implement `HasSettings`, when an administrator opens the settings page, then it shows a "Modules" tab (the on/off switches, the default) followed by one tab per enabled `HasSettings` module (switched on and not held back by Polylang Pro), in registry order, as links to `admin.php?page=cfpll&tab=<id>`, with `aria-current="page"` on the active tab. Switched-off and held-back modules get no tab link in the nav. A module without `HasSettings` gets no tab. A `tab` value that is not the id of such a module (missing, unknown, or not a valid id) shows the Modules tab. The tab of a module that is switched off, or held back by Polylang Pro, still opens from the Settings link on its module card, says so above its fields, and appears as the active `(off)` tab in the nav while it is viewed; on the Modules tab its link is absent. The Settings link on each module card stays present while the module is off.
 - **CORE-12** [security] Given a module with `HasSettings`, when its tab is saved through `options.php`, then `cfpll_settings[<id>]` holds exactly what its `sanitize_settings()` returned, the module switches and every other module's settings are unchanged, and when the Modules tab is saved, every module's settings are unchanged. A save without the `cfpll-options` nonce, or by a user without `manage_options`, changes nothing. `Options::module_settings( $module )` returns `default_settings()` with stored values for its keys put over it, ignoring stored keys that `default_settings()` does not have.
 
 ## Edge cases
