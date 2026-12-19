@@ -53,6 +53,14 @@
 	margin: 8px 0 18px;
 }
 
+.cfpll-admin .cfpll-page-tagline {
+	flex-basis: 100%;
+	margin: 0;
+	color: var(--cfpll-muted);
+	font-size: 13px;
+	line-height: 1.5;
+}
+
 .cfpll-admin .cfpll-page-header h1,
 .cfpll-admin.wrap > h1 {
 	margin: 0;
@@ -97,7 +105,7 @@
 	border: 1px solid var(--cfpll-border);
 	border-inline-start: 4px solid var(--cfpll-accent);
 	background: var(--cfpll-surface);
-	margin-bottom: 20px;
+	margin: 24px 0 0;
 }
 
 .cfpll-admin .notice.cfpll-disclaimer p {
@@ -894,6 +902,35 @@
 }
 
 /* SEO audit */
+.cfpll-admin .cfpll-seo-intro {
+	margin: 0 0 20px;
+	color: var(--cfpll-muted);
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+.cfpll-admin .cfpll-readonly-badge {
+	display: inline-flex;
+	align-items: center;
+	margin-inline-end: 6px;
+	padding: 2px 9px;
+	border-radius: 999px;
+	background: var(--cfpll-accent-soft);
+	color: var(--cfpll-accent-hover);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.5;
+	vertical-align: 1px;
+	cursor: help;
+}
+
+.cfpll-admin .cfpll-seo-config-help {
+	margin: 0 0 12px;
+	color: var(--cfpll-muted);
+	font-size: 12.5px;
+	line-height: 1.55;
+}
+
 .cfpll-admin .cfpll-seo-summary {
 	display: flex;
 	flex-direction: column;

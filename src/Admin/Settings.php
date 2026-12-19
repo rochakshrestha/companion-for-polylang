@@ -168,7 +168,7 @@ final class Settings {
 	}
 
 	/**
-	 * Renders the page: the disclaimer, the tab links, then the current tab.
+	 * Renders the page: the plugin header, the tab links and current tab, then the disclaimer.
 	 */
 	public function render(): void {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
@@ -181,18 +181,8 @@ final class Settings {
 			<header class="cfpll-page-header">
 				<h1><?php esc_html_e( 'Companion for Polylang', 'companion-for-polylang' ); ?></h1>
 				<span class="cfpll-version-badge" aria-hidden="true">v<?php echo esc_html( CFPLL_VERSION ); ?></span>
+				<p class="cfpll-page-tagline"><?php esc_html_e( 'Extra features for free Polylang: translated slugs, content duplication, field sync, media, SEO and more.', 'companion-for-polylang' ); ?></p>
 			</header>
-
-			<div class="notice notice-info inline cfpll-disclaimer">
-				<p>
-					<?php esc_html_e( 'Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.', 'companion-for-polylang' ); ?>
-				</p>
-				<p>
-					<a href="https://polylang.pro/documentation/"><?php esc_html_e( 'Official Polylang documentation', 'companion-for-polylang' ); ?></a>
-					&middot;
-					<a href="https://polylang.pro/"><?php esc_html_e( 'For official premium support and advanced features, see Polylang Pro', 'companion-for-polylang' ); ?></a>
-				</p>
-			</div>
 
 			<?php $this->render_summary( $tab ); ?>
 			<?php
@@ -204,6 +194,17 @@ final class Settings {
 				$this->render_modules_tab();
 			}
 			?>
+
+			<div class="notice notice-info inline cfpll-disclaimer">
+				<p>
+					<?php esc_html_e( 'Companion for Polylang is an independent, free add-on for free Polylang. It is not affiliated with or endorsed by WP SYNTEX, the makers of Polylang.', 'companion-for-polylang' ); ?>
+				</p>
+				<p>
+					<a href="https://polylang.pro/documentation/"><?php esc_html_e( 'Official Polylang documentation', 'companion-for-polylang' ); ?></a>
+					&middot;
+					<a href="https://polylang.pro/"><?php esc_html_e( 'For official premium support and advanced features, see Polylang Pro', 'companion-for-polylang' ); ?></a>
+				</p>
+			</div>
 		</div>
 		<?php
 	}

@@ -383,6 +383,10 @@ final class Audit {
 		?>
 		<div class="wrap cfpll-admin cfpll-seo-audit">
 			<h1><?php esc_html_e( 'Multilingual SEO audit', 'companion-for-polylang' ); ?></h1>
+			<p class="cfpll-seo-intro">
+				<span class="cfpll-readonly-badge" title="<?php esc_attr_e( 'This audit only reads your pages. It never edits content, options, redirects or Polylang settings.', 'companion-for-polylang' ); ?>"><?php esc_html_e( 'Read-only', 'companion-for-polylang' ); ?></span>
+				<?php esc_html_e( 'Checks how your multilingual pages look to search engines: hreflang links, canonical URLs, page languages, translated URLs and indexability. The audit fetches a sample of your pages as a logged-out visitor and never changes your content or settings.', 'companion-for-polylang' ); ?>
+			</p>
 			<?php if ( count( $languages ) < 2 ) : ?>
 				<p><?php esc_html_e( 'Add a second language to run the multilingual SEO audit.', 'companion-for-polylang' ); ?></p>
 			<?php else : ?>
@@ -393,8 +397,8 @@ final class Audit {
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="cfpll-seo-audit-form">
 					<input type="hidden" name="action" value="cfpll_seo_audit" />
 					<?php wp_nonce_field( 'cfpll_seo_audit' ); ?>
-					<button type="submit" class="button button-primary" id="cfpll-seo-audit-run" name="cfpll-seo-audit-run"><?php esc_html_e( 'Run SEO audit', 'companion-for-polylang' ); ?></button>
-					<a class="button" href="<?php echo esc_url( admin_url( 'site-health.php' ) ); ?>"><?php esc_html_e( 'Open Site Health', 'companion-for-polylang' ); ?></a>
+					<button type="submit" class="button button-primary" id="cfpll-seo-audit-run" name="cfpll-seo-audit-run" title="<?php esc_attr_e( 'Fetches a sample of your pages as a logged-out visitor. Read-only: it never changes your content or settings.', 'companion-for-polylang' ); ?>"><?php esc_html_e( 'Run SEO audit', 'companion-for-polylang' ); ?></button>
+					<a class="button" href="<?php echo esc_url( admin_url( 'site-health.php' ) ); ?>" title="<?php esc_attr_e( 'Opens the same multilingual checks under Tools → Site Health.', 'companion-for-polylang' ); ?>"><?php esc_html_e( 'Open Site Health', 'companion-for-polylang' ); ?></a>
 				</form>
 				<?php if ( null !== $audit ) : ?>
 					<?php self::check_cards( $audit ); ?>
@@ -468,12 +472,15 @@ final class Audit {
 			$status = null === $check ? 'not_checked' : (string) ( $check['status'] ?? 'not_checked' );
 			$issues = null === $check ? 0 : (int) ( $check['issues'] ?? 0 );
 			$label  = 'good' === $status ? __( 'Passed', 'companion-for-polylang' ) : ( 'recommended' === $status ? __( 'Needs attention', 'companion-for-polylang' ) : __( 'Not checked', 'companion-for-polylang' ) );
+			$help   = $explanation . ' ' . self::status_help( $status );
 			printf(
-				'<div class="cfpll-seo-check" data-check="%s" data-status="%s"><h3>%s</h3><p><span class="cfpll-seo-badge" data-status="%s">%s</span></p><p>%s</p><p>%s</p><p><a href="#cfpll-seo-issues-%s">%s</a></p></div>',
+				'<div class="cfpll-seo-check" data-check="%s" data-status="%s" title="%s"><h3>%s</h3><p><span class="cfpll-seo-badge" data-status="%s" title="%s">%s</span></p><p>%s</p><p>%s</p><p><a href="#cfpll-seo-issues-%s">%s</a></p></div>',
 				esc_attr( $key ),
 				esc_attr( $status ),
+				esc_attr( $help ),
 				esc_html( $title ),
 				esc_attr( $status ),
+				esc_attr( $help ),
 				esc_html( $label ),
 				esc_html( $explanation ),
 				esc_html(
@@ -488,6 +495,21 @@ final class Audit {
 			);
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Hover help for a check or URL status.
+	 *
+	 * @param string $status Status key.
+	 */
+	private static function status_help( string $status ): string {
+		if ( 'good' === $status ) {
+			return __( 'Read-only: this check passed and found no issues in the sampled pages.', 'companion-for-polylang' );
+		}
+		if ( 'recommended' === $status ) {
+			return __( 'Read-only: this check found issues to review in the listed URLs and issues.', 'companion-for-polylang' );
+		}
+		return __( 'Read-only: this check could not be completed, for example because a page fetch failed.', 'companion-for-polylang' );
 	}
 
 	/**
@@ -551,7 +573,7 @@ final class Audit {
 				<p><?php echo '' !== $home ? '<a href="' . esc_url( $home ) . '">' . esc_html( $home ) . '</a>' : '—'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></p>
 				<p><?php echo esc_html( sprintf( /* translators: %d: pages checked. */ _n( '%d page checked', '%d pages checked', $pages, 'companion-for-polylang' ), $pages ) ); ?></p>
 				<p><?php echo esc_html( $passed ); ?></p>
-				<p><?php echo esc_html( $state . ' · ' . sprintf( /* translators: %d: issues. */ _n( '%d issue', '%d issues', $count, 'companion-for-polylang' ), $count ) ); ?></p>
+				<p title="<?php esc_attr_e( 'Read-only: OK means no issues were found for this language; Needs attention means at least one check found an issue; Could not check means a page fetch failed.', 'companion-for-polylang' ); ?>"><?php echo esc_html( $state . ' · ' . sprintf( /* translators: %d: issues. */ _n( '%d issue', '%d issues', $count, 'companion-for-polylang' ), $count ) ); ?></p>
 			</div>
 			<?php
 		}
@@ -622,7 +644,7 @@ final class Audit {
 							endif;
 						endforeach;
 						?>
-						<span class="cfpll-seo-badge" data-status="<?php echo esc_attr( $status ); ?>"><?php echo esc_html( $label ); ?></span>
+						<span class="cfpll-seo-badge" data-status="<?php echo esc_attr( $status ); ?>" title="<?php echo esc_attr( self::status_help( $status ) ); ?>"><?php echo esc_html( $label ); ?></span>
 						<?php if ( array() !== $issues ) : ?>
 							<ul class="cfpll-seo-issues">
 								<?php foreach ( $issues as $message ) : ?>
@@ -673,15 +695,16 @@ final class Audit {
 				? array( __( 'Handled by your SEO plugin', 'companion-for-polylang' ), 'OK' )
 				: array( __( 'Sitemaps disabled', 'companion-for-polylang' ), 'Needs attention' ) );
 		$rows    = array(
-			array( __( 'Polylang URL mode', 'companion-for-polylang' ), $modes[ $mode ] ?? __( 'Unknown', 'companion-for-polylang' ), 'Info' ),
-			array( __( 'Translated URL slugs', 'companion-for-polylang' ), $slug_on ? sprintf( /* translators: %d: custom bases. */ __( 'On — %d custom bases', 'companion-for-polylang' ), $bases ) : __( 'Off — standard Polylang URLs', 'companion-for-polylang' ), 'Info' ),
+			array( __( 'Polylang URL mode', 'companion-for-polylang' ), $modes[ $mode ] ?? __( 'Unknown', 'companion-for-polylang' ), 'Info', __( 'How Polylang places the language in your URLs: directory, subdomain, domain or language from content.', 'companion-for-polylang' ) ),
+			array( __( 'Translated URL slugs', 'companion-for-polylang' ), $slug_on ? sprintf( /* translators: %d: custom bases. */ __( 'On — %d custom bases', 'companion-for-polylang' ), $bases ) : __( 'Off — standard Polylang URLs', 'companion-for-polylang' ), 'Info', __( 'Whether Companion for Polylang translates URL slugs and how many custom bases are configured.', 'companion-for-polylang' ) ),
 		);
 		if ( $slug_on ) {
-			$rows[] = array( __( 'hreflang x-default', 'companion-for-polylang' ), (string) ( $slug['x_default'] ?? 'polylang' ), 'Info' );
+			$rows[] = array( __( 'hreflang x-default', 'companion-for-polylang' ), (string) ( $slug['x_default'] ?? 'polylang' ), 'Info', __( 'Which URL is sent as x-default in hreflang links: the Polylang default or a chosen language.', 'companion-for-polylang' ) );
 		}
-		$rows[] = array( __( 'SEO plugin compatibility', 'companion-for-polylang' ), $plugin, ( $yoast || $rank ) ? 'OK' : 'Info' );
-		$rows[] = array( __( 'Sitemaps', 'companion-for-polylang' ), $sitemap[0], $sitemap[1] );
+		$rows[] = array( __( 'SEO plugin compatibility', 'companion-for-polylang' ), $plugin, ( $yoast || $rank ) ? 'OK' : 'Info', __( 'Shows whether Yoast SEO or Rank Math is active and recognised as compatible.', 'companion-for-polylang' ) );
+		$rows[] = array( __( 'Sitemaps', 'companion-for-polylang' ), $sitemap[0], $sitemap[1], __( 'Checks whether WordPress core sitemaps are enabled, or whether your SEO plugin handles sitemaps.', 'companion-for-polylang' ) );
 		?>
+		<p class="cfpll-seo-config-help"><?php esc_html_e( 'Status key: OK means the setting is configured as expected; Info is for reference only and needs no action; Needs attention means you should review the setting because it can affect multilingual SEO.', 'companion-for-polylang' ); ?></p>
 		<div class="cfpll-table-wrap">
 		<table class="widefat striped cfpll-seo-config">
 			<caption><?php esc_html_e( 'Read-only summary of the site configuration used for multilingual SEO.', 'companion-for-polylang' ); ?></caption>
@@ -691,8 +714,9 @@ final class Audit {
 				<th scope="col"><?php esc_html_e( 'Status', 'companion-for-polylang' ); ?></th>
 			</tr></thead>
 			<tbody>
-			<?php foreach ( $rows as list( $label, $value, $status ) ) : ?>
-				<tr><th scope="row"><?php echo esc_html( $label ); ?></th><td><?php echo esc_html( $value ); ?></td><td><?php echo esc_html( $status ); ?></td></tr>
+			<?php foreach ( $rows as list( $label, $value, $status, $help ) ) : ?>
+				<?php $status_help = 'OK' === $status ? __( 'Configured as expected.', 'companion-for-polylang' ) : ( 'Needs attention' === $status ? __( 'Review this setting: it can affect multilingual SEO.', 'companion-for-polylang' ) : __( 'For reference only; no action needed.', 'companion-for-polylang' ) ); ?>
+				<tr><th scope="row" title="<?php echo esc_attr( $help ); ?>"><?php echo esc_html( $label ); ?></th><td title="<?php echo esc_attr( $help ); ?>"><?php echo esc_html( $value ); ?></td><td title="<?php echo esc_attr( $status_help ); ?>"><?php echo esc_html( $status ); ?></td></tr>
 			<?php endforeach; ?>
 			</tbody>
 		</table>
