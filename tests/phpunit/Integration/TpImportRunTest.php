@@ -9,6 +9,8 @@
 
 namespace CompanionForPolylang\Tests\Integration;
 
+use CompanionForPolylang\Modules\Tpi\Cache;
+use CompanionForPolylang\Modules\Tpi\Spawner;
 use CompanionForPolylang\Options;
 use CompanionForPolylang\Tests\Fixtures\TpImportFakes;
 use CompanionForPolylang\Tests\Fixtures\TpImportRunSite;
@@ -211,6 +213,109 @@ class TpImportRunTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Fluent Forms', $out );
 		$this->assertStringContainsString( 'issues?q=is%3Aissue+is%3Aopen+TPI', $out );
 		$this->assertSame( $before, $this->tpi_counts(), 'readiness writes nothing' );
+
+		update_option(
+			\CompanionForPolylang\Modules\Tpi\Writer::RUNS_OPTION,
+			array(
+				3 => array(
+					'id'     => 3,
+					'time'   => time(),
+					'counts' => array(
+						'created'       => 2,
+						'updated'       => 1,
+						'terms_created' => 1,
+						'terms_updated' => 0,
+					),
+				),
+			)
+		);
+		$out = $this->tpi_cli( 'readiness', array( 'ids' => (string) $this->run_ids['story'] ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'PASS: last import run is 3', $out );
+	}
+
+	/**
+	 * `readiness` validates a baseline file when given and stops with exit 1 when it is missing or
+	 * invalid.
+	 *
+	 * @spec TPI-01
+	 */
+	public function test_readiness_checks_the_baseline_file(): void {
+		$valid = trailingslashit( get_temp_dir() ) . 'cfpll-readiness-baseline.json';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- test fixture.
+		file_put_contents(
+			$valid,
+			(string) wp_json_encode(
+				array(
+					'format' => 1,
+					'pages'  => array(),
+				)
+			)
+		);
+		$out = $this->tpi_cli( 'readiness', array( 'baseline' => $valid ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'PASS: baseline', $out );
+
+		$out = $this->tpi_cli( 'readiness', array( 'baseline' => get_temp_dir() . 'cfpll-no-such-baseline.json' ) );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'FAIL: baseline', $out );
+	}
+
+	/**
+	 * The bounded child-process pool keeps job order, handles a job that writes no result, falls back
+	 * when a process cannot start, and cleans its temporary files.
+	 *
+	 * @spec TPI-20
+	 */
+	public function test_spawner_pool_keeps_order_and_handles_failures(): void {
+		$open      = static function ( array $cmd, array $descriptors, array &$pipes ): mixed {
+			unset( $descriptors );
+			$pipes = array();
+			$out   = (string) $cmd[ count( $cmd ) - 2 ];
+			$label = (string) $cmd[ count( $cmd ) - 1 ];
+			if ( 'fallback' === $label ) {
+				return false;
+			}
+			if ( 'empty' === $label ) {
+				return fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- test process handle.
+			}
+			file_put_contents( $out, (string) wp_json_encode( array( 'label' => $label ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- test fixture.
+			return fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- test process handle.
+		};
+		$wait      = static function ( $process ): int {
+			if ( is_resource( $process ) ) {
+				fclose( $process ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- test process handle.
+			}
+			return 0;
+		};
+		$terminate = static function ( $process ): void {
+			unset( $process );
+		};
+		Spawner::use_runner(
+			array(
+				'open'      => $open,
+				'wait'      => $wait,
+				'terminate' => $terminate,
+			)
+		);
+		try {
+			$jobs = array();
+			foreach ( array( 'first', 'empty', 'fallback', 'last' ) as $label ) {
+				$jobs[ $label ] = array(
+					'require' => __FILE__,
+					'url'     => home_url( '/' ),
+					'command' => array( 'fake', '{out}', $label ),
+				);
+			}
+			$results = Spawner::run( $jobs, 2 );
+			$this->assertSame( array( 'first', 'empty', 'fallback', 'last' ), array_keys( $results ), 'Result order follows the input jobs.' );
+			$this->assertSame( array( 'label' => 'first' ), $results['first'] );
+			$this->assertNull( $results['empty'] );
+			$this->assertNull( $results['fallback'] );
+			$this->assertSame( array( 'label' => 'last' ), $results['last'] );
+		} finally {
+			Spawner::use_runner( null );
+		}
 	}
 
 	/**
@@ -469,6 +574,49 @@ class TpImportRunTest extends WP_UnitTestCase {
 			remove_action( 'created_term', array( $probe, 'purge' ) );
 			remove_action( 'cfpll_tpi_purge_cache', $trigger );
 		}
+	}
+
+	/**
+	 * Cache suspension detaches known cache plugin callbacks in object, closure and string forms,
+	 * ignores a second suspend call, and restores them.
+	 *
+	 * @spec TPI-26
+	 */
+	public function test_cache_suspend_detaches_all_callback_shapes_and_restores(): void {
+		$probe   = new \CompanionForPolylang\Tests\Fixtures\LiteSpeed_Cache_Probe();
+		$closure = $probe->closure();
+		$string  = 'CompanionForPolylang\\Tests\\Fixtures\\litespeed_cache_probe_purge';
+		add_action( 'clean_post_cache', array( $probe, 'purge' ) );
+		add_action( 'clean_term_cache', $closure );
+		add_action( 'profile_update', $string );
+		try {
+			Cache::suspend();
+			Cache::suspend();
+			$this->assertFalse( has_action( 'clean_post_cache', array( $probe, 'purge' ) ) );
+			$this->assertFalse( has_action( 'clean_term_cache', $closure ) );
+			$this->assertFalse( has_action( 'profile_update', $string ) );
+			Cache::restore();
+			$this->assertSame( 10, has_action( 'clean_post_cache', array( $probe, 'purge' ) ) );
+			$this->assertSame( 10, has_action( 'clean_term_cache', $closure ) );
+			$this->assertSame( 10, has_action( 'profile_update', $string ) );
+		} finally {
+			Cache::restore();
+			remove_action( 'clean_post_cache', array( $probe, 'purge' ) );
+			remove_action( 'clean_term_cache', $closure );
+			remove_action( 'profile_update', $string );
+		}
+	}
+
+	/**
+	 * `readiness` reports blocking plan problems with exit 1.
+	 *
+	 * @spec TPI-01
+	 */
+	public function test_readiness_reports_blocking_plan_problems(): void {
+		PLL()->options['sync'] = array_merge( (array) PLL()->options['sync'], array( 'post_meta' ) );
+		$out                   = $this->tpi_cli( 'readiness', array( 'ids' => (string) $this->run_ids['story'] ) );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'FAIL: 1 blocking plan problem', $out );
 	}
 
 	/**

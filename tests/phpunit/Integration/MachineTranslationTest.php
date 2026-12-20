@@ -943,6 +943,48 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The post-list estimate notice and script are printed for a configured key and include the
+	 * visible posts' missing language counts and the configured cap.
+	 *
+	 * @spec MT-11
+	 */
+	public function test_mt_estimate_notice_and_script_use_selected_posts(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider'     => 'google',
+				'max_requests' => 5,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$p = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => 'Body text',
+			)
+		);
+		unset( $_GET['cfpll_mt_created'], $_GET['cfpll_mt_skipped'], $_GET['cfpll_mt_capped'], $_GET['cfpll_mt_rate_limited'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates a plain list request.
+		set_current_screen( 'edit-post' );
+		ob_start();
+		do_action( 'admin_notices' );
+		$notice = (string) ob_get_clean();
+		$this->assertStringContainsString( 'id="cfpll-mt-estimate"', $notice );
+		$this->assertStringContainsString( 'select posts', $notice );
+
+		$GLOBALS['wp_list_table'] = (object) array( 'items' => array( get_post( $p ) ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test fixture.
+		ob_start();
+		do_action( 'admin_footer-edit.php' );
+		$script = (string) ob_get_clean();
+		unset( $GLOBALS['wp_list_table'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restores the global.
+		$this->assertStringContainsString( '"' . $p . '"', $script );
+		$this->assertStringContainsString( '"cap":5', $script );
+		$this->assertStringContainsString( 'cfpll-mt-estimate', $script );
+	}
+
+	/**
 	 * The settings tab renders as text for the usage-line assertion.
 	 */
 	private function render_mt_settings_text(): string {

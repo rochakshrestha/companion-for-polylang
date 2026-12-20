@@ -138,4 +138,19 @@ function get_flag_value( $assoc_args, $flag, $default = null ) {
 	return $default;
 }
 
+/**
+ * Windows-compatible proc_open() wrapper, provided by WP-CLI. Returns a process resource or false.
+ *
+ * @param string|string[]      $cmd            Command.
+ * @param array<int, mixed>    $descriptorspec Descriptor specification.
+ * @param array<int, resource> $pipes          Pipes, filled by reference.
+ * @param string|null          $cwd            Working directory.
+ * @param array<string,string>|null $env       Environment.
+ * @param array<string, mixed>|null $other_options Other options.
+ * @return resource|false
+ */
+function proc_open_compat( $cmd, $descriptorspec, &$pipes, $cwd = null, $env = null, $other_options = null ) {
+	return false;
+}
+
 }

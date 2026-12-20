@@ -599,13 +599,11 @@ final class Verifier {
 		}
 		$source_name     = $plain( $source->name );
 		$translated_name = $plain( $translation->name );
-		$name_variants   = array();
 		if ( '' !== $source_name && '' !== $translated_name && $source_name !== $translated_name ) {
-			$name_variants[] = str_replace( $translated_name, $source_name, $h );
-			$name_variants[] = str_replace( $source_name, $translated_name, $e );
-		}
-		foreach ( $name_variants as $variant ) {
-			if ( $variant === $e || $variant === $h ) {
+			if ( str_contains( $h, $translated_name ) && str_replace( $translated_name, $source_name, $h ) === $e ) {
+				return __( 'translated term name (TranslatePress printed the source term name)', 'companion-for-polylang' );
+			}
+			if ( str_contains( $e, $source_name ) && str_replace( $source_name, $translated_name, $e ) === $h ) {
 				return __( 'translated term name (TranslatePress printed the source term name)', 'companion-for-polylang' );
 			}
 		}
@@ -625,7 +623,8 @@ final class Verifier {
 			if (
 				'' !== $source_name
 				&& '' !== $translated_name
-				&& ( str_replace( $translated_name, $source_name, $after_h ) === $after_e || str_replace( $source_name, $translated_name, $after_e ) === $after_h )
+				&& ( ( str_contains( $after_h, $translated_name ) && str_replace( $translated_name, $source_name, $after_h ) === $after_e )
+					|| ( str_contains( $after_e, $source_name ) && str_replace( $source_name, $translated_name, $after_e ) === $after_h ) )
 			) {
 				return __( 'archive label wording and translated term name', 'companion-for-polylang' );
 			}

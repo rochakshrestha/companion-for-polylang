@@ -440,6 +440,45 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A dictionary row translating a string to itself is not counted as an untranslated miss.
+	 *
+	 * @spec TPI-35
+	 */
+	public function test_identity_dictionary_rows_are_not_counted_as_misses(): void {
+		TpImportFakes::dict(
+			'fr_FR',
+			array(
+				array(
+					'original'   => 'Keep me',
+					'translated' => 'Keep me',
+				),
+			)
+		);
+		$this->string_rows( array( array( 'Keep me', 'Keep me', 2 ) ), array() );
+		$id  = $this->tpi_post(
+			array(
+				'post_title'   => 'Keep me',
+				'post_content' => "<!-- wp:paragraph -->\n<p>Keep me</p>\n<!-- /wp:paragraph -->",
+			)
+		);
+		$csv = $this->dir . '/identity-misses.csv';
+
+		$out = $this->tpi_cli(
+			'run',
+			array(
+				'ids'    => (string) $id,
+				'misses' => $csv,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Success: Import done.', $out );
+		$text = (string) file_get_contents( $csv ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the misses file.
+		$this->assertDoesNotMatchRegularExpression( '/^' . $id . ',fr,post_title,/m', $text, 'The identity title is no miss.' );
+		$this->assertDoesNotMatchRegularExpression( '/^' . $id . ',fr,post_content[^,]*,"?Keep me"?$/m', $text, 'The identity paragraph is no miss.' );
+		$this->assertMatchesRegularExpression( '/^' . $id . ',ne,post_title,"?Keep me"?$/m', $text, 'Control: another language without the identity row still lists the miss.' );
+	}
+
+	/**
 	 * Adds rows to TranslatePress's French dictionary and gettext tables.
 	 *
 	 * @param array<int, array{0: string, 1: string, 2: int}> $dictionary Rows: original, translated, status.

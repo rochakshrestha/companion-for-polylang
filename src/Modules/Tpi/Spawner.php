@@ -20,6 +20,23 @@ defined( 'ABSPATH' ) || exit;
 final class Spawner {
 
 	/**
+	 * Test-only process runner override: open, wait and terminate callables.
+	 *
+	 * @var array{open: callable, wait: callable, terminate: callable}|null
+	 */
+	private static ?array $runner = null;
+
+	/**
+	 * Sets or clears the test process runner (PHPUnit cannot start real WP-CLI children inside its
+	 * rolled-back transaction).
+	 *
+	 * @param array{open: callable, wait: callable, terminate: callable}|null $runner Runner or null.
+	 */
+	public static function use_runner( ?array $runner ): void {
+		self::$runner = $runner;
+	}
+
+	/**
 	 * Runs child commands and returns, for each job key, its result file's JSON (null when it failed).
 	 *
 	 * @param array<array-key, array{require: string, url: string, command: string[], input?: mixed}> $jobs Jobs by key.
@@ -38,7 +55,7 @@ final class Spawner {
 	 * Whether real WP-CLI child processes can be started and waited on concurrently.
 	 */
 	private static function can_parallelize(): bool {
-		return defined( 'WP_CLI_ROOT' ) && defined( 'WP_CLI' ) && WP_CLI && function_exists( 'proc_open' ) && '' !== self::wp_binary();
+		return null !== self::$runner || ( defined( 'WP_CLI_ROOT' ) && defined( 'WP_CLI' ) && WP_CLI && function_exists( 'proc_open' ) && '' !== self::wp_binary() );
 	}
 
 	/**
@@ -119,7 +136,7 @@ final class Spawner {
 				// Wait for the oldest active child first: the others keep running in the background.
 				$key   = (string) array_key_first( $active );
 				$entry = $active[ $key ];
-				$code  = proc_close( $entry['process'] );
+				$code  = self::wait_process( $entry['process'] );
 				unset( $active[ $key ] );
 				$errors  = is_readable( $metas[ $key ]['err'] ) ? trim( (string) file_get_contents( $metas[ $key ]['err'] ) ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- The command's own temporary file.
 				$raw     = is_readable( $metas[ $key ]['out'] ) ? (string) file_get_contents( $metas[ $key ]['out'] ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- The command's own temporary file.
@@ -136,8 +153,8 @@ final class Spawner {
 			}
 		} finally {
 			foreach ( $active as $entry ) {
-				proc_terminate( $entry['process'] );
-				proc_close( $entry['process'] );
+				self::terminate_process( $entry['process'] );
+				self::wait_process( $entry['process'] );
 			}
 			foreach ( $metas as $meta ) {
 				self::cleanup_files( array( $meta['in'], $meta['out'], $meta['err'] ) );
@@ -167,16 +184,17 @@ final class Spawner {
 		if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
 			$cmd[] = '--allow-root';
 		}
-		$pipes = array();
-		$proc  = proc_open( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Bounded child-process pool for `verify --jobs`.
-			$cmd,
-			array(
-				0 => array( 'pipe', 'r' ),
-				1 => array( 'file', (string) $meta['err'], 'w' ),
-				2 => array( 'file', (string) $meta['err'], 'a' ),
-			),
-			$pipes
+		$pipes       = array();
+		$descriptors = array(
+			0 => array( 'pipe', 'r' ),
+			1 => array( 'file', (string) $meta['err'], 'w' ),
+			2 => array( 'file', (string) $meta['err'], 'a' ),
 		);
+		if ( null !== self::$runner ) {
+			$proc = ( self::$runner['open'] )( $cmd, $descriptors, $pipes );
+		} else {
+			$proc = \WP_CLI\Utils\proc_open_compat( $cmd, $descriptors, $pipes );
+		}
 		if ( ! is_resource( $proc ) ) {
 			return null;
 		}
@@ -278,6 +296,31 @@ final class Spawner {
 			if ( '' !== $file && file_exists( $file ) ) {
 				wp_delete_file( $file );
 			}
+		}
+	}
+
+	/**
+	 * Waits for a child process and returns its exit code.
+	 *
+	 * @param resource $process Process handle.
+	 */
+	private static function wait_process( $process ): int {
+		if ( null !== self::$runner ) {
+			return (int) ( self::$runner['wait'] )( $process );
+		}
+		return proc_close( $process );
+	}
+
+	/**
+	 * Terminates a child process that is still running when the pool exits.
+	 *
+	 * @param resource $process Process handle.
+	 */
+	private static function terminate_process( $process ): void {
+		if ( null !== self::$runner ) {
+			( self::$runner['terminate'] )( $process );
+		} else {
+			proc_terminate( $process );
 		}
 	}
 

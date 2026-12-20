@@ -157,6 +157,7 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	 */
 	public function test_plan_lists_every_locale_for_shared_slug_terms_and_predicts_fresh_import(): void {
 		$event = $this->tpi_term( 'post_tag', 'Event', 'event' );
+		$this->tpi_slug( 'taxonomy', 'category', 'fr_FR', 'categorie' );
 
 		$fresh = $this->tpi_cli( 'plan', array() );
 		$this->assertSame( 0, $this->run_exit, $fresh );
@@ -298,6 +299,22 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Expected term-archive differences (not counted):', $out );
 		$this->assertStringContainsString( 'translated term name', $out );
 		$this->assertStringContainsString( 'archive label wording', $out );
+
+		TpImportFakes::$render = static function ( string $context, string $url ) {
+			$title = str_contains( $url, '/tag/laine/' ) ? ( 'tp' === $context ? 'Wool' : 'Laine Archives' ) : 'Page';
+			return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content=""></head><body><h1>Page</h1></body></html>';
+		};
+		$out                   = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'translated term name and archive suffix', $out );
+
+		TpImportFakes::$render = static function ( string $context, string $url ) {
+			$h1 = str_contains( $url, '/tag/laine/' ) ? ( 'tp' === $context ? 'Tag: Wool' : 'Schlagwort: Wool' ) : 'Page';
+			return '<!doctype html><html lang="fr-FR"><head><title>Page</title><meta name="description" content=""></head><body><h1>' . esc_html( $h1 ) . '</h1></body></html>';
+		};
+		$out                   = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'archive label wording (language pack)', $out );
 	}
 
 	/**

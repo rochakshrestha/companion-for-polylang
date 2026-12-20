@@ -48,6 +48,25 @@ namespace CompanionForPolylang\Tests\Fixtures {
 			unset( $args );
 			++$this->count;
 		}
+
+		/**
+		 * A closure whose scope class is this cache-plugin class.
+		 */
+		public function closure(): \Closure {
+			return function (): void {
+				++$this->count;
+			};
+		}
+	}
+
+	/**
+	 * A string cache callback for the suspend/restore test.
+	 *
+	 * @param mixed ...$args Hook arguments.
+	 */
+	function litespeed_cache_probe_purge( ...$args ): void {
+		unset( $args );
+		$GLOBALS['cfpll_litespeed_probe_count'] = (int) ( $GLOBALS['cfpll_litespeed_probe_count'] ?? 0 ) + 1;
 	}
 
 	/**
