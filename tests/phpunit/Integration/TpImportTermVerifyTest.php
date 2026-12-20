@@ -9,6 +9,7 @@
 
 namespace CompanionForPolylang\Tests\Integration;
 
+use CompanionForPolylang\Modules\Tpi\Renderer;
 use CompanionForPolylang\Tests\Fixtures\TpImportFakes;
 use CompanionForPolylang\Tests\Fixtures\TpImportRunSite;
 use WP_UnitTestCase;
@@ -315,6 +316,77 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 		$out                   = $this->tpi_cli( 'verify', array() );
 		$this->assertSame( 0, $this->run_exit, $out );
 		$this->assertStringContainsString( 'archive label wording (language pack)', $out );
+	}
+
+	/**
+	 * Term-archive wording classification is case-insensitive and understands archive label/suffix
+	 * wording (`Wool Archiv` vs `Wolle Archives`); an unrelated title difference is still counted.
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 */
+	public function test_term_archive_wording_is_case_insensitive_and_unrelated_titles_stay_counted(): void {
+		$source = $this->run_ids['wool'];
+		wp_update_term( $source, 'post_tag', array( 'name' => 'wool' ) );
+		$fr = $this->term_translation( $source, 'wolle' );
+		wp_update_term( $fr, 'post_tag', array( 'name' => 'Wolle' ) );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'wolle' );
+		$render                = static function ( string $context, string $url ): string {
+			if ( str_contains( $url, '/tag/wolle/' ) ) {
+				$title = 'tp' === $context ? 'Wool Archiv » Rochak Handknit' : 'Wolle Archives » Rochak Handknit';
+				$h1    = 'tp' === $context ? 'Tag: Wool' : 'Schlagwort: Wolle';
+				return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content=""></head><body><h1>' . esc_html( $h1 ) . '</h1></body></html>';
+			}
+			return self::html( 'Page', 'Text' );
+		};
+		TpImportFakes::$render = $render;
+
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Expected term-archive differences (not counted):', $out );
+		$this->assertStringContainsString( '/fr/tag/wolle/ title:', $out );
+
+		TpImportFakes::$render = static function ( string $context, string $url ): string {
+			if ( str_contains( $url, '/tag/wolle/' ) ) {
+				$title = 'tp' === $context ? 'Wool Archiv » Rochak Handknit' : 'Wool News » Rochak Handknit';
+				return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content=""></head><body><h1>' . esc_html( $title ) . '</h1></body></html>';
+			}
+			return self::html( 'Page', 'Text' );
+		};
+
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( '/fr/tag/wolle/ title: TranslatePress "Wool Archiv', $out );
+	}
+
+	/**
+	 * The in-process renderer captures a redirect location even when WP-CLI's bootstrap guard filter
+	 * (a `wp_redirect` callback returning false) runs first (TPI-20, TPI-44).
+	 *
+	 * @spec TPI-20
+	 * @spec TPI-44
+	 * @group seo
+	 */
+	public function test_renderer_captures_redirect_location_before_wp_cli_guard(): void {
+		$target = home_url( '/fr/target/' );
+		$guard  = static fn() => false;
+		$redir  = static function () use ( $target ): void {
+			wp_safe_redirect( $target, 301 );
+		};
+		add_filter( 'wp_redirect', $guard, 10 );
+		add_action( 'template_redirect', $redir, 1 );
+		$request_uri            = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '';
+		$_SERVER['REQUEST_URI'] = '/fr/tag/wolle/';
+		try {
+			$result = Renderer::render();
+		} finally {
+			remove_filter( 'wp_redirect', $guard, 10 );
+			remove_action( 'template_redirect', $redir, 1 );
+			$_SERVER['REQUEST_URI'] = $request_uri;
+		}
+
+		$this->assertSame( 301, $result['status'] );
+		$this->assertSame( $target, $result['location'], 'The redirect target is kept despite the guard returning false.' );
 	}
 
 	/**

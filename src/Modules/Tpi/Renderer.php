@@ -79,12 +79,14 @@ final class Renderer {
 			PHP_INT_MAX,
 			2
 		);
+		// Before every other wp_redirect callback: WP-CLI's bootstrap guard (priority 10) returns false
+		// and would otherwise replace the real location with false in the filter chain before we see it.
 		add_filter( // @phpstan-ignore return.missing (it throws to stop the render and never returns)
 			'wp_redirect',
 			static function ( $location, $code ): never {
 				throw new RenderRedirect( (string) $location, (int) $code ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Caught below, never printed.
 			},
-			PHP_INT_MAX,
+			PHP_INT_MIN,
 			2
 		);
 

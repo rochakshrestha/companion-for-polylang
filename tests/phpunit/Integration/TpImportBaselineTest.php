@@ -521,6 +521,224 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Baseline taxonomy archives use the same expected term-archive wording classification as normal
+	 * verify: translated term names and archive labels, a production baseline that captured the source
+	 * archive for a translated term URL, robots when both sides are noindex, and term hreflang URL
+	 * changes are listed as expected/ non-goals; an unrelated title difference stays content.
+	 *
+	 * @spec TPI-54
+	 * @spec TPI-55
+	 * @group seo
+	 */
+	public function test_verify_baseline_classifies_expected_term_archive_differences(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$home = untrailingslashit( home_url() );
+		$prod = 'https://prod.test';
+
+		$source_wool = $this->run_ids['wool'];
+		wp_update_term( $source_wool, 'post_tag', array( 'name' => 'wool' ) );
+		$fr_wool = $this->translated_term( $source_wool, 'Wolle', 'wolle' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'wolle' );
+		$wool_source_link = get_term_link( $source_wool );
+		$wool_fr_link     = get_term_link( $fr_wool );
+		$this->assertIsString( $wool_source_link );
+		$this->assertIsString( $wool_fr_link );
+
+		$source_training = self::factory()->term->create(
+			array(
+				'taxonomy'    => 'category',
+				'name'        => 'Training',
+				'slug'        => 'training',
+				'description' => 'Source training description.',
+			)
+		);
+		pll_set_term_language( $source_training, 'en' );
+		$fr_training = self::factory()->term->create(
+			array(
+				'taxonomy'    => 'category',
+				'name'        => 'Formation',
+				'slug'        => 'formation',
+				'description' => 'Description de formation.',
+			)
+		);
+		pll_set_term_language( $fr_training, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $source_training,
+				'fr' => $fr_training,
+			)
+		);
+		$training_source_link = get_term_link( $source_training );
+		$training_fr_link     = get_term_link( $fr_training );
+		$this->assertIsString( $training_source_link );
+		$this->assertIsString( $training_fr_link );
+
+		$wool_source_path  = (string) wp_parse_url( $wool_source_link, PHP_URL_PATH );
+		$wool_fr_path      = (string) wp_parse_url( $wool_fr_link, PHP_URL_PATH );
+		$training_src_path = (string) wp_parse_url( $training_source_link, PHP_URL_PATH );
+		$training_fr_path  = (string) wp_parse_url( $training_fr_link, PHP_URL_PATH );
+
+		$pages = array(
+			$this->page_entry(
+				$prod . $wool_fr_path,
+				array(
+					'title'       => 'Wool Archiv » Rochak Handknit',
+					'description' => '',
+					'h1'          => 'Schlagwort: Wolle',
+					'canonical'   => $prod . $wool_fr_path,
+					'robots'      => 'follow, noindex',
+					'hreflang'    => array(
+						'en' => $prod . $wool_source_path,
+						'fr' => $prod . '/fr/tag/old-wolle/',
+					),
+				)
+			),
+			$this->page_entry(
+				$prod . $training_fr_path,
+				array(
+					'lang'        => 'en-US',
+					'title'       => 'Training Archives » Rochak Handknit',
+					'description' => 'Source training description.',
+					'h1'          => 'Training',
+					'canonical'   => $prod . $training_src_path,
+					'robots'      => 'follow, noindex',
+					'hreflang'    => array(),
+				)
+			),
+		);
+		$file  = $this->baseline( $pages, $prod );
+
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $home, $wool_source_path, $wool_fr_path, $training_src_path, $training_fr_path ) {
+			unset( $context );
+			$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+			if ( $wool_fr_path === $path ) {
+				return $this->page_html(
+					'fr-FR',
+					'Wolle Archives » Rochak Handknit',
+					'',
+					'Tag: Wolle',
+					$home . $wool_fr_path,
+					'nofollow, noindex',
+					array(
+						'en' => $home . $wool_source_path,
+						'fr' => $home . $wool_fr_path,
+					)
+				);
+			}
+			if ( $training_fr_path === $path ) {
+				return $this->page_html(
+					'fr-FR',
+					'Formation Archives » Rochak Handknit',
+					'Description de formation.',
+					'Formation',
+					'',
+					'nofollow, noindex',
+					array(
+						'en' => $home . $training_src_path,
+						'fr' => $home . $training_fr_path,
+					)
+				);
+			}
+			return $this->html( 'Page', 'Text', $url );
+		};
+
+		$out = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Content differences (0)', $out );
+		$this->assertStringContainsString( 'Expected term-archive differences (not counted)', $out );
+		$this->assertStringContainsString( 'baseline captured the source term archive', $out );
+		$this->assertStringContainsString( 'Staging environment noise:', $out );
+
+		$bad = $this->baseline(
+			array(
+				$this->page_entry(
+					$prod . $wool_fr_path,
+					array(
+						'title'       => 'Wool News » Rochak Handknit',
+						'description' => '',
+						'h1'          => 'Tag: Wolle',
+						'canonical'   => $prod . $wool_fr_path,
+						'robots'      => 'index,follow',
+						'hreflang'    => array(
+							'en' => $prod . $wool_source_path,
+							'fr' => $prod . $wool_fr_path,
+						),
+					)
+				),
+			),
+			$prod
+		);
+		$out = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $bad,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( $wool_fr_path . ' title: baseline "Wool News', $out );
+	}
+
+	/**
+	 * A translated term created for a baseline test.
+	 *
+	 * @param int    $source Source term ID.
+	 * @param string $name   Translated name.
+	 * @param string $slug   Translated slug.
+	 */
+	private function translated_term( int $source, string $name, string $slug ): int {
+		$term = get_term( $source );
+		$this->assertInstanceOf( \WP_Term::class, $term );
+		$created = self::factory()->term->create(
+			array(
+				'taxonomy' => $term->taxonomy,
+				'name'     => $name,
+				'slug'     => $slug,
+			)
+		);
+		$this->assertIsInt( $created );
+		pll_set_term_language( $created, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $source,
+				'fr' => $created,
+			)
+		);
+		return $created;
+	}
+
+	/**
+	 * A page with explicit head fields for a render closure.
+	 *
+	 * @param string                $lang        HTML language.
+	 * @param string                $title       Title.
+	 * @param string                $description Description.
+	 * @param string                $h1          H1.
+	 * @param string                $canonical   Canonical URL.
+	 * @param string                $robots      Robots value.
+	 * @param array<string, string> $hreflang    Language code => URL.
+	 */
+	private function page_html( string $lang, string $title, string $description, string $h1, string $canonical, string $robots, array $hreflang ): string {
+		$links = '';
+		foreach ( $hreflang as $code => $url ) {
+			$links .= '<link rel="alternate" hreflang="' . esc_attr( $code ) . '" href="' . esc_url( $url ) . '">';
+		}
+		return '<!doctype html><html lang="' . esc_attr( $lang ) . '"><head><title>' . esc_html( $title ) . '</title>'
+			. '<meta name="description" content="' . esc_attr( $description ) . '">'
+			. ( '' === $robots ? '' : '<meta name="robots" content="' . esc_attr( $robots ) . '">' )
+			. ( '' === $canonical ? '' : '<link rel="canonical" href="' . esc_url( $canonical ) . '">' )
+			. $links . '</head><body><h1>' . esc_html( $h1 ) . '</h1></body></html>';
+	}
+
+	/**
 	 * A production baseline on another host and port maps URLs by path, treats canonical/robots
 	 * staging noindex differences and a variable date title as non-goals, reports real canonical,
 	 * robots, hreflang and status differences, and derives the baseline home when absent.

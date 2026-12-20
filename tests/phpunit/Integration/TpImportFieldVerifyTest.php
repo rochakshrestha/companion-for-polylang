@@ -405,6 +405,60 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Term-archive wording uses TranslatePress dictionary rows for a different translated term name
+	 * and translated site name, while the term's own name stays the fallback (TPI-50).
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 */
+	public function test_term_archive_translated_wording_and_site_name_from_dictionary_are_expected(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$source = $this->run_ids['wool'];
+		$fr     = self::factory()->term->create(
+			array(
+				'taxonomy' => 'post_tag',
+				'name'     => 'Laine',
+				'slug'     => 'laine',
+			)
+		);
+		$this->assertIsInt( $fr );
+		pll_set_term_language( $fr, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $source,
+				'fr' => $fr,
+			)
+		);
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
+		$this->dictionary(
+			array(
+				array(
+					'original'   => 'Rochak Handknit',
+					'translated' => 'Rochak Tricot',
+				),
+				array(
+					'original'   => 'Wool Archive » Rochak Handknit',
+					'translated' => 'Laine tricotée Archives » Rochak Tricot',
+				),
+			)
+		);
+		TpImportFakes::$render = static function ( string $context, string $url ): string {
+			if ( str_contains( $url, '/fr/tag/laine/' ) ) {
+				$title = 'tp' === $context ? 'Laine tricotée Archives » Rochak Tricot' : 'Laine Archives » Rochak Handknit';
+				return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content=""></head><body><h1>Page</h1></body></html>';
+			}
+			return self::html( 'Page', 'Text' );
+		};
+
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Expected term-archive differences (not counted):', $out );
+		$this->assertStringContainsString( '/fr/tag/laine/ title:', $out );
+	}
+
+	/**
 	 * French dictionary rows in both the in-process translator and the dictionary table.
 	 *
 	 * @param array<int, array<string, mixed>> $rows Rows: original, translated, status (default 2).

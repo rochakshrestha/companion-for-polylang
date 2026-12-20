@@ -714,9 +714,10 @@ final class Command {
 		\WP_CLI::line( sprintf( __( 'Current home: %s', 'companion-for-polylang' ), untrailingslashit( home_url() ) ) );
 		$result = ( new Verifier( $plan, $this, $this->jobs, $compare_text ) )->against( $baseline, $verbose );
 		foreach ( array(
-			__( 'Content differences', 'companion-for-polylang' ) => $result['content'],
-			__( 'Expected non-goals', 'companion-for-polylang' )  => $result['non_goals'],
-			__( 'Planned URL changes', 'companion-for-polylang' ) => $result['planned'],
+			__( 'Content differences', 'companion-for-polylang' )                     => $result['content'],
+			__( 'Expected term-archive differences (not counted)', 'companion-for-polylang' ) => $result['expected'],
+			__( 'Expected non-goals', 'companion-for-polylang' )                      => $result['non_goals'],
+			__( 'Planned URL changes', 'companion-for-polylang' )                    => $result['planned'],
 		) as $title => $lines ) {
 			\WP_CLI::line( sprintf( '%s (%d):', $title, count( $lines ) ) );
 			foreach ( $lines as $line ) {
