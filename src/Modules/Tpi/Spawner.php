@@ -20,9 +20,10 @@ defined( 'ABSPATH' ) || exit;
 final class Spawner {
 
 	/**
-	 * Test-only process runner override: open, wait and terminate callables.
+	 * Test-only process runner override: open, wait and terminate callables, plus an optional persistent
+	 * worker starter.
 	 *
-	 * @var array{open: callable, wait: callable, terminate: callable}|null
+	 * @var array{open: callable, wait: callable, terminate: callable, worker?: callable}|null
 	 */
 	private static ?array $runner = null;
 
@@ -30,7 +31,7 @@ final class Spawner {
 	 * Sets or clears the test process runner (PHPUnit cannot start real WP-CLI children inside its
 	 * rolled-back transaction).
 	 *
-	 * @param array{open: callable, wait: callable, terminate: callable}|null $runner Runner or null.
+	 * @param array{open: callable, wait: callable, terminate: callable, worker?: callable}|null $runner Runner or null.
 	 */
 	public static function use_runner( ?array $runner ): void {
 		self::$runner = $runner;
@@ -70,7 +71,7 @@ final class Spawner {
 				$worker_jobs = array();
 				$legacy_jobs = array();
 				foreach ( $pending as $key => $job ) {
-					if ( $workers && null === self::$runner && self::can_use_workers() && self::is_persistent_worker_job( $job ) ) {
+					if ( $workers && self::can_use_workers() && self::is_persistent_worker_job( $job ) ) {
 						$worker_jobs[ $key ] = $job;
 					} else {
 						$legacy_jobs[ $key ] = $job;
@@ -107,9 +108,13 @@ final class Spawner {
 	}
 
 	/**
-	 * Whether persistent render workers can be used: pcntl fork/wait and proc_open, in real WP-CLI.
+	 * Whether persistent render workers can be used: pcntl fork/wait and proc_open, in real WP-CLI, or
+	 * the test runner's worker callable.
 	 */
 	private static function can_use_workers(): bool {
+		if ( null !== self::$runner ) {
+			return isset( self::$runner['worker'] );
+		}
 		return function_exists( 'pcntl_fork' ) && function_exists( 'pcntl_waitpid' ) && function_exists( 'proc_open' ) && defined( 'WP_CLI' ) && WP_CLI;
 	}
 
@@ -188,7 +193,7 @@ final class Spawner {
 				}
 				$gkey = (string) array_key_first( $active );
 				$proc = $active[ $gkey ];
-				$code = proc_close( $proc );
+				$code = self::wait_process( $proc );
 				unset( $active[ $gkey ] );
 				$group = $groups[ $gkey ];
 				$log   = is_readable( $group['log'] ) ? trim( (string) file_get_contents( $group['log'] ) ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Internal temp log.
@@ -248,6 +253,10 @@ final class Spawner {
 	 * @return resource|null
 	 */
 	private static function start_worker_process( string $context_file, string $base, string $batch, string $log ) {
+		if ( null !== self::$runner && isset( self::$runner['worker'] ) ) {
+			$proc = ( self::$runner['worker'] )( $context_file, $base, $batch, $log );
+			return is_resource( $proc ) ? $proc : null;
+		}
 		$php = defined( 'WP_CLI_PHP_USED' ) && is_string( WP_CLI_PHP_USED ) && '' !== WP_CLI_PHP_USED ? WP_CLI_PHP_USED : PHP_BINARY;
 		$wp  = self::wp_binary();
 		if ( '' === $wp ) {

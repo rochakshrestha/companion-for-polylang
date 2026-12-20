@@ -35,16 +35,111 @@ class RenderCacheTest extends WP_UnitTestCase {
 	 * Removes the cache directory.
 	 */
 	public function tear_down(): void {
-		foreach ( (array) glob( $this->dir . '/*' ) as $file ) {
+		$this->remove_directory( $this->dir );
+		delete_option( Writer::RUNS_OPTION );
+		parent::tear_down();
+	}
+
+	/**
+	 * Deletes a test directory's files and the directory itself.
+	 *
+	 * @param string $dir Directory.
+	 */
+	private function remove_directory( string $dir ): void {
+		foreach ( (array) glob( $dir . '/*' ) as $file ) {
 			if ( is_string( $file ) && is_file( $file ) ) {
 				unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
 			}
 		}
-		if ( is_dir( $this->dir ) ) {
-			rmdir( $this->dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+		if ( '' !== $dir && is_dir( $dir ) ) {
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
 		}
-		delete_option( Writer::RUNS_OPTION );
-		parent::tear_down();
+	}
+
+	/**
+	 * `from_options` builds a cache only when enabled, honors an explicit directory and TTL, and falls
+	 * back to the default directory for an empty path.
+	 *
+	 * @spec TPI-20
+	 */
+	public function test_render_cache_options_parse_flag_directory_and_ttl(): void {
+		$this->assertNull( RenderCache::from_options( array() ) );
+		foreach ( array( false, 0, '0', 'false', null ) as $off ) {
+			$this->assertNull( RenderCache::from_options( array( 'cache-renders' => $off ) ) );
+		}
+		$explicit = RenderCache::from_options(
+			array(
+				'cache-renders' => $this->dir,
+				'cache-ttl'     => '30',
+			)
+		);
+		$this->assertInstanceOf( RenderCache::class, $explicit );
+		$this->assertTrue( $explicit->ready() );
+		$job    = array(
+			'require' => '/path/pll-context.php',
+			'url'     => home_url( '/fr/page/' ),
+			'command' => array( 'cfpll-tpi-render', '{out}' ),
+		);
+		$result = array(
+			'status'   => 200,
+			'location' => '',
+			'html'     => '<html>ok</html>',
+		);
+		$explicit->put( $job, $result );
+		$this->assertSame( $result, $explicit->get( $job ) );
+
+		$default_dir = RenderCache::default_dir();
+		try {
+			$default = RenderCache::from_options( array( 'cache-renders' => true ) );
+			$this->assertInstanceOf( RenderCache::class, $default );
+			$this->assertTrue( $default->ready() );
+			$empty = RenderCache::from_options( array( 'cache-renders' => '' ) );
+			$this->assertInstanceOf( RenderCache::class, $empty );
+			$this->assertTrue( $empty->ready() );
+		} finally {
+			$this->remove_directory( $default_dir );
+		}
+	}
+
+	/**
+	 * Editing a TranslatePress dictionary table invalidates cached renders.
+	 *
+	 * @spec TPI-20
+	 */
+	public function test_render_cache_invalidates_when_translatepress_dictionary_changes(): void {
+		global $wpdb;
+		$table  = $wpdb->prefix . 'trp_dictionary_en_us';
+		$job    = array(
+			'require' => '/path/tp-context.php',
+			'url'     => home_url( '/fr/page/' ),
+			'command' => array( 'cfpll-tpi-child', 'render', '{out}' ),
+		);
+		$result = array(
+			'status'   => 200,
+			'location' => '',
+			'html'     => '<html>ok</html>',
+		);
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Temporary TranslatePress fixture table.
+		$wpdb->query( "CREATE TABLE IF NOT EXISTS {$table} ( id bigint(20) NOT NULL AUTO_INCREMENT PRIMARY KEY, original longtext NOT NULL, translated longtext NOT NULL, status int(20) DEFAULT 0 )" );
+		$wpdb->insert(
+			$table,
+			array(
+				'original'   => 'Hello',
+				'translated' => 'Bonjour',
+				'status'     => 2,
+			)
+		);
+		// phpcs:enable
+		try {
+			$cache = new RenderCache( $this->dir, 60 );
+			$cache->put( $job, $result );
+			$this->assertSame( $result, ( new RenderCache( $this->dir, 60 ) )->get( $job ) );
+			$wpdb->update( $table, array( 'translated' => 'Salut' ), array( 'id' => 1 ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Temporary fixture table.
+			$this->assertNull( ( new RenderCache( $this->dir, 60 ) )->get( $job ), 'A dictionary change changes the fingerprint.' );
+		} finally {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Temporary TranslatePress fixture table.
+			$wpdb->query( "DROP TABLE IF EXISTS {$table}" );
+		}
 	}
 
 	/**
@@ -159,10 +254,14 @@ class RenderCacheTest extends WP_UnitTestCase {
 		touch( (string) $files[0], time() - 120 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- Test expiry.
 		$other        = $job;
 		$other['url'] = home_url( '/fr/other/' );
-		$next         = new RenderCache( $this->dir, 60 );
+		$stale_tmp    = $this->dir . '/render-dead.json.tmp-old';
+		file_put_contents( $stale_tmp, 'partial' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+		touch( $stale_tmp, time() - 7200 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- Test expiry.
+		$next = new RenderCache( $this->dir, 60 );
 		$next->put( $other, $two );
 		$files = (array) glob( $this->dir . '/render-*.json' );
 		$this->assertCount( 1, $files, 'The expired entry is pruned when a new entry is written.' );
+		$this->assertFileDoesNotExist( $stale_tmp, 'A stale temporary cache file is pruned.' );
 		$this->assertNotNull( $next->get( $other ) );
 
 		if ( function_exists( 'symlink' ) ) {
