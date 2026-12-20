@@ -135,21 +135,20 @@ final class Adapter {
 		if ( ! self::table_exists( $table ) ) {
 			return array();
 		}
-		$conditions = array();
-		$params     = array();
+		$length = $max_length > 0 ? $max_length : 4294967295;
+		$rows   = array();
 		if ( array() !== $originals ) {
-			$conditions[] = 'original IN (' . implode( ', ', array_fill( 0, count( $originals ), '%s' ) ) . ')';
-			$params       = array_merge( $params, $originals );
+			$where  = implode( ' OR ', array_fill( 0, count( $originals ), 'original IN (%s)' ) );
+			$params = array_merge( array( $table ), $originals, array( $length, $length ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- TranslatePress's own table, prepared targeted read; $where holds only placeholders.
+			$rows = array_merge( $rows, $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status IN (1, 2, 3) AND translated <> '' AND ({$where}) AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d ORDER BY id", ...$params ), ARRAY_A ) );
 		}
 		if ( array() !== $translated ) {
-			$conditions[] = 'translated IN (' . implode( ', ', array_fill( 0, count( $translated ), '%s' ) ) . ')';
-			$params       = array_merge( $params, $translated );
+			$where  = implode( ' OR ', array_fill( 0, count( $translated ), 'translated IN (%s)' ) );
+			$params = array_merge( array( $table ), $translated, array( $length, $length ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- TranslatePress's own table, prepared targeted read; $where holds only placeholders.
+			$rows = array_merge( $rows, $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status IN (1, 2, 3) AND translated <> '' AND ({$where}) AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d ORDER BY id", ...$params ), ARRAY_A ) );
 		}
-		$where  = implode( ' OR ', $conditions );
-		$length = $max_length > 0 ? $max_length : 4294967295;
-		$params = array_merge( array( $table ), $params, array( $length, $length ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- TranslatePress's own table, prepared targeted read; $where holds only placeholders.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status IN (1, 2, 3) AND translated <> '' AND ({$where}) AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d ORDER BY id", ...$params ), ARRAY_A );
 		return self::pairs( $rows );
 	}
 
@@ -173,13 +172,11 @@ final class Adapter {
 		if ( ! self::table_exists( $table ) ) {
 			return array();
 		}
-		$conditions = array();
-		$params     = array( $table );
+		$params = array( $table );
 		foreach ( $needles as $needle ) {
-			$conditions[] = 'original LIKE %s';
-			$params[]     = '%' . $wpdb->esc_like( $needle ) . '%';
+			$params[] = '%' . $wpdb->esc_like( $needle ) . '%';
 		}
-		$where  = implode( ' OR ', $conditions );
+		$where  = implode( ' OR ', array_fill( 0, count( $needles ), 'original LIKE %s' ) );
 		$length = $max_length > 0 ? $max_length : 4294967295;
 		$params = array_merge( $params, array( $length, $length ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- TranslatePress's own table, prepared targeted read; $where holds only placeholders.
@@ -225,21 +222,20 @@ final class Adapter {
 		if ( ! self::table_exists( $table ) ) {
 			return array();
 		}
-		$conditions = array();
-		$params     = array( $table );
+		$length = $max_length > 0 ? $max_length : 4294967295;
+		$rows   = array();
 		if ( array() !== $originals ) {
-			$conditions[] = 'original IN (' . implode( ', ', array_fill( 0, count( $originals ), '%s' ) ) . ')';
-			$params       = array_merge( $params, $originals );
+			$where  = implode( ' OR ', array_fill( 0, count( $originals ), 'original IN (%s)' ) );
+			$params = array_merge( array( $table ), $originals, array( $length, $length ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- TranslatePress's own table, prepared targeted read; $where holds only placeholders.
+			$rows = array_merge( $rows, $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status <> 0 AND translated <> '' AND ({$where}) AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d ORDER BY id", ...$params ), ARRAY_A ) );
 		}
 		if ( array() !== $translated ) {
-			$conditions[] = 'translated IN (' . implode( ', ', array_fill( 0, count( $translated ), '%s' ) ) . ')';
-			$params       = array_merge( $params, $translated );
+			$where  = implode( ' OR ', array_fill( 0, count( $translated ), 'translated IN (%s)' ) );
+			$params = array_merge( array( $table ), $translated, array( $length, $length ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- TranslatePress's own table, prepared targeted read; $where holds only placeholders.
+			$rows = array_merge( $rows, $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status <> 0 AND translated <> '' AND ({$where}) AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d ORDER BY id", ...$params ), ARRAY_A ) );
 		}
-		$where  = implode( ' OR ', $conditions );
-		$length = $max_length > 0 ? $max_length : 4294967295;
-		$params = array_merge( $params, array( $length, $length ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- TranslatePress's own table, prepared targeted read; $where holds only placeholders.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status <> 0 AND translated <> '' AND ({$where}) AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d ORDER BY id", ...$params ), ARRAY_A );
 		return self::pairs( $rows );
 	}
 
