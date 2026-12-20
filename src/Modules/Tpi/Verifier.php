@@ -64,26 +64,27 @@ final class Verifier {
 	public array $expected = array();
 
 	/**
-	 * The plan's page chrome, read on first use in baseline mode.
+	 * Whether a printed value is a dictionary translation, cached by locale and normalized value:
+	 * locale => text key => result (TPI-58). Only matching rows are queried.
 	 *
-	 * @var array<string, array{dictionary: array<string, string>, gettext: array<string, string>}>|null
-	 */
-	private ?array $chrome = null;
-
-	/**
-	 * Dictionary translations per locale, read once per locale: translated values keyed by normalized
-	 * text, to tell a printed translation from a printed source value (TPI-58).
-	 *
-	 * @var array<string, array<string, true>>
+	 * @var array<string, array<string, bool>>
 	 */
 	private array $translations = array();
 
 	/**
-	 * Dictionary rows per locale, cached for term-archive wording checks (TPI-50, TPI-55).
+	 * Targeted dictionary rows fetched for term-archive wording checks, keyed by term/locale (TPI-50,
+	 * TPI-55). Bounded by the terms actually compared in this verify run.
 	 *
 	 * @var array<string, list<array{original: string, translated: string}>>
 	 */
-	private array $dictionary = array();
+	private array $term_dictionary = array();
+
+	/**
+	 * Results of targeted page-chrome comparisons, keyed by locale and both values (TPI-50, TPI-55).
+	 *
+	 * @var array<string, bool>
+	 */
+	private array $chrome_pairs = array();
 
 	/**
 	 * Child processes to run at once.
@@ -646,11 +647,10 @@ final class Verifier {
 	/**
 	 * The shared term-archive text classifier for normal and baseline verify (TPI-50, TPI-55).
 	 *
-	 * It compares names case-insensitively and replaces the source and translated term names (including
-	 * their URL-decoded slugs) with one placeholder, so capitalization and translated names cannot
-	 * produce a false difference. Remaining text must match after removing the localized archive label
-	 * vocabulary; a difference outside those parts stays counted. TranslatePress dictionary rows can
-	 * supply another wording for the term name or translated archive title on real sites.
+	 * It anchors archive-label wording and the source/translated term name at their structural position in
+	 * a title or H1 (prefix/suffix label or colon label). Term variants match on word boundaries, short
+	 * variants only as the whole field, and dictionary aliases come only from term-name rows or
+	 * title-shaped rows around the term. Everything outside those parts stays counted as a real difference.
 	 *
 	 * @param int    $source_id      Source term ID.
 	 * @param int    $translation_id Translation term ID (same as source for the default language).
@@ -670,14 +670,14 @@ final class Verifier {
 		}
 		$plain_e = self::term_plain( $expected );
 		$plain_h = self::term_plain( $have );
-		$e       = self::term_fold( $plain_e );
-		$h       = self::term_fold( $plain_h );
-		if ( $e === $h ) {
+		$e_full  = self::term_fold( $plain_e );
+		$h_full  = self::term_fold( $plain_h );
+		if ( $e_full === $h_full ) {
 			return __( 'term-archive capitalization', 'companion-for-polylang' );
 		}
 
-		$e_main = $e;
-		$h_main = $h;
+		$e_main = $e_full;
+		$h_main = $h_full;
 		if ( 'title' === $field ) {
 			$parts_e = self::split_title_tail( $plain_e );
 			$parts_h = self::split_title_tail( $plain_h );
@@ -695,48 +695,101 @@ final class Verifier {
 			}
 		}
 
-		$source_name     = self::term_fold( wp_strip_all_tags( $source->name ) );
-		$translated_name = self::term_fold( wp_strip_all_tags( $translation->name ) );
-		$e_has_source    = '' !== $source_name && str_contains( $e_main, $source_name );
-		$h_has_source    = '' !== $source_name && str_contains( $h_main, $source_name );
-		$e_has_trans     = '' !== $translated_name && str_contains( $e_main, $translated_name );
-		$h_has_trans     = '' !== $translated_name && str_contains( $h_main, $translated_name );
-		$names_differ    = ( $e_has_source && $h_has_trans && ! $h_has_source ) || ( $e_has_trans && $h_has_source && ! $e_has_source );
-		$base            = $this->term_name_variants( $source, $translation );
-
-		$ce = self::replace_term_names( $e_main, $base );
-		$ch = self::replace_term_names( $h_main, $base );
-		if ( $ce === $ch ) {
-			return $names_differ
-				? __( 'translated term name (TranslatePress printed the source term name)', 'companion-for-polylang' )
-				: __( 'term-archive capitalization', 'companion-for-polylang' );
+		$source_variants      = $this->term_name_variants( $source );
+		$translation_variants = $this->term_name_variants( $translation );
+		$base                 = self::sorted_variants( array_merge( $source_variants, $translation_variants ) );
+		if ( 'description' === $field ) {
+			$replaced_e = self::replace_term_occurrence( $e_main, $base );
+			$replaced_h = self::replace_term_occurrence( $h_main, $base );
+			if ( null !== $replaced_e && null !== $replaced_h && $replaced_e === $replaced_h ) {
+				return __( 'translated term name (TranslatePress printed the source term name)', 'companion-for-polylang' );
+			}
+			return null;
 		}
-		if ( $names_differ && ( "\x1f" === $ce || "\x1f" === $ch ) ) {
-			$other = "\x1f" === $ce ? $ch : $ce;
-			if ( self::strip_archive_labels( $other ) === "\x1f" ) {
-				return __( 'translated term name and archive suffix', 'companion-for-polylang' );
+
+		$shape_e = self::archive_shape( $e_main, $base );
+		$shape_h = self::archive_shape( $h_main, $base );
+		if ( null !== $shape_e && null !== $shape_h ) {
+			return self::term_shape_note( $shape_e, $shape_h, $source_variants, $translation_variants, false );
+		}
+
+		$rows    = $this->term_dictionary_rows( $source, $translation, $locale, $base );
+		$aliases = array();
+		$all     = $base;
+		if ( array() !== $rows ) {
+			$aliases = $this->term_dictionary_aliases( $rows, $base );
+			if ( array() !== $aliases ) {
+				$all         = self::sorted_variants( array_merge( $base, $aliases ) );
+				$shape_e_all = null !== $shape_e ? $shape_e : self::archive_shape( $e_main, $all );
+				$shape_h_all = null !== $shape_h ? $shape_h : self::archive_shape( $h_main, $all );
+				if ( null !== $shape_e_all && null !== $shape_h_all ) {
+					return self::term_shape_note( $shape_e_all, $shape_h_all, $source_variants, $translation_variants, true );
+				}
 			}
 		}
-		$se = self::strip_archive_labels( $ce );
-		$sh = self::strip_archive_labels( $ch );
-		if ( '' !== $se && $se === $sh ) {
-			return $names_differ
-				? __( 'archive label wording and translated term name', 'companion-for-polylang' )
-				: __( 'archive label wording (language pack)', 'companion-for-polylang' );
-		}
 
-		$aliases = $this->term_dictionary_aliases( $base, $locale );
-		if ( array() !== $aliases ) {
-			$all = array_values( array_unique( array_merge( $base, $aliases ) ) );
-			$ce  = self::replace_term_names( $e_main, $all );
-			$ch  = self::replace_term_names( $h_main, $all );
-			$se  = self::strip_archive_labels( $ce );
-			$sh  = self::strip_archive_labels( $ch );
-			if ( '' !== $se && $se === $sh ) {
-				return __( 'translated term name (TranslatePress wording)', 'companion-for-polylang' );
+		// Whole-title dictionary translations, including compact compound labels (e.g. Rohstoffarchiv).
+		$have_shape = $shape_h;
+		if ( null === $have_shape && $all !== $base ) {
+			$have_shape = self::archive_shape( $h_main, $all );
+		}
+		if ( null !== $have_shape ) {
+			foreach ( $rows as $row ) {
+				if ( self::term_fold( $row['translated'] ) !== $e_full ) {
+					continue;
+				}
+				$row_parts = self::split_title_tail( self::term_plain( $row['original'] ) );
+				$row_shape = self::archive_shape( self::term_fold( $row_parts['main'] ), $base );
+				if ( null !== $row_shape && self::archive_label_has_words( $row_shape ) ) {
+					return __( 'translated term name (TranslatePress wording)', 'companion-for-polylang' );
+				}
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The expected-difference note for two structurally matched term-archive values, naming whether the
+	 * term name, the archive label wording, one side's suffix or both changed.
+	 *
+	 * @param array{prefix: string, suffix: string, term: string} $shape_e             Expected shape.
+	 * @param array{prefix: string, suffix: string, term: string} $shape_h             Polylang shape.
+	 * @param string[]                                            $source_variants     Source term variants.
+	 * @param string[]                                            $translation_variants Translation term variants.
+	 * @param bool                                                $wording             Alias wording was needed.
+	 */
+	private static function term_shape_note( array $shape_e, array $shape_h, array $source_variants, array $translation_variants, bool $wording ): string {
+		$labels_e = self::archive_label_signature( $shape_e );
+		$labels_h = self::archive_label_signature( $shape_h );
+		$has_e    = self::archive_label_has_words( $shape_e );
+		$has_h    = self::archive_label_has_words( $shape_h );
+		$names    = $shape_e['term'] !== $shape_h['term'];
+		if ( ! $names ) {
+			$e_source      = in_array( $shape_e['term'], $source_variants, true );
+			$e_translation = in_array( $shape_e['term'], $translation_variants, true );
+			$h_source      = in_array( $shape_h['term'], $source_variants, true );
+			$h_translation = in_array( $shape_h['term'], $translation_variants, true );
+			$names         = ( $e_source && ! $e_translation && $h_translation && ! $h_source )
+				|| ( $e_translation && ! $e_source && $h_source && ! $h_translation );
+		}
+		if ( $wording ) {
+			return $names
+				? __( 'translated term name (TranslatePress wording)', 'companion-for-polylang' )
+				: __( 'archive label wording (language pack)', 'companion-for-polylang' );
+		}
+		if ( $names ) {
+			if ( ! $has_e || ! $has_h ) {
+				return __( 'translated term name and archive suffix', 'companion-for-polylang' );
+			}
+			if ( $labels_e !== $labels_h ) {
+				return __( 'archive label wording and translated term name', 'companion-for-polylang' );
+			}
+			return __( 'translated term name (TranslatePress printed the source term name)', 'companion-for-polylang' );
+		}
+		if ( $labels_e !== $labels_h ) {
+			return __( 'archive label wording (language pack)', 'companion-for-polylang' );
+		}
+		return __( 'term-archive capitalization', 'companion-for-polylang' );
 	}
 
 	/**
@@ -762,61 +815,148 @@ final class Verifier {
 	/**
 	 * The source and translated term names and slugs, case-folded, longest first for replacement.
 	 *
-	 * @param \WP_Term $source      Source term.
-	 * @param \WP_Term $translation Translation term.
+	 * @param \WP_Term $term Term.
 	 * @return list<string>
 	 */
-	private function term_name_variants( \WP_Term $source, \WP_Term $translation ): array {
-		$source_slug      = rawurldecode( $source->slug );
-		$translation_slug = rawurldecode( $translation->slug );
-		$names            = array(
-			$source->name,
-			$translation->name,
-			$source_slug,
-			$translation_slug,
-			str_replace( array( '-', '_' ), ' ', $source_slug ),
-			str_replace( array( '-', '_' ), ' ', $translation_slug ),
-		);
-		$out              = array();
-		foreach ( $names as $name ) {
+	private function term_name_variants( \WP_Term $term ): array {
+		$slug = rawurldecode( $term->slug );
+		$out  = array();
+		foreach ( array( $term->name, $term->slug, $slug, str_replace( array( '-', '_' ), ' ', $slug ) ) as $name ) {
 			$name = self::term_fold( wp_strip_all_tags( (string) $name ) );
 			if ( '' !== $name ) {
 				$out[ $name ] = true;
 			}
 		}
-		$out = array_keys( $out );
+		return self::sorted_variants( array_keys( $out ) );
+	}
+
+	/**
+	 * Unique variants, longest first, so longer names win over shorter variants they contain.
+	 *
+	 * @param string[] $variants Variants.
+	 * @return list<string>
+	 */
+	private static function sorted_variants( array $variants ): array {
+		$unique = array();
+		foreach ( $variants as $variant ) {
+			$variant = trim( (string) $variant );
+			if ( '' !== $variant ) {
+				$unique[ $variant ] = true;
+			}
+		}
+		$out = array_keys( $unique );
 		usort( $out, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
 		return $out;
 	}
 
 	/**
-	 * Replaces case-folded term names with a placeholder so a difference in translation or
-	 * capitalization does not count as content (TPI-50).
+	 * Whether a variant is too short to match safely as a word inside a larger text.
 	 *
-	 * @param string   $text  Folded text.
-	 * @param string[] $names Folded names, longest first.
+	 * @param string $variant Folded variant.
 	 */
-	private static function replace_term_names( string $text, array $names ): string {
-		$names = array_values( array_unique( $names ) );
-		usort( $names, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
-		foreach ( $names as $name ) {
-			if ( '' === $name ) {
-				continue;
-			}
-			$text = (string) preg_replace( '/' . preg_quote( $name, '/' ) . '/u', "\x1f", $text );
+	private static function is_short_variant( string $variant ): bool {
+		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $variant, 'UTF-8' ) : strlen( $variant );
+		if ( $length >= 3 ) {
+			return false;
 		}
-		return $text;
+		// Two-character CJK terms still need a standalone token, which the word boundary enforces.
+		return 1 === preg_match( '/^[\x00-\x7F]*$/', $variant );
 	}
 
 	/**
-	 * Removes localized archive label words from folded term-archive title/H1 text and punctuation, so
-	 * `Archiv` vs `Archives`, `Archivi di` vs `Archives`, and colon labels compare equal around the
-	 * term placeholder (TPI-50).
+	 * Replaces one whole-word term variant with a placeholder, or null when none matches.
 	 *
-	 * @param string $text Folded text with term placeholder.
+	 * @param string   $text     Folded text.
+	 * @param string[] $variants Folded variants, longest first.
 	 */
-	private static function strip_archive_labels( string $text ): string {
-		$latin = array(
+	private static function replace_term_occurrence( string $text, array $variants ): ?string {
+		foreach ( self::sorted_variants( $variants ) as $variant ) {
+			if ( self::is_short_variant( $variant ) && $text !== $variant ) {
+				continue;
+			}
+			$pattern = '/(?<![\p{L}\p{N}])' . preg_quote( $variant, '/' ) . '(?![\p{L}\p{N}])/u';
+			if ( 1 === preg_match( $pattern, $text ) ) {
+				return (string) preg_replace( $pattern, "\x1f", $text, 1 );
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Parses a folded term-archive title/H1 into its label prefix, term placeholder and label suffix. Only
+	 * anchored archive-label phrases (a label word, optionally with one connector, before or after the
+	 * term) are accepted; any other text means the difference is real (TPI-50).
+	 *
+	 * @param string   $main     Folded main title/H1 (tail already removed).
+	 * @param string[] $variants Folded term variants.
+	 * @return array{prefix: string, suffix: string, term: string}|null
+	 */
+	private static function archive_shape( string $main, array $variants ): ?array {
+		$main = trim( $main );
+		if ( '' === $main ) {
+			return null;
+		}
+		foreach ( self::sorted_variants( $variants ) as $variant ) {
+			if ( self::is_short_variant( $variant ) && $main !== $variant ) {
+				continue;
+			}
+			$pattern = '/(?<![\p{L}\p{N}])' . preg_quote( $variant, '/' ) . '(?![\p{L}\p{N}])/u';
+			if ( ! preg_match_all( $pattern, $main, $matches, PREG_OFFSET_CAPTURE ) ) {
+				continue;
+			}
+			foreach ( $matches[0] as $match ) {
+				$offset = (int) $match[1];
+				$text   = (string) $match[0];
+				$prefix = trim( substr( $main, 0, $offset ) );
+				$suffix = trim( substr( $main, $offset + strlen( $text ) ) );
+				if ( self::is_archive_label_segment( $prefix ) && self::is_archive_label_segment( $suffix ) ) {
+					return array(
+						'prefix' => $prefix,
+						'suffix' => $suffix,
+						'term'   => $variant,
+					);
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Whether a folded text is only an archive label phrase (or punctuation around it).
+	 *
+	 * @param string $segment Folded text.
+	 */
+	private static function is_archive_label_segment( string $segment ): bool {
+		$segment = trim( $segment );
+		if ( '' === $segment ) {
+			return true;
+		}
+		$tokens = self::archive_tokens( $segment );
+		return array() === $tokens || self::is_archive_label_tokens( $tokens );
+	}
+
+	/**
+	 * Word tokens of a folded archive-label segment.
+	 *
+	 * @param string $segment Folded text.
+	 * @return list<string>
+	 */
+	private static function archive_tokens( string $segment ): array {
+		preg_match_all( '/[\p{L}\p{N}]+/u', $segment, $matches );
+		$out = array();
+		foreach ( $matches[0] as $token ) {
+			$out[] = function_exists( 'mb_strtolower' ) ? mb_strtolower( (string) $token, 'UTF-8' ) : strtolower( (string) $token );
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether tokens form one allowed archive-label phrase: a label word, alone or with one connector.
+	 *
+	 * @param string[] $tokens Folded tokens.
+	 */
+	private static function is_archive_label_tokens( array $tokens ): bool {
+		$labels     = array(
 			'archives',
 			'archive',
 			'archiv',
@@ -824,7 +964,6 @@ final class Verifier {
 			'archivio',
 			'archivo',
 			'archivos',
-			'archivio',
 			'arkisto',
 			'arkistot',
 			'archief',
@@ -833,41 +972,232 @@ final class Verifier {
 			'archiwum',
 			'archiwa',
 			'archivy',
+			'tags',
 			'tag',
+			'labels',
 			'label',
 			'etikett',
+			'etiketten',
+			'etiketter',
 			'schlagwort',
+			'schlagwörter',
+			'schlagworte',
 			'etichetta',
+			'etichette',
 			'etiqueta',
+			'etiquetas',
 			'rótulo',
 			'rotulo',
+			'rótulos',
+			'rotulos',
 			'category',
+			'categories',
 			'kategorie',
+			'kategorien',
 			'categoria',
 			'categorie',
 			'categorias',
-			'di',
-			'de',
-			'des',
-			'der',
-			'du',
-			'del',
-			'della',
-			'delle',
-			'degli',
-			'da',
-			'of',
-			'and',
+			'categorías',
+			'catégories',
+			'catégorie',
+			'étiquette',
+			'étiquettes',
+			'rubrique',
+			'rubriques',
+			'tunniste',
+			'tunnisteet',
+			'kategoria',
+			'kategoriat',
+			'categorieën',
+			'etykieta',
+			'etykiety',
+			'štítek',
+			'štítky',
+			'アーカイブ',
+			'アーカイブス',
+			'カテゴリー',
+			'タグ',
+			'档案',
+			'存档',
+			'归档',
+			'分類',
+			'分类',
+			'标签',
+			'標籤',
+			'अभिलेख',
+			'अभिलेखहरू',
+			'श्रेणी',
+			'वर्ग',
+			'ट्याग',
 		);
-		$text  = (string) preg_replace_callback(
-			'/[a-z0-9]+/',
-			static fn( array $m ): string => in_array( $m[0], $latin, true ) ? ' ' : $m[0],
-			$text
-		);
-		foreach ( array( 'アーカイブ', 'アーカイブス', '档案', '存档', '归档', '分類', '分类', '标签', '標籤', 'अभिलेख', 'अभिलेखहरू', 'श्रेणी', 'वर्ग', 'ट्याग' ) as $label ) {
-			$text = str_replace( $label, ' ', $text );
+		$connectors = array( 'di', 'de', 'des', 'der', 'du', 'del', 'della', 'delle', 'degli', 'da', 'of', 'von', 'van', 'and', 'et', 'y', 'e' );
+		if ( 1 === count( $tokens ) ) {
+			return in_array( $tokens[0], $labels, true );
 		}
-		return (string) preg_replace( '/[^\p{L}\p{N}\x1f]+/u', '', $text );
+		if ( 2 === count( $tokens ) ) {
+			return in_array( $tokens[0], $labels, true ) && in_array( $tokens[1], $connectors, true );
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a parsed shape carries label words.
+	 *
+	 * @param array{prefix: string, suffix: string, term: string} $shape Shape.
+	 */
+	private static function archive_label_has_words( array $shape ): bool {
+		return array() !== self::archive_tokens( $shape['prefix'] . ' ' . $shape['suffix'] );
+	}
+
+	/**
+	 * Canonical label tokens of a parsed shape, unordered, for comparing label wording.
+	 *
+	 * @param array{prefix: string, suffix: string, term: string} $shape Shape.
+	 */
+	private static function archive_label_signature( array $shape ): string {
+		$tokens = array_merge( self::archive_tokens( $shape['prefix'] ), self::archive_tokens( $shape['suffix'] ) );
+		sort( $tokens );
+		return implode( ' ', $tokens );
+	}
+
+	/**
+	 * Dictionary rows relevant to a term pair and locale, fetched lazily and cached for this verify run
+	 * (TPI-50, TPI-55). Only rows whose original contains a term variant, or exactly names one, are read.
+	 *
+	 * @param \WP_Term $source      Source term.
+	 * @param \WP_Term $translation Translation term.
+	 * @param string   $locale      Locale.
+	 * @param string[] $base        Folded term variants.
+	 * @return list<array{original: string, translated: string}>
+	 */
+	private function term_dictionary_rows( \WP_Term $source, \WP_Term $translation, string $locale, array $base ): array {
+		$key = $source->term_id . ':' . $translation->term_id . ':' . $locale;
+		if ( isset( $this->term_dictionary[ $key ] ) ) {
+			return $this->term_dictionary[ $key ];
+		}
+		$exact    = $base;
+		$contains = array();
+		foreach ( array( $source, $translation ) as $term ) {
+			$slug     = rawurldecode( $term->slug );
+			$variants = array( $term->name, $term->slug, $slug, str_replace( array( '-', '_' ), ' ', $slug ), $this->term_fold( $term->name ) );
+			foreach ( $variants as $variant ) {
+				$variant = trim( (string) $variant );
+				if ( '' === $variant ) {
+					continue;
+				}
+				$exact[] = $variant;
+				if ( ! self::is_short_variant( $this->term_fold( $variant ) ) ) {
+					$contains[] = $variant;
+				}
+			}
+		}
+		$rows  = TranslatePress::dictionary_exact( $this->plan->default, $locale, self::sorted_variants( $exact ), array(), 300 );
+		$rows  = array_merge( $rows, TranslatePress::dictionary_containing( $this->plan->default, $locale, self::sorted_variants( $contains ), 300 ) );
+		$seen  = array();
+		$clean = array();
+		foreach ( $rows as $row ) {
+			$id = $row['original'] . "\0" . $row['translated'];
+			if ( isset( $seen[ $id ] ) ) {
+				continue;
+			}
+			$seen[ $id ] = true;
+			$clean[]     = $row;
+		}
+		$this->term_dictionary[ $key ] = $clean;
+		return $clean;
+	}
+
+	/**
+	 * Additional translated term-name/title variants from targeted dictionary rows for a locale: exact
+	 * term-name rows and title-shaped rows around the term supply another translated spelling; other
+	 * rows that merely mention the term are ignored (TPI-50).
+	 *
+	 * @param array<int, array{original: string, translated: string}> $rows Rows relevant to the term.
+	 * @param string[]                                                $base Folded base variants.
+	 * @return list<string>
+	 */
+	private function term_dictionary_aliases( array $rows, array $base ): array {
+		$base_set = array_fill_keys( $base, true );
+		$aliases  = array();
+		foreach ( $rows as $row ) {
+			$orig_plain  = self::term_plain( $row['original'] );
+			$trans_plain = self::term_plain( $row['translated'] );
+			$orig_full   = self::term_fold( $orig_plain );
+			$trans_full  = self::term_fold( $trans_plain );
+			if ( '' === $orig_full || '' === $trans_full ) {
+				continue;
+			}
+			if ( isset( $base_set[ $orig_full ] ) ) {
+				if ( self::is_short_alias( $trans_full ) ) {
+					$aliases[] = $trans_full;
+				}
+				continue;
+			}
+			$orig_parts = self::split_title_tail( $orig_plain );
+			$orig_shape = self::archive_shape( self::term_fold( $orig_parts['main'] ), $base );
+			if ( null === $orig_shape || ! self::archive_label_has_words( $orig_shape ) ) {
+				continue;
+			}
+			$trans_parts = self::split_title_tail( $trans_plain );
+			foreach ( self::stripped_label_candidates( self::term_fold( $trans_parts['main'] ) ) as $candidate ) {
+				if ( self::is_short_alias( $candidate ) ) {
+					$aliases[] = $candidate;
+				}
+			}
+		}
+		return array_values( array_unique( $aliases ) );
+	}
+
+	/**
+	 * Whether a candidate dictionary alias is short enough to use in a title comparison.
+	 *
+	 * @param string $candidate Folded candidate.
+	 */
+	private static function is_short_alias( string $candidate ): bool {
+		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $candidate, 'UTF-8' ) : strlen( $candidate );
+		return '' !== $candidate && $length <= 120;
+	}
+
+	/**
+	 * Candidates left after removing one archive-label phrase from the start or end of a folded title
+	 * part, so a dictionary title row can yield its translated term wording (TPI-50).
+	 *
+	 * @param string $main Folded title main part.
+	 * @return list<string>
+	 */
+	private static function stripped_label_candidates( string $main ): array {
+		$tokens = preg_split( '/\s+/u', trim( $main ) );
+		$tokens = is_array( $tokens ) ? array_values( array_filter( $tokens, static fn( string $token ): bool => '' !== $token ) ) : array();
+		$count  = count( $tokens );
+		$out    = array();
+		if ( $count < 2 ) {
+			return $out;
+		}
+		$normal = array_map(
+			static function ( string $token ): string {
+				$token = (string) preg_replace( '/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/u', '', $token );
+				return function_exists( 'mb_strtolower' ) ? mb_strtolower( $token, 'UTF-8' ) : strtolower( $token );
+			},
+			$tokens
+		);
+		$max    = min( 2, $count - 1 );
+		for ( $length = 1; $length <= $max; $length++ ) {
+			$start = array_slice( $normal, 0, $length );
+			if ( self::is_archive_label_tokens( $start ) ) {
+				$rest = trim( implode( ' ', array_slice( $tokens, $length ) ) );
+				if ( '' !== $rest && ! self::is_archive_label_segment( $rest ) ) {
+					$out[] = self::term_fold( $rest );
+				}
+			}
+			$end = array_slice( $normal, -$length );
+			if ( self::is_archive_label_tokens( $end ) ) {
+				$rest = trim( implode( ' ', array_slice( $tokens, 0, $count - $length ) ) );
+				if ( '' !== $rest && ! self::is_archive_label_segment( $rest ) ) {
+					$out[] = self::term_fold( $rest );
+				}
+			}
+		}
+		return array_values( array_unique( $out ) );
 	}
 
 	/**
@@ -890,54 +1220,25 @@ final class Verifier {
 	}
 
 	/**
-	 * Dictionary rows for a locale, read once (TPI-58).
+	 * Raw and normalized candidates for a value stored in a dictionary/gettext row, so an exact targeted
+	 * query still matches when entities or typography differ (TPI-50, TPI-55, TPI-58).
 	 *
-	 * @param string $locale Locale.
-	 * @return list<array{original: string, translated: string}>
+	 * @param string $text Text.
+	 * @return list<string>
 	 */
-	private function dictionary_rows( string $locale ): array {
-		if ( ! isset( $this->dictionary[ $locale ] ) ) {
-			$this->dictionary[ $locale ] = TranslatePress::dictionary_rows( $this->plan->default, $locale );
+	private static function dictionary_value_candidates( string $text ): array {
+		$out = array( trim( $text ) );
+		foreach ( array( $text, wptexturize( $text ), html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), html_entity_decode( wptexturize( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) as $value ) {
+			$out[] = trim( (string) $value );
+			$out[] = self::term_plain( (string) $value );
+			$out[] = self::term_fold( (string) $value );
 		}
-		return $this->dictionary[ $locale ];
-	}
-
-	/**
-	 * Additional translated term-name/title variants from TranslatePress's dictionary for a locale:
-	 * a row whose original contains one of the term's names/slugs supplies another translated spelling.
-	 *
-	 * @param string[] $base   Base folded names.
-	 * @param string   $locale Locale.
-	 * @return string[]
-	 */
-	private function term_dictionary_aliases( array $base, string $locale ): array {
-		$aliases = array();
-		foreach ( $this->dictionary_rows( $locale ) as $row ) {
-			if ( strlen( $row['original'] ) > 120 || strlen( $row['translated'] ) > 120 ) {
-				continue;
-			}
-			$original   = self::term_fold( $row['original'] );
-			$translated = self::term_fold( $row['translated'] );
-			if ( '' === $original || '' === $translated ) {
-				continue;
-			}
-			foreach ( $base as $name ) {
-				if ( '' !== $name && ( str_contains( $original, $name ) || str_contains( $name, $original ) ) ) {
-					$aliases[] = $translated;
-					$parts     = self::split_title_tail( $row['translated'] );
-					if ( '' !== $parts['tail'] ) {
-						$aliases[] = self::term_fold( $parts['main'] );
-					}
-					break;
-				}
-			}
-		}
-		return array_values( array_unique( $aliases ) );
+		return self::sorted_variants( $out );
 	}
 
 	/**
 	 * Whether two page-chrome strings are the same source and its TranslatePress translation (TPI-50,
-	 * TPI-55), comparing dictionary/gettext rows for the locale.
+	 * TPI-55), querying only dictionary/gettext rows that can match either value.
 	 *
 	 * @param string $expected Expected translation.
 	 * @param string $have     Polylang source or translation.
@@ -949,52 +1250,45 @@ final class Verifier {
 		if ( $e === $h ) {
 			return true;
 		}
-		$rows = array();
-		foreach ( $this->dictionary_rows( $locale ) as $row ) {
-			$rows[] = $row;
+		$key = $locale . "\0" . $e . "\0" . $h;
+		if ( isset( $this->chrome_pairs[ $key ] ) ) {
+			return $this->chrome_pairs[ $key ];
 		}
-		$chrome = $this->chrome_rows();
-		if ( isset( $chrome[ $locale ] ) ) {
-			foreach ( array_merge( $chrome[ $locale ]['dictionary'], $chrome[ $locale ]['gettext'] ) as $original => $translated ) {
-				$rows[] = array(
-					'original'   => (string) $original,
-					'translated' => (string) $translated,
-				);
-			}
+		$e_candidates = self::dictionary_value_candidates( $expected );
+		$h_candidates = self::dictionary_value_candidates( $have );
+		$rows         = array_merge(
+			TranslatePress::dictionary_exact( $this->plan->default, $locale, $h_candidates, $e_candidates, 300 ),
+			TranslatePress::gettext_exact( $locale, $h_candidates, $e_candidates, 300 )
+		);
+		$h_contains   = array_values(
+			array_filter(
+				$h_candidates,
+				static fn( string $candidate ): bool => ( function_exists( 'mb_strlen' ) ? mb_strlen( $candidate, 'UTF-8' ) : strlen( $candidate ) ) >= 4
+			)
+		);
+		if ( array() !== $h_contains ) {
+			$rows = array_merge( $rows, TranslatePress::dictionary_containing( $this->plan->default, $locale, $h_contains, 300 ) );
 		}
+		$result = false;
 		foreach ( $rows as $row ) {
 			$original   = self::term_fold( $row['original'] );
 			$translated = self::term_fold( $row['translated'] );
 			if ( ( $e === $translated && $h === $original ) || ( $e === $original && $h === $translated ) ) {
-				return true;
+				$result = true;
+				break;
 			}
-		}
-		// A full rendered title row can carry the translated site name without a separate site-name row.
-		if ( strlen( $e ) >= 4 && strlen( $h ) >= 4 ) {
-			foreach ( $rows as $row ) {
-				$original   = self::term_fold( $row['original'] );
-				$translated = self::term_fold( $row['translated'] );
+			if ( ( function_exists( 'mb_strlen' ) ? mb_strlen( $e, 'UTF-8' ) : strlen( $e ) ) >= 4 && ( function_exists( 'mb_strlen' ) ? mb_strlen( $h, 'UTF-8' ) : strlen( $h ) ) >= 4 ) {
 				if (
 					( str_contains( $translated, $e ) && str_contains( $original, $h ) )
 					|| ( str_contains( $translated, $h ) && str_contains( $original, $e ) )
 				) {
-					return true;
+					$result = true;
+					break;
 				}
 			}
 		}
-		return false;
-	}
-
-	/**
-	 * The plan's page chrome rows, cached.
-	 *
-	 * @return array<string, array{dictionary: array<string, string>, gettext: array<string, string>}>
-	 */
-	private function chrome_rows(): array {
-		if ( null === $this->chrome ) {
-			$this->chrome = $this->plan->chrome();
-		}
-		return $this->chrome;
+		$this->chrome_pairs[ $key ] = $result;
+		return $result;
 	}
 
 	/**
@@ -1249,13 +1543,28 @@ final class Verifier {
 	 * @param string $have     Polylang value.
 	 */
 	private function is_chrome( string $expected, string $have ): bool {
-		foreach ( $this->chrome_rows() as $rows ) {
-			foreach ( array_merge( $rows['dictionary'], $rows['gettext'] ) as $original => $translated ) {
-				if ( $expected === (string) $translated && $have === (string) $original ) {
+		$key = "is_chrome\\0" . $expected . "\\0" . $have;
+		if ( isset( $this->chrome_pairs[ $key ] ) ) {
+			return $this->chrome_pairs[ $key ];
+		}
+		$original_candidates   = self::dictionary_value_candidates( $have );
+		$translated_candidates = self::dictionary_value_candidates( $expected );
+		foreach ( array_keys( $this->plan->locales ) as $locale ) {
+			$locale = (string) $locale;
+			foreach ( TranslatePress::dictionary_exact( $this->plan->default, $locale, $original_candidates, $translated_candidates, 300 ) as $row ) {
+				if ( $expected === $row['translated'] && $have === $row['original'] && ! $this->plan->is_content_text( $row['original'] ) ) {
+					$this->chrome_pairs[ $key ] = true;
+					return true;
+				}
+			}
+			foreach ( TranslatePress::gettext_exact( $locale, $original_candidates, $translated_candidates, 300 ) as $row ) {
+				if ( $expected === $row['translated'] && $have === $row['original'] ) {
+					$this->chrome_pairs[ $key ] = true;
 					return true;
 				}
 			}
 		}
+		$this->chrome_pairs[ $key ] = false;
 		return false;
 	}
 
@@ -1349,19 +1658,23 @@ final class Verifier {
 	 * @param string $value  Printed value.
 	 */
 	private function is_translation( string $locale, string $value ): bool {
-		if ( ! isset( $this->translations[ $locale ] ) ) {
-			$this->translations[ $locale ] = array();
-			foreach ( $this->dictionary_rows( $locale ) as $row ) {
-				if ( $row['original'] === $row['translated'] ) {
-					continue;
-				}
-				$key = self::text_key( $row['translated'] );
-				if ( '' !== $key ) {
-					$this->translations[ $locale ][ $key ] = true;
+		$key = self::text_key( $value );
+		if ( ! isset( $this->translations[ $locale ][ $key ] ) ) {
+			$this->translations[ $locale ][ $key ] = false;
+			if ( '' !== $key ) {
+				$candidates = self::dictionary_value_candidates( $value );
+				foreach ( TranslatePress::dictionary_exact( $this->plan->default, $locale, array(), $candidates ) as $row ) {
+					if ( $row['original'] === $row['translated'] ) {
+						continue;
+					}
+					if ( self::text_key( $row['translated'] ) === $key ) {
+						$this->translations[ $locale ][ $key ] = true;
+						break;
+					}
 				}
 			}
 		}
-		return isset( $this->translations[ $locale ][ self::text_key( $value ) ] );
+		return $this->translations[ $locale ][ $key ];
 	}
 
 	/**

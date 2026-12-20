@@ -23,9 +23,9 @@ defined( 'ABSPATH' ) || exit;
 final class Child {
 
 	/**
-	 * Visible originals whose dictionary row translates them to themselves, per locale.
+	 * Whether a visible original has a dictionary row that translates it to itself, per locale.
 	 *
-	 * @var array<string, array<string, true>>
+	 * @var array<string, array<string, bool>>
 	 */
 	private array $identity = array();
 
@@ -209,15 +209,33 @@ final class Child {
 	private function drop_identity_misses( array $fields, string $default_locale, string $locale ): array {
 		if ( ! isset( $this->identity[ $locale ] ) ) {
 			$this->identity[ $locale ] = array();
-			foreach ( TranslatePress::dictionary_rows( $default_locale, $locale ) as $row ) {
+		}
+		$pending = array();
+		foreach ( $fields as $field ) {
+			if ( empty( $field['misses'] ) || ! is_array( $field['misses'] ) ) {
+				continue;
+			}
+			foreach ( $field['misses'] as $miss ) {
+				$text = (string) ( $miss['text'] ?? '' );
+				$key  = ContentTranslator::visible( $text );
+				if ( '' !== $key && ! isset( $this->identity[ $locale ][ $key ] ) ) {
+					$pending[ $key ]                   = $text;
+					$this->identity[ $locale ][ $key ] = false;
+				}
+			}
+		}
+		if ( array() !== $pending ) {
+			$candidates = array();
+			foreach ( $pending as $key => $text ) {
+				$candidates[] = $key;
+				$candidates[] = $text;
+			}
+			foreach ( TranslatePress::dictionary_exact( $default_locale, $locale, $candidates ) as $row ) {
 				$key = ContentTranslator::visible( $row['original'] );
 				if ( '' !== $key && ContentTranslator::visible( $row['translated'] ) === $key ) {
 					$this->identity[ $locale ][ $key ] = true;
 				}
 			}
-		}
-		if ( array() === $this->identity[ $locale ] ) {
-			return $fields;
 		}
 		foreach ( $fields as $name => $field ) {
 			if ( empty( $field['misses'] ) || ! is_array( $field['misses'] ) ) {
@@ -226,7 +244,7 @@ final class Child {
 			$fields[ $name ]['misses'] = array_values(
 				array_filter(
 					$field['misses'],
-					fn( array $miss ): bool => ! isset( $this->identity[ $locale ][ ContentTranslator::visible( (string) ( $miss['text'] ?? '' ) ) ] )
+					fn( array $miss ): bool => empty( $this->identity[ $locale ][ ContentTranslator::visible( (string) ( $miss['text'] ?? '' ) ) ] )
 				)
 			);
 		}

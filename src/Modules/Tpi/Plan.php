@@ -116,6 +116,13 @@ final class Plan {
 	public array $slugs = array();
 
 	/**
+	 * Text of every post field in scope, cached for targeted chrome checks (TPI-55).
+	 *
+	 * @var array{nodes: array<string, true>, all: string}|null
+	 */
+	private ?array $scope_texts = null;
+
+	/**
 	 * Translated bases to write to SLUG: `taxonomy:category` => language slug => base.
 	 *
 	 * @var array<string, array<string, string>>
@@ -1078,6 +1085,24 @@ final class Plan {
 		}
 		ksort( $out );
 		return $out;
+	}
+
+	/**
+	 * Whether a dictionary original is content of a post in scope rather than page chrome (TPI-36,
+	 * TPI-55). Lets baseline verify check one chrome row without loading every dictionary row.
+	 *
+	 * @param string $original Dictionary original.
+	 */
+	public function is_content_text( string $original ): bool {
+		if ( null === $this->scope_texts ) {
+			$this->scope_texts = $this->texts_in_scope();
+		}
+		$visible = ContentTranslator::visible( $original );
+		if ( '' === $visible ) {
+			return false;
+		}
+		return isset( $this->scope_texts['nodes'][ $visible ] )
+			|| ( str_contains( $original, '<' ) && str_contains( $this->scope_texts['all'], $original ) );
 	}
 
 	/**

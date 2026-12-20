@@ -157,6 +157,52 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 1, count( json_decode( (string) file_get_contents( $file ), true )['pages'] ), 'Only the first URL is fetched.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
 		$this->assertStringContainsString( 'limit', $out, 'The over-limit URLs are reported.' );
+		$this->assertStringContainsString( 'Not fetched (over limit): ' . $company, $out, 'Each omitted URL is named.' );
+	}
+
+	/**
+	 * The default snapshot limit covers a realistic multi-language URL set (more than 500 URLs) without
+	 * truncating, and an explicit limit still names every omitted URL (TPI-53, issue #268).
+	 *
+	 * @spec TPI-53
+	 */
+	public function test_snapshot_default_limit_does_not_truncate_a_realistic_url_set(): void {
+		$urls    = array();
+		$answers = array();
+		for ( $i = 1; $i <= 504; $i++ ) {
+			$url             = home_url( '/page-' . $i . '/' );
+			$urls[]          = $url;
+			$answers[ $url ] = array( 'html' => '<!doctype html><html lang="en-US"><head><title>Page ' . $i . '</title></head><body><h1>Page ' . $i . '</h1></body></html>' );
+		}
+		$list = $this->temp_file( 'many-urls.txt', implode( "\n", $urls ) . "\n" );
+		$this->fake_http( $answers );
+		$file = get_temp_dir() . 'cfpll-baseline-many.json';
+
+		$out = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file' => $file,
+				'urls' => $list,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertCount( 504, $data['pages'], 'The default limit does not truncate a 504-URL set.' );
+		$this->assertStringNotContainsString( 'over the limit', $out );
+		$this->assertCount( 504, $this->fetched );
+
+		$this->fake_http( $answers );
+		$out = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file'  => $file,
+				'urls'  => $list,
+				'limit' => 503,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( '1 URL', $out );
+		$this->assertStringContainsString( 'Not fetched (over limit): ' . $urls[503], $out );
 	}
 
 	/**
@@ -685,6 +731,70 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 1, $this->run_exit, $out );
 		$this->assertStringContainsString( $wool_fr_path . ' title: baseline "Wool News', $out );
+	}
+
+	/**
+	 * Baseline verify uses the same hardened term-archive classifier: generic label tokens and short
+	 * term substrings outside the anchored structure remain content differences (TPI-55, issue #269).
+	 *
+	 * @spec TPI-55
+	 * @group seo
+	 */
+	public function test_verify_baseline_keeps_unrelated_term_archive_title_differences_counted(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$source = $this->run_ids['wool'];
+		$fr     = $this->translated_term( $source, 'Wolle', 'wolle' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'wolle' );
+		$fr_link = get_term_link( $fr );
+		$this->assertIsString( $fr_link );
+		$fr_path = (string) wp_parse_url( $fr_link, PHP_URL_PATH );
+		$home    = untrailingslashit( home_url() );
+		$prod    = 'https://prod.test';
+		$cases   = array(
+			array( 'Tag', 'Tag', 'Tag Archives', 'Tag Archives Tag' ),
+			array( 'Category', 'Category', 'Category Archives', 'Category Tag Archives' ),
+			array( 'De', 'De', 'De Archives', 'Design Archives' ),
+			array( 'Wool', 'Laine', 'Wool Archives', 'Woolen Archives' ),
+		);
+		foreach ( $cases as $case ) {
+			wp_update_term( $source, 'post_tag', array( 'name' => $case[0] ) );
+			wp_update_term( $fr, 'post_tag', array( 'name' => $case[1] ) );
+			$file                  = $this->baseline(
+				array(
+					$this->page_entry(
+						$prod . $fr_path,
+						array(
+							'title'       => $case[2],
+							'description' => '',
+							'h1'          => 'Page',
+							'canonical'   => $prod . $fr_path,
+							'robots'      => '',
+							'hreflang'    => array(),
+						)
+					),
+				),
+				$prod
+			);
+			$have                  = $case[3];
+			TpImportFakes::$render = static function ( string $context, string $url ) use ( $home, $fr_path, $have ): string {
+				unset( $context );
+				if ( (string) wp_parse_url( $url, PHP_URL_PATH ) === $fr_path ) {
+					return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $have ) . '</title><meta name="description" content=""></head><body><h1>Page</h1></body></html>';
+				}
+				return '<!doctype html><html lang="fr-FR"><head><title>Page</title><meta name="description" content="Text"></head><body><h1>Page</h1></body></html>';
+			};
+			$out                   = $this->tpi_cli(
+				'verify',
+				array(
+					'baseline'     => $file,
+					'content-only' => true,
+				)
+			);
+			$this->assertSame( 1, $this->run_exit, $case[0] . ' / ' . $have . ': ' . $out );
+			$this->assertStringContainsString( $fr_path . ' title: baseline "' . $case[2] . '", Polylang "' . $have . '"', $out, $case[0] . ' / ' . $have . ' stays counted.' );
+		}
 	}
 
 	/**

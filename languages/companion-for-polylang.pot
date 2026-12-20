@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-20T04:42:10+00:00\n"
+"POT-Creation-Date: 2026-12-20T08:31:31+00:00\n"
 "Project-Id-Version: Companion for Polylang 1.6.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
@@ -2048,7 +2048,7 @@ msgstr ""
 
 #. translators: %s: file.
 #: src/Modules/Tpi/Command.php:241
-#: src/Modules/Tpi/Command.php:963
+#: src/Modules/Tpi/Command.php:1008
 #, php-format
 msgid "Cannot read %s."
 msgstr ""
@@ -2243,7 +2243,7 @@ msgstr ""
 
 #. translators: %d: number of differences.
 #: src/Modules/Tpi/Command.php:679
-#: src/Modules/Tpi/Command.php:731
+#: src/Modules/Tpi/Command.php:732
 #, php-format
 msgid "%d difference."
 msgid_plural "%d differences."
@@ -2279,175 +2279,185 @@ msgid "Content differences"
 msgstr ""
 
 #: src/Modules/Tpi/Command.php:718
-msgid "Expected non-goals"
+msgid "Expected term-archive differences (not counted)"
 msgstr ""
 
 #: src/Modules/Tpi/Command.php:719
+msgid "Expected non-goals"
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:720
 msgid "Planned URL changes"
 msgstr ""
 
 #. translators: %d: number of URLs.
-#: src/Modules/Tpi/Command.php:739
+#: src/Modules/Tpi/Command.php:740
 #, php-format
 msgid "%d baseline URLs matched."
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:818
+#: src/Modules/Tpi/Command.php:819
 msgid "Give the baseline file with --file=<path>."
 msgstr ""
 
 #. translators: 1: host, 2: URL.
-#: src/Modules/Tpi/Command.php:890
+#: src/Modules/Tpi/Command.php:891
 #, php-format
 msgid "Skipped, not http(s) on %1$s: %2$s"
 msgstr ""
 
 #. translators: 1: number of URLs, 2: limit.
-#: src/Modules/Tpi/Command.php:894
+#: src/Modules/Tpi/Command.php:895
 #, php-format
 msgid "%1$d URLs over the limit (%2$d) were not fetched."
 msgstr ""
 
+#. translators: %s: URL.
+#: src/Modules/Tpi/Command.php:898
+#, php-format
+msgid "Not fetched (over limit): %s"
+msgstr ""
+
 #. translators: 1: taxonomy archive URL count, 2: other URL count.
-#: src/Modules/Tpi/Command.php:900
+#: src/Modules/Tpi/Command.php:905
 #, php-format
 msgid "URLs by type: taxonomy archives: %1$d, other: %2$d."
 msgstr ""
 
 #. translators: 1: number of URLs, 2: file.
-#: src/Modules/Tpi/Command.php:909
+#: src/Modules/Tpi/Command.php:914
 #, php-format
 msgid "Wrote %1$d URLs to %2$s."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Tpi/Command.php:992
+#: src/Modules/Tpi/Command.php:1037
 #, php-format
 msgid "The sitemap %s is on another host than the site."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Tpi/Command.php:997
+#: src/Modules/Tpi/Command.php:1042
 #, php-format
 msgid "Cannot read the sitemap %s."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Tpi/Command.php:1002
+#: src/Modules/Tpi/Command.php:1047
 #, php-format
 msgid "The sitemap %s is not valid XML."
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:157
+#: src/Modules/Tpi/Plan.php:164
 msgid "TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first; the import reads its data without it."
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:166
+#: src/Modules/Tpi/Plan.php:173
 msgid "No TranslatePress settings (trp_settings) found: there is nothing to import."
 msgstr ""
 
 #. translators: 1: language slug in the bundle, 2: this site's.
-#: src/Modules/Tpi/Plan.php:194
+#: src/Modules/Tpi/Plan.php:201
 #, php-format
 msgid "The bundle's default language is %1$s, and Polylang's default language on this site is %2$s. Make them the same first."
 msgstr ""
 
 #. translators: 1: locale, 2: language slug.
-#: src/Modules/Tpi/Plan.php:205
+#: src/Modules/Tpi/Plan.php:212
 #, php-format
 msgid "The bundle's language %1$s (slug %2$s) has no matching Polylang language on this site. Create it in Polylang with locale %1$s and slug %2$s."
 msgstr ""
 
 #. translators: %s: locale.
-#: src/Modules/Tpi/Plan.php:239
+#: src/Modules/Tpi/Plan.php:246
 #, php-format
 msgid "TranslatePress's default language %s is not Polylang's default language. Make it Polylang's default language first."
 msgstr ""
 
 #. translators: %s: language slug.
-#: src/Modules/Tpi/Plan.php:247
+#: src/Modules/Tpi/Plan.php:254
 #, php-format
 msgid "Polylang has it under the slug %s."
 msgstr ""
 
 #. translators: 1: locale, 2: URL slug, 3: language name, 4: locale, 5: slug, 6: what Polylang has now.
-#: src/Modules/Tpi/Plan.php:250
+#: src/Modules/Tpi/Plan.php:257
 #, php-format
 msgid "TranslatePress language %1$s (URL slug %2$s) has no matching Polylang language. Create it in Polylang with name \"%3$s\", locale %4$s and slug %5$s. %6$s"
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:257
+#: src/Modules/Tpi/Plan.php:264
 msgid "Polylang has no language with this locale."
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:273
+#: src/Modules/Tpi/Plan.php:280
 msgid "Polylang synchronizes custom fields (the post_meta entry of its \"sync\" option): it would copy every translated custom field back to all languages. Turn that off in Languages > Settings > Synchronization, or run with --no-meta."
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:276
+#: src/Modules/Tpi/Plan.php:283
 msgid "Polylang's redirect_lang option is off (\"The front page URL contains the language code instead of the page name\"): Polylang would serve the translated front pages at /<language>/<slug>/ while TranslatePress served them at /<language>/. Turn it on in Languages > Settings > URL modifications."
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:324
+#: src/Modules/Tpi/Plan.php:331
 msgid "Polylang has no default language."
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:433
+#: src/Modules/Tpi/Plan.php:440
 msgid "No slug translations: TranslatePress's slug tables (from its SEO Pack add-on) do not exist, so every translation keeps its source's slug:"
 msgstr ""
 
 #. translators: 1: language slug, 2: translated base, 3: type key.
-#: src/Modules/Tpi/Plan.php:444
+#: src/Modules/Tpi/Plan.php:451
 #, php-format
 msgid "/%1$s/%2$s/ (translated base of %3$s): the SLUG module is off, so the registered base is used."
 msgstr ""
 
 #. translators: 1: post type, 2: post ID, 3: language slug, 4: old address path, 5: new address path.
-#: src/Modules/Tpi/Plan.php:465
+#: src/Modules/Tpi/Plan.php:472
 #, php-format
 msgid "%1$s %2$d (%3$s): the TranslatePress slug is over 200 bytes; the address moves from %4$s to %5$s and the old address redirects (301)."
 msgstr ""
 
 #. translators: 1: post type, 2: post ID, 3: language slug, 4: slug.
-#: src/Modules/Tpi/Plan.php:477
+#: src/Modules/Tpi/Plan.php:484
 #, php-format
 msgid "%1$s %2$d (%3$s): /%3$s/…/%4$s/ is used in another language and shared slugs are off, so the translation gets another slug and the old address redirects (301)."
 msgstr ""
 
 #. translators: 1: taxonomy, 2: term slug, 3: language slug, 4: new slug.
-#: src/Modules/Tpi/Plan.php:510
+#: src/Modules/Tpi/Plan.php:517
 #, php-format
 msgid "%1$s %2$s (%3$s): shared slugs are off, so the translation gets the slug %4$s."
 msgstr ""
 
 #. translators: 1: taxonomy, 2: term ID, 3: old address, 4: new address.
-#: src/Modules/Tpi/Plan.php:540
+#: src/Modules/Tpi/Plan.php:547
 #, php-format
 msgid "%1$s %2$d: the term archive moves from %3$s to %4$s."
 msgstr ""
 
 #. translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive.
-#: src/Modules/Tpi/Plan.php:576
+#: src/Modules/Tpi/Plan.php:583
 #, php-format
 msgid "%1$s %2$d: the term archive %3$s shares the source term's slug; TranslatePress redirected it to %4$s while Polylang serves %3$s."
 msgstr ""
 
 #. translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive.
-#: src/Modules/Tpi/Plan.php:587
+#: src/Modules/Tpi/Plan.php:594
 #, php-format
 msgid "%1$s %2$d: the empty term archive %3$s redirected to the source archive %4$s in TranslatePress; Polylang serves %3$s."
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:694
+#: src/Modules/Tpi/Plan.php:701
 msgid "TranslatePress printed region variants in hreflang (en-US next to en): turn on \"hreflang_regions\" in this module's settings to keep them."
 msgstr ""
 
-#: src/Modules/Tpi/Plan.php:698
+#: src/Modules/Tpi/Plan.php:705
 msgid "TranslatePress pointed x-default at the default language on every page: set the SLUG module's x-default to \"default language\" to keep it."
 msgstr ""
 
 #. translators: %s: number of values per language, such as "fr: 2, ne: 2".
-#: src/Modules/Tpi/Plan.php:708
+#: src/Modules/Tpi/Plan.php:715
 #, php-format
 msgid "Relational ACF values (images, galleries, post links) will keep pointing at source-language objects; turn on the ACF module to map them (%s)."
 msgstr ""
@@ -2578,36 +2588,56 @@ msgstr ""
 msgid "Open Tools → Apply TranslatePress bundle"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:225
-#: src/Modules/Tpi/Verifier.php:352
-#: src/Modules/Tpi/Verifier.php:456
-#: src/Modules/Tpi/Verifier.php:839
+#: src/Modules/Tpi/Verifier.php:233
+#: src/Modules/Tpi/Verifier.php:371
+#: src/Modules/Tpi/Verifier.php:477
+#: src/Modules/Tpi/Verifier.php:1583
 msgid "the page could not be rendered"
 msgstr ""
 
+#: src/Modules/Tpi/Verifier.php:574
+msgid "baseline term archive has no hreflang links"
+msgstr ""
+
+#: src/Modules/Tpi/Verifier.php:576
+msgid "term archive hreflang URLs changed with translated term slugs"
+msgstr ""
+
 #. translators: 1: canonical difference count, 2: robots difference count.
-#: src/Modules/Tpi/Verifier.php:543
+#: src/Modules/Tpi/Verifier.php:598
 #, php-format
 msgid "Staging environment noise: %1$d canonical and %2$d robots differences caused by noindex (use --verbose to list every URL)."
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:609
+#: src/Modules/Tpi/Verifier.php:676
+#: src/Modules/Tpi/Verifier.php:792
+msgid "term-archive capitalization"
+msgstr ""
+
+#: src/Modules/Tpi/Verifier.php:705
+#: src/Modules/Tpi/Verifier.php:787
 msgid "translated term name (TranslatePress printed the source term name)"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:617
-msgid "translated term name and archive suffix"
+#: src/Modules/Tpi/Verifier.php:744
+#: src/Modules/Tpi/Verifier.php:777
+msgid "translated term name (TranslatePress wording)"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:623
+#: src/Modules/Tpi/Verifier.php:778
+#: src/Modules/Tpi/Verifier.php:790
 msgid "archive label wording (language pack)"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:630
+#: src/Modules/Tpi/Verifier.php:782
+msgid "translated term name and archive suffix"
+msgstr ""
+
+#: src/Modules/Tpi/Verifier.php:785
 msgid "archive label wording and translated term name"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:855
+#: src/Modules/Tpi/Verifier.php:1599
 msgid "another page"
 msgstr ""
 

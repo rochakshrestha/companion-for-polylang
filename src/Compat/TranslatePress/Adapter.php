@@ -114,6 +114,86 @@ final class Adapter {
 	}
 
 	/**
+	 * Dictionary rows whose original or translation is one of the given values (TPI-50, TPI-58). Used
+	 * instead of loading a whole dictionary table when verify only needs a term or a printed value.
+	 *
+	 * @param string   $source     Default (source) locale.
+	 * @param string   $locale     Translation locale.
+	 * @param string[] $originals  Exact originals to look for.
+	 * @param string[] $translated Exact translations to look for.
+	 * @param int      $max_length Skip rows with either side longer than this (0: no limit).
+	 * @return list<array{original: string, translated: string}>
+	 */
+	public static function dictionary_exact( string $source, string $locale, array $originals = array(), array $translated = array(), int $max_length = 0 ): array {
+		$originals  = array_values( array_unique( array_filter( array_map( 'strval', $originals ), static fn( string $value ): bool => '' !== $value ) ) );
+		$translated = array_values( array_unique( array_filter( array_map( 'strval', $translated ), static fn( string $value ): bool => '' !== $value ) ) );
+		if ( array() === $originals && array() === $translated ) {
+			return array();
+		}
+		global $wpdb;
+		$table = $wpdb->prefix . 'trp_dictionary_' . strtolower( $source ) . '_' . strtolower( $locale );
+		if ( ! self::table_exists( $table ) ) {
+			return array();
+		}
+		$conditions = array();
+		$params     = array();
+		if ( array() !== $originals ) {
+			$conditions[] = 'original IN (' . implode( ', ', array_fill( 0, count( $originals ), '%s' ) ) . ')';
+			$params       = array_merge( $params, $originals );
+		}
+		if ( array() !== $translated ) {
+			$conditions[] = 'translated IN (' . implode( ', ', array_fill( 0, count( $translated ), '%s' ) ) . ')';
+			$params       = array_merge( $params, $translated );
+		}
+		$sql = "SELECT original, translated FROM %i WHERE status IN (1, 2, 3) AND translated <> '' AND (" . implode( ' OR ', $conditions ) . ')';
+		if ( $max_length > 0 ) {
+			$sql   .= ' AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d';
+			$params = array_merge( $params, array( $max_length, $max_length ) );
+		}
+		$sql .= ' ORDER BY id';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- TranslatePress's own table, prepared targeted read.
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( array( $table ), $params ) ), ARRAY_A );
+		return self::pairs( $rows );
+	}
+
+	/**
+	 * Short dictionary rows whose original contains one of the given needles (TPI-50, TPI-58). Only the
+	 * relevant rows are loaded; callers still validate them structurally.
+	 *
+	 * @param string   $source     Default (source) locale.
+	 * @param string   $locale     Translation locale.
+	 * @param string[] $needles    Text that the original must contain.
+	 * @param int      $max_length Skip rows with either side longer than this (0: no limit).
+	 * @return list<array{original: string, translated: string}>
+	 */
+	public static function dictionary_containing( string $source, string $locale, array $needles, int $max_length = 0 ): array {
+		$needles = array_values( array_unique( array_filter( array_map( 'strval', $needles ), static fn( string $value ): bool => '' !== $value ) ) );
+		if ( array() === $needles ) {
+			return array();
+		}
+		global $wpdb;
+		$table = $wpdb->prefix . 'trp_dictionary_' . strtolower( $source ) . '_' . strtolower( $locale );
+		if ( ! self::table_exists( $table ) ) {
+			return array();
+		}
+		$conditions = array();
+		$params     = array( $table );
+		foreach ( $needles as $needle ) {
+			$conditions[] = 'original LIKE %s';
+			$params[]     = '%' . $wpdb->esc_like( $needle ) . '%';
+		}
+		$sql = "SELECT original, translated FROM %i WHERE status IN (1, 2, 3) AND translated <> '' AND (" . implode( ' OR ', $conditions ) . ')';
+		if ( $max_length > 0 ) {
+			$sql   .= ' AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d';
+			$params = array_merge( $params, array( $max_length, $max_length ) );
+		}
+		$sql .= ' ORDER BY id';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- TranslatePress's own table, prepared targeted read.
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
+		return self::pairs( $rows );
+	}
+
+	/**
 	 * Translated rows of a language's gettext table (TPI-36).
 	 *
 	 * @param string $locale Translation locale.
@@ -127,6 +207,48 @@ final class Adapter {
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- TranslatePress's own table, read once per run.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT original, translated FROM %i WHERE status <> 0 AND translated <> '' ORDER BY id", $table ), ARRAY_A );
+		return self::pairs( $rows );
+	}
+
+	/**
+	 * Gettext rows matching an exact original or translation (TPI-50, TPI-55). Targeted instead of
+	 * loading the whole table for a single comparison.
+	 *
+	 * @param string   $locale     Translation locale.
+	 * @param string[] $originals  Exact originals to look for.
+	 * @param string[] $translated Exact translations to look for.
+	 * @param int      $max_length Skip rows with either side longer than this (0: no limit).
+	 * @return list<array{original: string, translated: string}>
+	 */
+	public static function gettext_exact( string $locale, array $originals = array(), array $translated = array(), int $max_length = 0 ): array {
+		$originals  = array_values( array_unique( array_filter( array_map( 'strval', $originals ), static fn( string $value ): bool => '' !== $value ) ) );
+		$translated = array_values( array_unique( array_filter( array_map( 'strval', $translated ), static fn( string $value ): bool => '' !== $value ) ) );
+		if ( array() === $originals && array() === $translated ) {
+			return array();
+		}
+		global $wpdb;
+		$table = $wpdb->prefix . 'trp_gettext_' . strtolower( $locale );
+		if ( ! self::table_exists( $table ) ) {
+			return array();
+		}
+		$conditions = array();
+		$params     = array( $table );
+		if ( array() !== $originals ) {
+			$conditions[] = 'original IN (' . implode( ', ', array_fill( 0, count( $originals ), '%s' ) ) . ')';
+			$params       = array_merge( $params, $originals );
+		}
+		if ( array() !== $translated ) {
+			$conditions[] = 'translated IN (' . implode( ', ', array_fill( 0, count( $translated ), '%s' ) ) . ')';
+			$params       = array_merge( $params, $translated );
+		}
+		$sql = "SELECT original, translated FROM %i WHERE status <> 0 AND translated <> '' AND (" . implode( ' OR ', $conditions ) . ')';
+		if ( $max_length > 0 ) {
+			$sql   .= ' AND CHAR_LENGTH(original) <= %d AND CHAR_LENGTH(translated) <= %d';
+			$params = array_merge( $params, array( $max_length, $max_length ) );
+		}
+		$sql .= ' ORDER BY id';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- TranslatePress's own table, prepared targeted read.
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
 		return self::pairs( $rows );
 	}
 

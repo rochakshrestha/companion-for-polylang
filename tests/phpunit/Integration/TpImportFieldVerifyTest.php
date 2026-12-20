@@ -459,6 +459,148 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A dictionary row that merely mentions the term in prose is not a title-shaped alias and cannot
+	 * hide an unrelated title change (TPI-50, issue #269).
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 */
+	public function test_term_archive_prose_dictionary_row_does_not_hide_unrelated_title(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$source = $this->run_ids['wool'];
+		$fr     = self::factory()->term->create(
+			array(
+				'taxonomy' => 'post_tag',
+				'name'     => 'Laine',
+				'slug'     => 'laine',
+			)
+		);
+		$this->assertIsInt( $fr );
+		pll_set_term_language( $fr, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $source,
+				'fr' => $fr,
+			)
+		);
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
+		$this->dictionary(
+			array(
+				array(
+					'original'   => 'Wool is great',
+					'translated' => 'La laine est formidable',
+				),
+			)
+		);
+		TpImportFakes::$render = static function ( string $context, string $url ): string {
+			if ( str_contains( $url, '/fr/tag/laine/' ) ) {
+				$title = 'tp' === $context ? 'Wool Archives' : 'La laine est formidable Archives';
+				return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content=""></head><body><h1>Page</h1></body></html>';
+			}
+			return self::html( 'Page', 'Text' );
+		};
+
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( '/fr/tag/laine/ title: TranslatePress "Wool Archives", Polylang "La laine est formidable Archives"', $out );
+	}
+
+	/**
+	 * With thousands of unrelated dictionary rows, term-archive verification uses targeted queries
+	 * whose count stays constant rather than loading or scanning the whole table per comparison
+	 * (TPI-50, issue #270).
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 */
+	public function test_term_archive_dictionary_queries_stay_targeted_with_a_large_table(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$source = $this->run_ids['wool'];
+		$fr     = self::factory()->term->create(
+			array(
+				'taxonomy' => 'post_tag',
+				'name'     => 'Laine',
+				'slug'     => 'laine',
+			)
+		);
+		$this->assertIsInt( $fr );
+		pll_set_term_language( $fr, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $source,
+				'fr' => $fr,
+			)
+		);
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
+		$this->dictionary(
+			array(
+				array(
+					'original'   => 'Rochak Handknit',
+					'translated' => 'Rochak Tricot',
+				),
+				array(
+					'original'   => 'Wool Archive » Rochak Handknit',
+					'translated' => 'Laine tricotée Archives » Rochak Tricot',
+				),
+			)
+		);
+		TpImportFakes::$render = static function ( string $context, string $url ): string {
+			if ( str_contains( $url, '/fr/tag/laine/' ) ) {
+				$title = 'tp' === $context ? 'Laine tricotée Archives » Rochak Tricot' : 'Laine Archives » Rochak Handknit';
+				return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content=""></head><body><h1>Page</h1></body></html>';
+			}
+			return self::html( 'Page', 'Text' );
+		};
+		$capture               = false;
+		$queries               = array();
+		$hook                  = static function ( $query ) use ( &$capture, &$queries ) {
+			if ( $capture && is_string( $query ) && str_contains( $query, 'SELECT original, translated FROM' ) && str_contains( $query, 'trp_dictionary_' ) ) {
+				$queries[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $hook );
+
+		$capture = true;
+		$out     = $this->tpi_cli( 'verify', array() );
+		$capture = false;
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertNotEmpty( $queries, 'Verify reads dictionary rows for the expected wording.' );
+		$small_count = count( $queries );
+
+		global $wpdb;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		for ( $i = 0; $i < 2000; $i++ ) {
+			$wpdb->insert(
+				$wpdb->prefix . self::DICTIONARY_TABLE,
+				array(
+					'original'   => 'Unrelated filler row ' . $i,
+					'translated' => 'Ligne de remplissage ' . $i,
+					'status'     => 2,
+				)
+			);
+		}
+		// phpcs:enable
+
+		$capture = true;
+		$queries = array();
+		$out     = $this->tpi_cli( 'verify', array() );
+		$capture = false;
+		remove_filter( 'query', $hook );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( '/fr/tag/laine/ title:', $out );
+		$this->assertSame( $small_count, count( $queries ), 'Query count does not grow with unrelated dictionary rows.' );
+		foreach ( $queries as $query ) {
+			$this->assertMatchesRegularExpression( '/original (?:IN|LIKE)|translated IN|CHAR_LENGTH/', $query );
+			$this->assertDoesNotMatchRegularExpression( "/WHERE status IN \\(1, 2, 3\\) AND translated <> '' ORDER BY id$/", $query );
+		}
+	}
+
+	/**
 	 * French dictionary rows in both the in-process translator and the dictionary table.
 	 *
 	 * @param array<int, array<string, mixed>> $rows Rows: original, translated, status (default 2).

@@ -804,7 +804,7 @@ final class Command {
 	 * : Only http(s) URLs on this URL's host are fetched. Default: home_url().
 	 *
 	 * [--limit=<n>]
-	 * : Most URLs to fetch. Default: 500.
+	 * : Most URLs to fetch. Default: 2000.
 	 *
 	 * [--taxonomies]
 	 * : Also include translated category, tag and other public taxonomy archive URLs.
@@ -819,7 +819,7 @@ final class Command {
 			\WP_CLI::error( __( 'Give the baseline file with --file=<path>.', 'companion-for-polylang' ) );
 		}
 		$base          = isset( $assoc['base'] ) && is_string( $assoc['base'] ) ? $assoc['base'] : home_url();
-		$limit         = isset( $assoc['limit'] ) && is_numeric( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 500;
+		$limit         = isset( $assoc['limit'] ) && is_numeric( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 2000;
 		$host          = (string) wp_parse_url( $base, PHP_URL_HOST );
 		$taxonomy_urls = ! empty( $assoc['taxonomies'] ) ? $this->taxonomy_urls( $base ) : array();
 		$taxonomy_set  = array_fill_keys( $taxonomy_urls, true );
@@ -893,6 +893,10 @@ final class Command {
 		if ( array() !== $over ) {
 			/* translators: 1: number of URLs, 2: limit. */
 			\WP_CLI::line( sprintf( __( '%1$d URLs over the limit (%2$d) were not fetched.', 'companion-for-polylang' ), count( $over ), $limit ) );
+			foreach ( $over as $url ) {
+				/* translators: %s: URL. */
+				\WP_CLI::line( sprintf( __( 'Not fetched (over limit): %s', 'companion-for-polylang' ), $url ) );
+			}
 		}
 		if ( ! empty( $assoc['taxonomies'] ) ) {
 			\WP_CLI::line(

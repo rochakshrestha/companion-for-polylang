@@ -360,6 +360,43 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Generic label words and short term-name substrings outside the anchored archive structure do not
+	 * hide real title differences: terms named Tag, Category, De and Wool with an extra label token or
+	 * an unrelated word remain counted (TPI-50, issue #269).
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 */
+	public function test_term_archive_classifier_keeps_unrelated_label_words_and_short_substrings_counted(): void {
+		$source = $this->run_ids['wool'];
+		$fr     = $this->term_translation( $source, 'wolle' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'wolle' );
+		$cases = array(
+			array( 'Tag', 'Tag', 'Tag Archives', 'Tag Archives Tag' ),
+			array( 'Category', 'Category', 'Category Archives', 'Category Tag Archives' ),
+			array( 'De', 'De', 'De Archives', 'Design Archives' ),
+			array( 'Wool', 'Laine', 'Wool Archives', 'Woolen Archives' ),
+			array( 'Wool', 'Laine', 'Wool Archives', 'Wool News Archives' ),
+		);
+		foreach ( $cases as $case ) {
+			wp_update_term( $source, 'post_tag', array( 'name' => $case[0] ) );
+			wp_update_term( $fr, 'post_tag', array( 'name' => $case[1] ) );
+			$expected              = $case[2];
+			$have                  = $case[3];
+			TpImportFakes::$render = static function ( string $context, string $url ) use ( $expected, $have ): string {
+				if ( str_contains( $url, '/tag/wolle/' ) ) {
+					$title = 'tp' === $context ? $expected : $have;
+					return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content=""></head><body><h1>Page</h1></body></html>';
+				}
+				return self::html( 'Page', 'Text' );
+			};
+			$out                   = $this->tpi_cli( 'verify', array() );
+			$this->assertSame( 1, $this->run_exit, $case[0] . ' / ' . $have . ': ' . $out );
+			$this->assertStringContainsString( '/fr/tag/wolle/ title: TranslatePress "' . $expected . '", Polylang "' . $have . '"', $out, $case[0] . ' / ' . $have . ' stays counted.' );
+		}
+	}
+
+	/**
 	 * The in-process renderer captures a redirect location even when WP-CLI's bootstrap guard filter
 	 * (a `wp_redirect` callback returning false) runs first (TPI-20, TPI-44).
 	 *
