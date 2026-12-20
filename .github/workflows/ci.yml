@@ -43,6 +43,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
       - name: Find new pending tests
         id: list
         run: |
@@ -57,7 +58,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.json') }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.json', 'composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
       - if: steps.list.outputs.count != '0'
         run: composer install --no-interaction --no-progress && npm ci
@@ -101,7 +102,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.json') }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.json', 'composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
       - run: composer install --no-interaction --no-progress
       - id: phpcs
@@ -165,7 +166,7 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         with:
           path: ~/.cache/composer/files
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.json') }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.json', 'composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
       - if: steps.changes.outputs.run == 'true'
         run: composer install --no-interaction --no-progress
@@ -196,10 +197,11 @@ jobs:
         run: |
           # Second pass: the tests that need Secure Custom Fields (@group scf), with the plugin loaded.
           # The coverage step counts a line covered by either pass.
+          mkdir -p build/coverage build/ci-gates/testdox
           if [ "${{ matrix.coverage }}" = "true" ]; then
             # The testdox XML records each test's groups and status: the benchmark-summary job reads gates 7, 8, 11 and 12 from it.
-            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml --testdox-xml build/ci-gates/testdox/testdox.xml
-            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml --testdox-xml build/ci-gates/testdox/testdox-scf.xml
+            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml --coverage-cache build/coverage/cache --testdox-xml build/ci-gates/testdox/testdox.xml
+            npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml --coverage-cache build/coverage/cache --testdox-xml build/ci-gates/testdox/testdox-scf.xml
           else
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang vendor/bin/phpunit --no-coverage
             npx wp-env run tests-cli --env-cwd=wp-content/plugins/companion-for-polylang env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group scf --exclude-group pending

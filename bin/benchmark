@@ -11,11 +11,14 @@
 #   bin/benchmark --no-coverage skip Xdebug coverage; gate 3 runs --no-coverage and gate 4 is SKIP
 #   bin/benchmark --no-groups   skip gates 7, 8, 11, 12 (their tests still run inside gate 3)
 #   bin/benchmark --no-e2e   skip Playwright
+#   bin/benchmark --filter P run only PHPUnit tests matching P in gate 3 (groups 7/8/11/12 are SKIP)
 #   bin/benchmark --gate 3,5 only these gates (used by bin/benchmark-selftest). Gate 4 also runs 3
-#                            (it reads 3's coverage report), gate 14 also runs 15 (it checks 15's zip).
+#                            (it reads 3's coverage report), gate 14 also runs 15 (it checks 15's zip),
+#                            and gates 7/8/11/12 also run 3 (they read 3's testdox report).
 #
 # Gates 7 (URL/SEO), 8 (coexistence), 11 (performance), 12 (security) are PHPUnit groups that run
-# inside gate 3 and are also reported separately (N/A while a group has no test). Gates 9 (AI add-ons) and 10 (version
+# inside gate 3 and are also reported separately from gate 3's testdox XML (N/A while a group has no
+# test), so they do not boot PHPUnit a second time. Gates 9 (AI add-ons) and 10 (version
 # matrix) run in CI only. A summary is written to build/benchmark-summary.md (bin/benchmark-selftest reads it).
 # Only the full run is the definition of done: skipped gates are recorded as SKIP, never PASS.
 set -uo pipefail
@@ -27,6 +30,7 @@ E2E=1
 NO_COVERAGE=0
 NO_GROUPS=0
 ONLY=""
+FILTER=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--quick) QUICK=1 ;;
@@ -34,6 +38,9 @@ while [[ $# -gt 0 ]]; do
 		--no-coverage) NO_COVERAGE=1 ;;
 		--no-groups) NO_GROUPS=1 ;;
 		--no-e2e) E2E=0 ;;
+		--filter)
+			[[ -n "${2:-}" ]] || { echo "--filter needs a PHPUnit test filter"; exit 2; }
+			FILTER="$2"; shift ;;
 		--gate)
 			[[ "${2:-}" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "--gate needs a list like 3,5"; exit 2; }
 			ONLY="$2"; shift ;;
@@ -44,14 +51,20 @@ done
 
 # want <n>: whether gate n runs. Without --gate every gate runs.
 want() { [[ -z "$ONLY" || ",$ONLY," == *",$1,"* ]]; }
+want_any() { local n; for n in "$@"; do want "$n" && return 0; done; return 1; }
 want 4 && ONLY=${ONLY:+$ONLY,3}
 want 14 && ONLY=${ONLY:+$ONLY,15}
-want_any() { local n; for n in "$@"; do want "$n" && return 0; done; return 1; }
+if [[ $NO_GROUPS -eq 0 && $QUICK -eq 0 ]]; then
+	want_any 7 8 11 12 && ONLY=${ONLY:+$ONLY,3}
+fi
 ENV_GATES=(3 4 6 7 8 11 12 13 14)
+FILTER_ARGS=()
+[[ -n "$FILTER" ]] && FILTER_ARGS=(--filter "$FILTER")
 
 mkdir -p build
 declare -a ROWS=()
 FAILED=0
+GATE3_PASSED=0
 PLUGIN_CWD=wp-content/plugins/companion-for-polylang
 
 record() { # number, name, status, note
@@ -66,47 +79,64 @@ gate() { # number, name, command...
 	local log="build/gate-$num.log"
 	if "$@" 2>&1 | tee "$log"; then
 		record "$num" "$name" PASS ""
+		return 0
 	else
 		record "$num" "$name" FAIL "see build/gate-$num.log"
+		return 1
 	fi
 }
 
 # A PHPUnit group gate. An empty group is reported as N/A, never PASS: a gate must not look
 # green with nothing in it. Gate 5 separately requires every gate-tagged criterion of an
 # approved or implemented spec to have a test in its group.
+#
+# The tests run inside gate 3, which writes testdox XML for both passes (plain and Secure Custom
+# Fields). Reading that report instead of booting PHPUnit per group avoids up to eight extra
+# container runs; bin/benchmark-groups.mjs uses the same groupCounts() as the CI summary, so
+# isolation and status handling match CI. Gate 3 is added to --gate when a group gate is requested.
 group_gate() { # number, name, group
 	local num=$1 name=$2 group=$3
 	printf '\n-- Gate %s: %s\n' "$num" "$name"
 	local log="build/gate-$num.log"
-	# Two passes: without Secure Custom Fields, then with it for the test classes that hold @group scf tests
-	# only, so no other test runs with SCF loaded (docs/specs/acf.md, decision 1). Passing --exclude-group
-	# replaces phpunit.xml.dist's exclusions, so scf is no longer excluded; tests that check the absence of
-	# ACF carry @group no-scf and run in the first pass only.
-	local scf_classes passes=1
-	scf_classes=$(grep -rl --include='*Test.php' '@group scf' tests/phpunit | xargs -r -n1 basename | sed 's/\.php$//' | paste -sd'|' -)
-	if npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" vendor/bin/phpunit --no-coverage --group "$group" 2>&1 | tee "$log" &&
-		{ [[ -z "$scf_classes" ]] || { passes=2; npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group "$group" --exclude-group pending,no-scf --filter "($scf_classes)::" 2>&1 | tee -a "$log"; }; }; then
-		if [[ $(grep -c 'No tests executed' "$log") -ge $passes ]]; then
-			record "$num" "$name" N/A "no test in @group $group yet"
-		else
-			record "$num" "$name" PASS ""
-		fi
-	else
-		record "$num" "$name" FAIL "see build/gate-$num.log"
+	local args=("$group" build/benchmark-testdox/testdox.xml build/benchmark-testdox/testdox-scf.xml)
+	[[ ${GATE3_PASSED:-0} -eq 1 ]] && args+=(--run-passed)
+	local output code
+	output=$(node bin/benchmark-groups.mjs "${args[@]}" 2>&1)
+	code=$?
+	printf '%s\n' "$output" | tee "$log"
+	case "$code" in
+		0) record "$num" "$name" PASS "" ;;
+		2) record "$num" "$name" N/A "no test in @group $group yet" ;;
+		*) record "$num" "$name" FAIL "see build/gate-$num.log" ;;
+	esac
+	if [[ $code -eq 0 || $code -eq 2 ]]; then
+		return 0
 	fi
+	return 1
 }
 
 # Gate 3: the default PHPUnit pass, then the tests that need Secure Custom Fields (@group scf) with
 # the plugin loaded (tests/phpunit/bootstrap.php). In coverage mode each pass writes its own Clover
-# report for gate 4; with --no-coverage both passes still run, just without Xdebug.
+# report for gate 4; with --no-coverage both passes still run, just without Xdebug. Both passes
+# always write testdox XML to build/benchmark-testdox/ for the group gates 7, 8, 11 and 12.
 phpunit_both_passes() {
 	local mode=${1:-coverage}
+	mkdir -p build/benchmark-testdox build/coverage
+	# The wp-env containers write these from the mapped plugin dir; make sure they can (like build/wp-debug).
+	chmod 0777 build/benchmark-testdox build/coverage
+	rm -f build/benchmark-testdox/testdox.xml build/benchmark-testdox/testdox-scf.xml
 	if [[ "$mode" == "no-coverage" ]]; then
-		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" vendor/bin/phpunit --no-coverage &&
-			npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage --group scf --exclude-group pending
+		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" vendor/bin/phpunit --no-coverage \
+			--testdox-xml build/benchmark-testdox/testdox.xml "${FILTER_ARGS[@]}" &&
+			npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env CFPLL_TESTS_SCF=1 vendor/bin/phpunit --no-coverage \
+				--group scf --exclude-group pending --testdox-xml build/benchmark-testdox/testdox-scf.xml "${FILTER_ARGS[@]}"
 	else
-		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover build/coverage/clover.xml &&
-			npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit --group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml
+		npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage vendor/bin/phpunit \
+			--coverage-clover build/coverage/clover.xml --coverage-cache build/coverage/cache \
+			--testdox-xml build/benchmark-testdox/testdox.xml "${FILTER_ARGS[@]}" &&
+			npx wp-env run tests-cli --env-cwd="$PLUGIN_CWD" env XDEBUG_MODE=coverage CFPLL_TESTS_SCF=1 vendor/bin/phpunit \
+				--group scf --exclude-group pending --coverage-clover build/coverage/clover-scf.xml \
+				--coverage-cache build/coverage/cache --testdox-xml build/benchmark-testdox/testdox-scf.xml "${FILTER_ARGS[@]}"
 	fi
 }
 
@@ -180,8 +210,10 @@ else
 	if want 3; then
 		if [[ $NO_COVERAGE -eq 1 ]]; then
 			gate 3 "Integration tests" phpunit_both_passes no-coverage
+			GATE3_PASSED=$?
 		else
 			gate 3 "Integration tests (+coverage)" phpunit_both_passes coverage
+			GATE3_PASSED=$?
 		fi
 	fi
 	if want 4; then
@@ -196,6 +228,8 @@ else
 		want "$n" || continue
 		if [[ $NO_GROUPS -eq 1 ]]; then
 			record "$n" "$name" SKIP "--no-groups"
+		elif [[ -n "$FILTER" ]]; then
+			record "$n" "$name" SKIP "--filter"
 		else
 			group_gate "$n" "$name" "$group"
 		fi

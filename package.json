@@ -15,6 +15,7 @@
 		"test:e2e": "playwright test",
 		"test:e2e:block": "playwright test --project=block",
 		"test:e2e:last-failed": "playwright test --project=block --last-failed",
+		"test:e2e:shards": "bash bin/e2e-local-shards.sh",
 		"check:specs": "node bin/check-spec-coverage.mjs",
 		"test:tools": "node --test tests/tools/*.test.mjs",
 		"benchmark": "bash bin/benchmark",
