@@ -75,7 +75,9 @@ Uninstall removes all four. TranslatePress's tables and options are never writte
 ## Commands
 WP-CLI only. All write commands take `--dry-run`, which runs the same steps but writes nothing, and print a summary table.
 
-`wp cfpll tp-import plan|run|undo|verify [--post_type=<types>] [--ids=<ids>] [--status=publish,private,future] [--overwrite-edited] [--dry-run]`
+`wp cfpll tp-import plan|run|undo|verify|readiness [--post_type=<types>] [--ids=<ids>] [--status=publish,private,future] [--overwrite-edited] [--dry-run]`
+
+Issue fixes: `readiness` prints a read-only cutover checklist and status (issue #261); `verify` accepts `--compare-text` to compare visible body text and `--jobs=<n>` to run a bounded pool of child renders (issues #253, #260); `run`/`apply` accept `--skip-cache-purge` to suspend known cache plugins' per-object purges and purge once at the end (issue #254).
 
 ## Acceptance criteria
 Fixtures: free Polylang with languages en (default, no prefix), fr and ne, directory URLs. TranslatePress 3.4.2 (free) installed but inactive, with `trp_settings` for en_US, fr_FR and ne_NP, and a URL slug `fr` and `ne`. Dictionary, gettext and slug tables are seeded per test. The SLUG module is on with `share_slugs` on unless a criterion says otherwise.
@@ -105,7 +107,7 @@ Fixtures: free Polylang with languages en (default, no prefix), fr and ne, direc
 - **TPI-10** [seo] Given `literal_seo` on, Rank Math's "Capitalize titles" on, and an imported French post with `rank_math_title` `Notre laine 5% mérinos | Boutique` and description `Droits de 5% et TVA de 13%`, then `<title>`, `og:title` and `twitter:title` print the title exactly, and the meta description prints `Droits de 5% et TVA de 13%`, not capitalized and with no text dropped as a Rank Math variable. A value containing a variable (`%title%`) is left to Rank Math. English pages and posts without `_cfpll_tpi_run` are unchanged.
 
 **Terms**
-- **TPI-11** Given the English category `raw-materials` with TranslatePress term slug `matieres-premieres` for fr and a dictionary name, when `run` completes, then a French category with that slug and name is in the category's translation group. Its parent is the French parent. Given a term Polylang already created on its own (`raw-materials-fr`, language fr), it is reused and renamed, not duplicated. Given no TranslatePress slug and `share_slugs` off, the French term gets `raw-materials-fr`, and `plan` lists it as a URL change.
+- **TPI-11** Given the English category `raw-materials` with TranslatePress term slug `matieres-premieres` for fr and a dictionary name, when `run` completes, then a French category with that slug and name is in the category's translation group. Its parent is the French parent. Its description and its SEO title/description term meta (Rank Math `rank_math_title`/`rank_math_description`, Yoast `_yoast_wpseo_title`/`_yoast_wpseo_metadesc`/`wpseo_title`/`wpseo_desc`) are translated when TranslatePress has a translation, else copied from the source; other term meta stays copied (issues #248, #249). Given a term Polylang already created on its own (`raw-materials-fr`, language fr), it is reused and renamed, not duplicated. Given no TranslatePress slug and `share_slugs` off, the French term gets `raw-materials-fr`, and `plan` lists it as a URL change.
 
 **Slugs and URLs**
 - **TPI-12** [seo] Given a French translation whose TranslatePress slug, URL-encoded, is longer than 200 bytes (WordPress's `post_name` limit), when `run` completes, then:
@@ -127,7 +129,7 @@ Fixtures: free Polylang with languages en (default, no prefix), fr and ne, direc
   - the TranslatePress version, in the TranslatePress context;
   - the Polylang version, in-process.
 
-  It compares status, `<html lang>`, `<title>`, meta description, the first H1, canonical and the hreflang set, and prints one line per difference. It exits 0 only when there are none, ignoring differences that `plan` already listed as URL changes.
+  It compares status, `<html lang>`, `<title>`, meta description, the first H1, canonical and the hreflang set, and prints one line per difference. It exits 0 only when there are none, ignoring differences that `plan` already listed as URL changes, including planned overlong-slug 301s (issue #251). The in-process renderer records redirect targets before WP-CLI's `wp_redirect` guard runs (issues #250, #251). With `--compare-text` it also compares normalized visible body text so untranslated page chrome cannot pass silently (issue #260); expected term-archive title/H1 wording and empty-archive hreflang differences are classified apart and not counted (issues #255, #266).
 
 **Safety, coexistence, cost**
 - **TPI-21** [security] Given a front-end, admin, REST or admin-ajax request, then the module registers no route, action or form that starts an import. Given a direct HTTP request for `tp-context.php` or any file of the module, then it ends without output or side effects. Control: the same file run through WP-CLI swaps the plugins.

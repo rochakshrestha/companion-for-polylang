@@ -413,19 +413,69 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 */
 	public function test_misses_lists_every_untranslated_field_as_csv(): void {
 		$this->dictionary();
-		$csv  = $this->dir . '/misses.csv';
-		$file = $this->export( array( 'misses' => $csv ) );
+		$csv     = $this->dir . '/misses.csv';
+		$summary = $this->dir . '/misses-summary.txt';
+		$file    = $this->export(
+			array(
+				'misses'         => $csv,
+				'misses-summary' => $summary,
+			)
+		);
 
 		$text = (string) file_get_contents( $csv ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertStringStartsWith( "source,language,field,text\n", $text );
 		$this->assertMatchesRegularExpression( '/^' . $this->run_ids['about'] . ',fr,post_content[^,\n]*,"?Who we are\."?$/m', $text, 'the untranslated paragraph' );
 		$this->assertMatchesRegularExpression( '/^' . $this->run_ids['about'] . ',ne,post_title,"?About us"?$/m', $text, 'every field of a language without dictionary rows' );
 		$this->assertDoesNotMatchRegularExpression( '/^' . $this->run_ids['about'] . ',fr,post_title,/m', $text, 'a translated field is no miss' );
+		$summary_text = (string) file_get_contents( $summary ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertStringContainsString( 'By field:', $summary_text );
+		$this->assertStringContainsString( 'post_content', $summary_text );
+		$this->assertStringContainsString( '"Who we are."', $summary_text, 'The most frequent missing string is named.' );
 
 		$applied = $this->dir . '/applied.csv';
 		$out     = $this->tpi_cli( 'apply', array( 'misses' => $applied ), array( $file ) );
 		$this->assertSame( 0, $this->run_exit, $out );
 		$this->assertMatchesRegularExpression( '/^' . $this->run_ids['about'] . ',fr,post_content[^,\n]*,"?Who we are\."?$/m', (string) file_get_contents( $applied ), 'apply writes the misses too' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertStringContainsString( 'Misses summary:', $out );
+	}
+
+	/**
+	 * A dictionary row translating a string to itself is not counted as an untranslated miss.
+	 *
+	 * @spec TPI-35
+	 */
+	public function test_identity_dictionary_rows_are_not_counted_as_misses(): void {
+		TpImportFakes::dict(
+			'fr_FR',
+			array(
+				array(
+					'original'   => 'Keep me',
+					'translated' => 'Keep me',
+				),
+			)
+		);
+		$this->string_rows( array( array( 'Keep me', 'Keep me', 2 ) ), array() );
+		$id  = $this->tpi_post(
+			array(
+				'post_title'   => 'Keep me',
+				'post_content' => "<!-- wp:paragraph -->\n<p>Keep me</p>\n<!-- /wp:paragraph -->",
+			)
+		);
+		$csv = $this->dir . '/identity-misses.csv';
+
+		$out = $this->tpi_cli(
+			'run',
+			array(
+				'ids'    => (string) $id,
+				'misses' => $csv,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Success: Import done.', $out );
+		$text = (string) file_get_contents( $csv ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the misses file.
+		$this->assertDoesNotMatchRegularExpression( '/^' . $id . ',fr,post_title,/m', $text, 'The identity title is no miss.' );
+		$this->assertDoesNotMatchRegularExpression( '/^' . $id . ',fr,post_content[^,]*,"?Keep me"?$/m', $text, 'The identity paragraph is no miss.' );
+		$this->assertMatchesRegularExpression( '/^' . $id . ',ne,post_title,"?Keep me"?$/m', $text, 'Control: another language without the identity row still lists the miss.' );
 	}
 
 	/**

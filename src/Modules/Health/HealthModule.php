@@ -76,6 +76,7 @@ final class HealthModule implements EnabledByDefault {
 		add_filter( 'debug_information', array( $this, 'add_info' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'check_now' ) );
 		add_action( 'admin_post_' . self::AUDIT_ACTION, array( $this, 'run_audit' ) );
+		add_action( 'delete_transient_' . Audit::TRANSIENT, array( Audit::class, 'forget' ) );
 		add_action( 'admin_menu', array( $this, 'add_page' ), 30 );
 		add_action( 'cfpll_settings_modules_tab', array( $this, 'render_panel' ) );
 	}
@@ -181,6 +182,7 @@ final class HealthModule implements EnabledByDefault {
 		}
 
 		$scan = ( new Scanner() )->scan();
+		Audit::store( Audit::build( $scan ) );
 		foreach ( Report::tests() as $test ) {
 			Report::store( Report::result( $test, $scan ) );
 		}
@@ -224,18 +226,20 @@ final class HealthModule implements EnabledByDefault {
 		if ( ! $this->switched_on() || ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to run the SEO audit.', 'companion-for-polylang' ), '', array( 'response' => 403 ) );
 		}
+		$saved = false;
 		if ( count( (array) pll_languages_list() ) >= 2 ) {
 			$scan = ( new Scanner() )->scan();
 			Audit::store( Audit::build( $scan ) );
 			foreach ( Report::tests() as $test ) {
 				Report::store( Report::result( $test, $scan ) );
 			}
+			$saved = null !== Audit::stored();
 		}
 		wp_safe_redirect(
 			add_query_arg(
 				array(
 					'page'      => self::SEO_PAGE_SLUG,
-					'cfpll_seo' => 'done',
+					'cfpll_seo' => $saved ? 'done' : 'failed',
 				),
 				admin_url( 'admin.php' )
 			)

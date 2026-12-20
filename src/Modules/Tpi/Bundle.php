@@ -49,20 +49,29 @@ final class Bundle {
 			if ( ! $term instanceof \WP_Term ) {
 				continue;
 			}
+			$meta         = self::term_meta( $term, $no_meta );
 			$translations = array();
 			foreach ( $plan->locales as $locale => $lang ) {
-				$result                = $extracted['terms'][ (string) $term_id ][ $locale ] ?? null;
-				$translations[ $lang ] = array(
+				$result      = $extracted['terms'][ (string) $term_id ][ $locale ] ?? null;
+				$translation = array(
 					'name' => is_array( $result ) && ! empty( $result['translated'] ) ? (string) $result['value'] : $term->name,
 					'slug' => rawurldecode( $plan->term_slug( $term, $locale ) ),
 				);
+				if ( is_array( $result ) && isset( $result['description'] ) && is_array( $result['description'] ) && ! empty( $result['description']['translated'] ) ) {
+					$translation['description'] = (string) ( $result['description']['value'] ?? $term->description );
+				}
+				$overrides = self::translated_term_meta( $meta, $result );
+				if ( array() !== $overrides ) {
+					$translation['meta'] = $overrides;
+				}
+				$translations[ $lang ] = $translation;
 			}
 			$terms[] = array(
 				'id'           => (int) $term->term_id,
 				'taxonomy'     => $term->taxonomy,
 				'slug'         => $term->slug,
 				'parent'       => (int) $term->parent,
-				'meta'         => self::term_meta( $term, $no_meta ),
+				'meta'         => $meta,
 				'translations' => $translations,
 			);
 		}
@@ -107,6 +116,7 @@ final class Bundle {
 						'lang'   => $lang,
 						'path'   => $miss['path'],
 						'text'   => $miss['text'],
+						'reason' => (string) ( $miss['reason'] ?? '' ),
 					);
 				}
 			}
@@ -162,7 +172,7 @@ final class Bundle {
 	 * cut to 200 characters.
 	 *
 	 * @param \WP_Post $source Source.
-	 * @return list<array{path: string, text: string}>
+	 * @return list<array{path: string, text: string, reason: string}>
 	 */
 	private static function relational_misses( \WP_Post $source ): array {
 		$out = array();
@@ -172,8 +182,9 @@ final class Bundle {
 				continue;
 			}
 			$out[] = array(
-				'path' => 'acf:' . $path,
-				'text' => substr( $text, 0, 200 ),
+				'path'   => 'acf:' . $path,
+				'text'   => substr( $text, 0, 200 ),
+				'reason' => 'acf-relational',
 			);
 		}
 		return $out;
@@ -308,6 +319,30 @@ final class Bundle {
 				continue;
 			}
 			$out[ $key ] = array_values( array_map( static fn( $value ) => maybe_unserialize( (string) $value ), (array) $values ) );
+		}
+		return $out;
+	}
+
+	/**
+	 * Term meta values a translated term gets instead of the source's: only the SEO title and
+	 * description keys whose text TranslatePress printed translated (TPI-11). Other term meta stays
+	 * as copied.
+	 *
+	 * @param array<string, list<mixed>> $source Source term meta.
+	 * @param mixed                      $result Child translation result for one locale.
+	 * @return array<string, list<mixed>>
+	 */
+	private static function translated_term_meta( array $source, $result ): array {
+		if ( ! is_array( $result ) || ! isset( $result['meta'] ) || ! is_array( $result['meta'] ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $result['meta'] as $key => $translation ) {
+			$key = (string) $key;
+			if ( ! array_key_exists( $key, $source ) || ! is_array( $translation ) || empty( $translation['translated'] ) ) {
+				continue;
+			}
+			$out[ $key ] = array( (string) ( $translation['value'] ?? '' ) );
 		}
 		return $out;
 	}
@@ -467,10 +502,113 @@ final class Bundle {
 	}
 
 	/**
+	 * A compact summary of misses for the run/export output and `--misses-summary`: counts by field type,
+	 * expected versus unexpected rows (ACF relational rows when the ACF module is off are expected), and
+	 * the most frequent source strings with their languages (TPI-35).
+	 *
+	 * @param list<array{source?: int, lang?: string, path?: string, text?: string, reason?: string}> $misses Misses.
+	 * @return list<string>
+	 */
+	public static function misses_summary( array $misses ): array {
+		if ( array() === $misses ) {
+			return array();
+		}
+		$types    = array();
+		$texts    = array();
+		$expected = 0;
+		$other    = 0;
+		foreach ( $misses as $miss ) {
+			$path   = (string) ( $miss['path'] ?? '' );
+			$reason = (string) ( $miss['reason'] ?? '' );
+			if ( str_starts_with( $path, 'acf:' ) ) {
+				$type = 'acf';
+			} elseif ( str_starts_with( $path, 'post_content' ) ) {
+				$type = 'post_content';
+			} elseif ( in_array( $path, array( 'post_title', 'post_excerpt' ), true ) ) {
+				$type = $path;
+			} elseif ( preg_match( '/^(?:rank_math_|_?yoast|wpseo)/i', $path ) ) {
+				$type = 'seo';
+			} else {
+				$type = '' === $path ? 'other' : $path;
+			}
+			$types[ $type ] = ( $types[ $type ] ?? 0 ) + 1;
+			if ( 'acf-relational' === $reason ) {
+				++$expected;
+			} else {
+				++$other;
+			}
+			$text = trim( (string) preg_replace( '/\s+/u', ' ', (string) ( $miss['text'] ?? '' ) ) );
+			if ( '' === $text ) {
+				continue;
+			}
+			$key = mb_substr( $text, 0, 200 );
+			if ( ! isset( $texts[ $key ] ) ) {
+				$texts[ $key ] = array(
+					'count' => 0,
+					'langs' => array(),
+					'types' => array(),
+				);
+			}
+			++$texts[ $key ]['count'];
+			$texts[ $key ]['langs'][ (string) ( $miss['lang'] ?? '' ) ] = true;
+			$texts[ $key ]['types'][ $type ]                            = true;
+		}
+		ksort( $types );
+		$lines = array();
+		$parts = array();
+		foreach ( $types as $type => $count ) {
+			$parts[] = $type . ': ' . $count;
+		}
+		/* translators: %s: comma-separated field type counts, such as "post_content: 2, acf: 1". */
+		$lines[] = sprintf( __( 'By field: %s', 'companion-for-polylang' ), implode( ', ', $parts ) );
+		if ( $expected > 0 ) {
+			$lines[] = sprintf(
+				/* translators: %d: number of expected relational ACF misses. */
+				_n( 'Expected: %d relational ACF value kept because the ACF module is off.', 'Expected: %d relational ACF values kept because the ACF module is off.', $expected, 'companion-for-polylang' ),
+				$expected
+			);
+		}
+		if ( $other > 0 ) {
+			/* translators: %d: number of misses to review. */
+			$lines[] = sprintf( _n( 'Unexpected: %d untranslated field to review.', 'Unexpected: %d untranslated fields to review.', $other, 'companion-for-polylang' ), $other );
+		}
+		uasort(
+			$texts,
+			static function ( array $a, array $b ): int {
+				$order = $b['count'] <=> $a['count'];
+				return 0 !== $order ? $order : strcmp( (string) array_key_first( $a['langs'] ), (string) array_key_first( $b['langs'] ) );
+			}
+		);
+		$shown = 0;
+		foreach ( $texts as $text => $info ) {
+			if ( ++$shown > 10 ) {
+				break;
+			}
+			$langs = array_keys( $info['langs'] );
+			sort( $langs );
+			$type_list = array_keys( $info['types'] );
+			sort( $type_list );
+			$lines[] = sprintf(
+				/* translators: 1: source string, 2: count, 3: comma-separated languages, 4: comma-separated field types. */
+				__( '"%1$s" ×%2$d (%3$s; %4$s)', 'companion-for-polylang' ),
+				$text,
+				(int) $info['count'],
+				implode( ', ', $langs ),
+				implode( ', ', $type_list )
+			);
+		}
+		if ( count( $texts ) > 10 ) {
+			/* translators: %d: number of additional distinct source strings. */
+			$lines[] = sprintf( _n( 'and %d more distinct string in the detailed file.', 'and %d more distinct strings in the detailed file.', count( $texts ) - 10, 'companion-for-polylang' ), count( $texts ) - 10 );
+		}
+		return $lines;
+	}
+
+	/**
 	 * The misses of a decoded body, typed.
 	 *
 	 * @param mixed $rows Rows.
-	 * @return list<array{source: int, lang: string, path: string, text: string}>
+	 * @return list<array{source: int, lang: string, path: string, text: string, reason: string}>
 	 */
 	public static function miss_list( $rows ): array {
 		$out = array();
@@ -481,6 +619,7 @@ final class Bundle {
 					'lang'   => (string) ( $row['lang'] ?? '' ),
 					'path'   => (string) ( $row['path'] ?? '' ),
 					'text'   => (string) ( $row['text'] ?? '' ),
+					'reason' => (string) ( $row['reason'] ?? '' ),
 				);
 			}
 		}
@@ -490,7 +629,7 @@ final class Bundle {
 	/**
 	 * Writes the misses as CSV: source post ID, language, field path, source text cut to 200 characters (TPI-35).
 	 *
-	 * @param list<array{source: int, lang: string, path: string, text: string}> $misses Misses.
+	 * @param list<array{source: int, lang: string, path: string, text: string, reason?: string}> $misses Misses.
 	 */
 	public static function misses_csv( array $misses ): string {
 		$handle = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- In memory.

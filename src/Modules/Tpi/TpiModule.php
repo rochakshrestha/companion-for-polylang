@@ -132,10 +132,11 @@ final class TpiModule implements HasSettings {
 	private function render_guide(): void {
 		$commands = array(
 			'wp cfpll tp-import plan',
-			'wp cfpll tp-import snapshot --file=baseline.json --base=https://production.example',
+			'wp cfpll tp-import snapshot --file=baseline.json --base=https://production.example --taxonomies',
 			'wp cfpll tp-import run --misses=misses.csv',
-			'wp cfpll tp-import verify --baseline=baseline.json --content-only',
-			'wp cfpll tp-import verify',
+			'wp cfpll tp-import verify --baseline=baseline.json --content-only --compare-text',
+			'wp cfpll tp-import verify --compare-text',
+			'wp cfpll tp-import readiness --baseline=baseline.json',
 			'wp cfpll tp-import undo',
 		);
 		$runs     = get_option( Writer::RUNS_OPTION, array() );
@@ -152,7 +153,17 @@ final class TpiModule implements HasSettings {
 			<p class="description"><?php esc_html_e( 'Take the production snapshot before the import: pass --base=https://your-production-site.example with the URL list or sitemap so the file remembers the production home. On the copy, verify --baseline compares Polylang with that snapshot without the TranslatePress context, and --content-only fails only on content differences, not on expected non-goals.', 'companion-for-polylang' ); ?></p>
 			<p class="description"><?php esc_html_e( 'For a server without WP-CLI, export a bundle on the copy and apply it on the site: wp cfpll tp-import export --file=bundle.json, then wp cfpll tp-import apply bundle.json. The Tools → Apply TranslatePress bundle screen applies the same bundle in batches.', 'companion-for-polylang' ); ?></p>
 			<p class="description"><?php esc_html_e( 'If production used the TranslatePress Business or SEO Pack add-ons, keep their plugin files installed on the copy: verify loads them in its TranslatePress context so translated SEO titles and descriptions render as production did. Otherwise compare SEO titles with verify --baseline, or expect differences for them.', 'companion-for-polylang' ); ?></p>
-			<p class="description"><?php esc_html_e( 'Cache plugins such as LiteSpeed purge on every save and print a line per imported post, which can fill the import log with thousands of lines. Suspend the cache plugin during the import, or expect that output, and flush its cache afterwards.', 'companion-for-polylang' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Cache plugins such as LiteSpeed purge on every save and print a line per imported post, which can fill the import log with thousands of lines. Add --skip-cache-purge to run or apply to suspend known cache plugins\' per-object purges and purge once at the end, or suspend the cache plugin during the import and flush its cache afterwards.', 'companion-for-polylang' ); ?></p>
+			<h4><?php esc_html_e( 'Production cutover checklist', 'companion-for-polylang' ); ?></h4>
+			<ol class="cfpll-tpi-checklist">
+				<li><?php esc_html_e( 'Take a fresh production snapshot immediately before cutover with --taxonomies so category and tag archives are included; then run verify --baseline --content-only --compare-text and confirm Content differences is empty.', 'companion-for-polylang' ); ?></li>
+				<li><?php esc_html_e( 'Spot-check translated category and tag archives: titles, headings and empty-archive hreflang.', 'companion-for-polylang' ); ?></li>
+				<li><?php esc_html_e( 'In a browser, check every language: header, footer and menus, the language switcher, and form submission and validation (for example Fluent Forms).', 'companion-for-polylang' ); ?></li>
+				<li><?php esc_html_e( 'Check caching and noindex: staging noindex is off, the production cache is clean, and one final purge ran after the import.', 'companion-for-polylang' ); ?></li>
+				<li><?php esc_html_e( 'Rehearse a backup and restore, and run wp cfpll tp-import undo on a copy before touching production.', 'companion-for-polylang' ); ?></li>
+				<li><?php esc_html_e( 'Confirm the production database cutover method with your hosting or operations owner before copying the database.', 'companion-for-polylang' ); ?></li>
+				<li><?php esc_html_e( 'Run wp cfpll tp-import readiness --baseline=baseline.json (read-only) and review the open migration issues. Differences are expected only when listed under Expected non-goals or Planned URL changes; content differences block cutover.', 'companion-for-polylang' ); ?></li>
+			</ol>
 			<p class="description"><?php esc_html_e( 'These settings only change front-end display and redirects. They do not start or change an import.', 'companion-for-polylang' ); ?></p>
 			<?php if ( TranslatePress::loaded() ) : ?>
 				<div class="notice notice-warning inline"><p><?php esc_html_e( 'TranslatePress is active. Deactivate it before you run the import.', 'companion-for-polylang' ); ?></p></div>

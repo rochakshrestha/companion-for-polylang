@@ -116,6 +116,13 @@ final class Plan {
 	public array $slugs = array();
 
 	/**
+	 * Text of every post field in scope, cached for targeted chrome checks (TPI-55).
+	 *
+	 * @var array{nodes: array<string, true>, all: string}|null
+	 */
+	private ?array $scope_texts = null;
+
+	/**
 	 * Translated bases to write to SLUG: `taxonomy:category` => language slug => base.
 	 *
 	 * @var array<string, array<string, string>>
@@ -458,13 +465,16 @@ final class Plan {
 			foreach ( $this->locales as $locale => $lang ) {
 				$target = $this->post_slug( $post, $locale );
 				if ( strlen( $target ) > 200 ) {
+					$old_path            = $this->tp_post_path( $post, $locale );
+					$new_path            = $this->polylang_post_path( $post, $lang, $post->post_name );
 					$this->url_changes[] = sprintf(
-						/* translators: 1: post type, 2: post ID, 3: language slug, 4: slug. */
-						__( '%1$s %2$d (%3$s): the TranslatePress slug is over 200 bytes; the translation keeps the source slug %4$s and the old address redirects (301).', 'companion-for-polylang' ),
+						/* translators: 1: post type, 2: post ID, 3: language slug, 4: old address path, 5: new address path. */
+						__( '%1$s %2$d (%3$s): the TranslatePress slug is over 200 bytes; the address moves from %4$s to %5$s and the old address redirects (301).', 'companion-for-polylang' ),
 						$post->post_type,
 						$id,
 						$lang,
-						$post->post_name
+						$old_path,
+						$new_path
 					);
 					$target = $post->post_name;
 				}
@@ -522,12 +532,14 @@ final class Plan {
 			}
 			foreach ( $this->locales as $locale => $lang ) {
 				$translation = $this->polylang_term( $id, $lang );
+				$tp          = $this->tp_term_path( $term, $locale );
 				if ( null === $translation ) {
-					continue;
+					$link = $this->predicted_term_path( $term, $locale );
+				} else {
+					$link = get_term_link( $translation );
+					$link = is_string( $link ) ? (string) wp_parse_url( $link, PHP_URL_PATH ) : '';
 				}
-				$tp   = $this->tp_term_path( $term, $locale );
-				$link = get_term_link( $translation );
-				if ( ! is_string( $link ) || self::same_path( $tp, $link ) ) {
+				if ( '' === $link || self::same_path( $tp, $link ) ) {
 					continue;
 				}
 				$this->url_changes[] = sprintf(
@@ -536,7 +548,7 @@ final class Plan {
 					$term->taxonomy,
 					$id,
 					(string) wp_parse_url( $tp, PHP_URL_PATH ),
-					(string) wp_parse_url( $link, PHP_URL_PATH )
+					$link
 				);
 			}
 		}
@@ -554,15 +566,18 @@ final class Plan {
 			foreach ( $this->locales as $locale => $lang ) {
 				$translation = $this->polylang_term( $id, $lang );
 				$translated  = null === $translation ? null : get_term( $translation );
-				if ( ! $translated instanceof \WP_Term ) {
-					continue;
+				if ( $translated instanceof \WP_Term ) {
+					$link = get_term_link( $translated );
+					$slug = $translated->slug;
+				} else {
+					$link = $this->predicted_term_path( $term, $locale );
+					$slug = rawurldecode( $this->term_slug( $term, $locale ) );
 				}
-				$link = get_term_link( $translated );
-				if ( ! is_string( $link ) ) {
+				if ( ! is_string( $link ) || '' === $link ) {
 					continue;
 				}
 				$link_path = (string) wp_parse_url( $link, PHP_URL_PATH );
-				if ( $translated->slug === $term->slug ) {
+				if ( $slug === $term->slug ) {
 					$this->url_changes[] = sprintf(
 						/* translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive. */
 						__( '%1$s %2$d: the term archive %3$s shares the source term\'s slug; TranslatePress redirected it to %4$s while Polylang serves %3$s.', 'companion-for-polylang' ),
@@ -571,7 +586,7 @@ final class Plan {
 						$link_path,
 						$source_path
 					);
-					break;
+					continue;
 				}
 				if ( 0 === (int) $term->count ) {
 					$this->url_changes[] = sprintf(
@@ -582,7 +597,6 @@ final class Plan {
 						$link_path,
 						$source_path
 					);
-					break;
 				}
 			}
 		}
@@ -621,6 +635,35 @@ final class Plan {
 		}
 		foreach ( $this->url_changes as $line ) {
 			if ( str_contains( rawurldecode( $line ), $path ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Shared URL-change matching helper for `verify` and `verify --baseline` (TPI-20, TPI-55): whether
+	 * `plan` lists the move from one address to another, including older plan lines that named only the
+	 * kept target slug and a 301/redirect reason.
+	 *
+	 * @param string $from Source address.
+	 * @param string $to   Target address.
+	 */
+	public function matches_url_change( string $from, string $to ): bool {
+		if ( $this->lists_url_change( $from, $to ) ) {
+			return true;
+		}
+		$to_path = self::decoded_path( $to );
+		$to_slug = basename( untrailingslashit( $to_path ) );
+		if ( '' === $to_path ) {
+			return false;
+		}
+		foreach ( $this->url_changes as $line ) {
+			$line = rawurldecode( $line );
+			if ( str_contains( $line, $to_path ) ) {
+				return true;
+			}
+			if ( '' !== $to_slug && str_contains( $line, $to_slug ) && ( str_contains( $line, '301' ) || false !== stripos( $line, 'redirect' ) ) ) {
 				return true;
 			}
 		}
@@ -772,6 +815,116 @@ final class Plan {
 		return $locale === $this->default && ! $this->default_subdirectory
 			? $home . $path
 			: $home . '/' . ( $this->tp_slugs[ $locale ] ?? '' ) . $path;
+	}
+
+	/**
+	 * The path TranslatePress served a post at in a language (TPI-12, TPI-43).
+	 *
+	 * @param \WP_Post $post   Source.
+	 * @param string   $locale Locale.
+	 */
+	private function tp_post_path( \WP_Post $post, string $locale ): string {
+		$home         = untrailingslashit( home_url() );
+		$path         = substr( (string) get_permalink( $post->ID ), strlen( $home ) );
+		$default_lang = (string) $this->polylang->default_language();
+		if ( '' !== $default_lang && str_starts_with( $path, '/' . $default_lang . '/' ) ) {
+			$path = substr( $path, strlen( $default_lang ) + 1 );
+		}
+		$path = '' === $path ? '/' : $path;
+		if ( $locale !== $this->default ) {
+			$path = $this->tp_path( $post, $path, $locale );
+		}
+		return $locale === $this->default && ! $this->default_subdirectory
+			? $path
+			: '/' . ( $this->tp_slugs[ $locale ] ?? '' ) . $path;
+	}
+
+	/**
+	 * The Polylang path a post translation will serve under a language and slug.
+	 *
+	 * @param \WP_Post $post Source.
+	 * @param string   $lang Polylang language slug.
+	 * @param string   $slug Target post slug.
+	 */
+	private function polylang_post_path( \WP_Post $post, string $lang, string $slug ): string {
+		$home         = untrailingslashit( home_url() );
+		$path         = substr( (string) get_permalink( $post->ID ), strlen( $home ) );
+		$default_lang = (string) $this->polylang->default_language();
+		if ( '' !== $default_lang && str_starts_with( $path, '/' . $default_lang . '/' ) ) {
+			$path = substr( $path, strlen( $default_lang ) + 1 );
+		}
+		$path     = '' === $path ? '/' : $path;
+		$slug     = rawurldecode( $slug );
+		$segments = explode( '/', $path );
+		for ( $i = count( $segments ) - 1; $i >= 0; $i-- ) {
+			if ( '' === $segments[ $i ] ) {
+				continue;
+			}
+			if ( $segments[ $i ] === $post->post_name || rawurldecode( $segments[ $i ] ) === $post->post_name ) {
+				$segments[ $i ] = $slug;
+			}
+			break;
+		}
+		$path = implode( '/', $segments );
+		return ( $lang === $default_lang ? '' : '/' . $lang ) . ( str_starts_with( $path, '/' ) ? $path : '/' . $path );
+	}
+
+	/**
+	 * The archive path a term translation will serve, predicted from the slug tables and bases for a
+	 * term that does not exist yet (TPI-51). Path only, with no host.
+	 *
+	 * @param \WP_Term $term   Source term.
+	 * @param string   $locale Locale.
+	 */
+	private function predicted_term_path( \WP_Term $term, string $locale ): string {
+		$lang = $this->locales[ $locale ] ?? '';
+		if ( '' === $lang ) {
+			return '';
+		}
+		$home = untrailingslashit( home_url() );
+		$link = get_term_link( $term );
+		if ( ! is_string( $link ) ) {
+			return '';
+		}
+		$path         = substr( $link, strlen( $home ) );
+		$default_lang = (string) $this->polylang->default_language();
+		if ( '' !== $default_lang && str_starts_with( $path, '/' . $default_lang . '/' ) ) {
+			$path = substr( $path, strlen( $default_lang ) + 1 );
+		}
+		$path     = '' === $path ? '/' : $path;
+		$segments = explode( '/', $path );
+		$chain    = array_merge( array( (int) $term->term_id ), array_map( 'intval', get_ancestors( (int) $term->term_id, $term->taxonomy, 'taxonomy' ) ) );
+		$index    = count( $segments ) - 1;
+		foreach ( $chain as $related_id ) {
+			$related = get_term( $related_id );
+			if ( ! $related instanceof \WP_Term ) {
+				continue;
+			}
+			while ( $index >= 0 && ( '' === $segments[ $index ] || ( $segments[ $index ] !== $related->slug && rawurldecode( $segments[ $index ] ) !== $related->slug ) ) ) {
+				--$index;
+			}
+			if ( $index >= 0 ) {
+				$segments[ $index ] = rawurldecode( $this->term_slug( $related, $locale ) );
+				--$index;
+			}
+		}
+		if ( $this->slug_module ) {
+			$base = $this->bases[ 'taxonomy:' . $term->taxonomy ][ $lang ] ?? '';
+			if ( '' !== $base ) {
+				$registered  = ( new \CompanionForPolylang\Modules\Slug\Types( $this->polylang ) )->registered_bases();
+				$source_base = array_search( 'taxonomy:' . $term->taxonomy, $registered, true );
+				if ( is_string( $source_base ) && '' !== $source_base ) {
+					foreach ( $segments as $i => $segment ) {
+						if ( $segment === $source_base ) {
+							$segments[ $i ] = $base;
+							break;
+						}
+					}
+				}
+			}
+		}
+		$out = implode( '/', $segments );
+		return ( $lang === $default_lang ? '' : '/' . $lang ) . ( str_starts_with( $out, '/' ) ? $out : '/' . $out );
 	}
 
 	/**
@@ -932,6 +1085,24 @@ final class Plan {
 		}
 		ksort( $out );
 		return $out;
+	}
+
+	/**
+	 * Whether a dictionary original is content of a post in scope rather than page chrome (TPI-36,
+	 * TPI-55). Lets baseline verify check one chrome row without loading every dictionary row.
+	 *
+	 * @param string $original Dictionary original.
+	 */
+	public function is_content_text( string $original ): bool {
+		if ( null === $this->scope_texts ) {
+			$this->scope_texts = $this->texts_in_scope();
+		}
+		$visible = ContentTranslator::visible( $original );
+		if ( '' === $visible ) {
+			return false;
+		}
+		return isset( $this->scope_texts['nodes'][ $visible ] )
+			|| ( str_contains( $original, '<' ) && str_contains( $this->scope_texts['all'], $original ) );
 	}
 
 	/**

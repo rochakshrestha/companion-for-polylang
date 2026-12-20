@@ -23,6 +23,13 @@ defined( 'ABSPATH' ) || exit;
 final class Child {
 
 	/**
+	 * Whether a visible original has a dictionary row that translates it to itself, per locale.
+	 *
+	 * @var array<string, array<string, bool>>
+	 */
+	private array $identity = array();
+
+	/**
 	 * Entry point: `cfpll-tpi-child <op> <input file> <output file>`.
 	 *
 	 * @param string[] $args Arguments.
@@ -59,10 +66,11 @@ final class Child {
 	 * @return array<string, mixed>
 	 */
 	public function extract( array $request ): array {
-		$locales = array_keys( (array) ( $request['locales'] ?? array() ) );
-		$seo     = (array) ( $request['seo'] ?? array() );
-		$meta    = ! empty( $request['meta'] );
-		$titles  = ! empty( $request['titles'] );
+		$locales        = array_keys( (array) ( $request['locales'] ?? array() ) );
+		$default_locale = (string) ( $request['default'] ?? '' );
+		$seo            = (array) ( $request['seo'] ?? array() );
+		$meta           = ! empty( $request['meta'] );
+		$titles         = ! empty( $request['titles'] );
 
 		$posts = array();
 		$paths = array();
@@ -109,7 +117,8 @@ final class Child {
 
 			foreach ( $locales as $locale ) {
 				$translator                             = new ContentTranslator( static fn( string $html ): string => TranslatePress::translate( $html, (string) $locale ) );
-				$posts[ (string) $post->ID ][ $locale ] = $translator->translate( $fields );
+				$translated                             = $translator->translate( $fields );
+				$posts[ (string) $post->ID ][ $locale ] = $this->drop_identity_misses( $translated, $default_locale, (string) $locale );
 			}
 		}
 
@@ -119,16 +128,44 @@ final class Child {
 			if ( ! $term instanceof \WP_Term ) {
 				continue;
 			}
-			foreach ( $locales as $locale ) {
-				$translator                                  = new ContentTranslator( static fn( string $html ): string => TranslatePress::translate( $html, (string) $locale ) );
-				$terms[ (string) $term->term_id ][ $locale ] = $translator->translate(
-					array(
-						'name' => array(
-							'value' => $term->name,
+			$term_fields = array(
+				'name' => array(
+					'value' => $term->name,
+					'mode'  => 'text',
+				),
+			);
+			if ( '' !== trim( $term->description ) ) {
+				$term_fields['description'] = array(
+					'value' => $term->description,
+					'mode'  => 'html',
+				);
+			}
+			if ( $meta ) {
+				foreach ( self::term_seo_keys() as $key ) {
+					$value = get_term_meta( $term->term_id, $key, true );
+					if ( is_string( $value ) && '' !== trim( $value ) ) {
+						$term_fields[ 'meta:' . $key ] = array(
+							'value' => $value,
 							'mode'  => 'text',
-						),
-					)
-				)['name'];
+							'raw'   => true,
+						);
+					}
+				}
+			}
+			foreach ( $locales as $locale ) {
+				$translator = new ContentTranslator( static fn( string $html ): string => TranslatePress::translate( $html, (string) $locale ) );
+				$translated = $this->drop_identity_misses( $translator->translate( $term_fields ), $default_locale, (string) $locale );
+				$result     = $translated['name'];
+				if ( isset( $translated['description'] ) ) {
+					$result['description'] = $translated['description'];
+				}
+				$result['meta'] = array();
+				foreach ( self::term_seo_keys() as $key ) {
+					if ( isset( $translated[ 'meta:' . $key ] ) ) {
+						$result['meta'][ $key ] = $translated[ 'meta:' . $key ];
+					}
+				}
+				$terms[ (string) $term->term_id ][ $locale ] = $result;
 			}
 		}
 
@@ -156,6 +193,78 @@ final class Child {
 			'terms'           => $terms,
 			'has_slug_tables' => TranslatePress::has_slug_tables(),
 			'slugs'           => TranslatePress::slug_translations(),
+		);
+	}
+
+	/**
+	 * Drops misses that are a deliberate identity translation in TranslatePress's dictionary: the
+	 * dictionary row translates the original to the same text, so it is not an untranslated miss
+	 * (TPI-35).
+	 *
+	 * @param array<string, array{value: string, translated: bool, misses: list<array{position: int, text: string}>}> $fields  Translation results.
+	 * @param string                                                                                                  $default_locale Default locale.
+	 * @param string                                                                                                  $locale         Translation locale.
+	 * @return array<string, array{value: string, translated: bool, misses: list<array{position: int, text: string}>}>
+	 */
+	private function drop_identity_misses( array $fields, string $default_locale, string $locale ): array {
+		if ( ! isset( $this->identity[ $locale ] ) ) {
+			$this->identity[ $locale ] = array();
+		}
+		$pending = array();
+		foreach ( $fields as $field ) {
+			if ( empty( $field['misses'] ) || ! is_array( $field['misses'] ) ) {
+				continue;
+			}
+			foreach ( $field['misses'] as $miss ) {
+				$text = (string) ( $miss['text'] ?? '' );
+				$key  = ContentTranslator::visible( $text );
+				if ( '' !== $key && ! isset( $this->identity[ $locale ][ $key ] ) ) {
+					$pending[ $key ]                   = $text;
+					$this->identity[ $locale ][ $key ] = false;
+				}
+			}
+		}
+		if ( array() !== $pending ) {
+			$candidates = array();
+			foreach ( $pending as $key => $text ) {
+				$candidates[] = $key;
+				$candidates[] = $text;
+			}
+			foreach ( TranslatePress::dictionary_exact( $default_locale, $locale, $candidates ) as $row ) {
+				$key = ContentTranslator::visible( $row['original'] );
+				if ( '' !== $key && ContentTranslator::visible( $row['translated'] ) === $key ) {
+					$this->identity[ $locale ][ $key ] = true;
+				}
+			}
+		}
+		foreach ( $fields as $name => $field ) {
+			if ( empty( $field['misses'] ) || ! is_array( $field['misses'] ) ) {
+				continue;
+			}
+			$fields[ $name ]['misses'] = array_values(
+				array_filter(
+					$field['misses'],
+					fn( array $miss ): bool => empty( $this->identity[ $locale ][ ContentTranslator::visible( (string) ( $miss['text'] ?? '' ) ) ] )
+				)
+			);
+		}
+		return $fields;
+	}
+
+	/**
+	 * Term meta keys whose text TranslatePress printed on the term archive and whose translation is
+	 * stored on each translated term. Other term meta is copied unchanged (TPI-11).
+	 *
+	 * @return list<string>
+	 */
+	private static function term_seo_keys(): array {
+		return array(
+			'rank_math_title',
+			'rank_math_description',
+			'_yoast_wpseo_title',
+			'_yoast_wpseo_metadesc',
+			'wpseo_title',
+			'wpseo_desc',
 		);
 	}
 }

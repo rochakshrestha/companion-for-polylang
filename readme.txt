@@ -4,7 +4,7 @@ Tags: polylang, multilingual, translation, slugs, duplicate
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,20 @@ There are fourteen modules, each with its own switch under Languages > Companion
 * **Block theme chrome.** Translates the texts of your theme and blocks (template parts, menus, synced patterns, archive headings and theme strings) with a dictionary per language, loaded from the PHP files written by `wp cfpll tp-import export-strings` or managed with `wp cfpll chrome import/status/audit/clear`. It maps links inside translated chrome to translated posts and terms, leaves the site name and tagline alone, adds a server-rendered language switcher block and shortcode, and shows a read-only missing-string audit on its tab. It does not touch post content or titles.
 * **Translation exchange (XLIFF).** Adds Tools > Translation exchange: download the title, content, excerpt and chosen custom fields of one language as an XLIFF 1.2 file for a translator, and import the file back into the existing translations. It creates no posts, leaves slugs, status, languages and dates alone, and stores nothing. It stays off while Polylang Pro is active.
 * **Machine translation.** Adds an explicit post-list bulk action that creates draft translations with Google Cloud Translation or Gemini using the site's own API key. It translates only the title, content and excerpt, never runs on save or page views, keeps the key out of autoloaded options, and stays off while Polylang Pro is active.
+
+== TranslatePress migration ==
+
+Follow the checklist in Languages > Companion > TranslatePress import, or run `wp cfpll tp-import readiness --baseline=baseline.json` for a read-only summary before cutover.
+
+1. Take a fresh snapshot immediately before cutover: `wp cfpll tp-import snapshot --file=baseline.json --base=https://production.example --taxonomies`.
+2. Run the import on the copy, then `wp cfpll tp-import verify --baseline=baseline.json --content-only --compare-text`. Content differences block cutover; only Expected non-goals and Planned URL changes are acceptable.
+3. Spot-check translated category and tag archives: titles, headings and empty-archive hreflang.
+4. In a browser, check every language: header, footer and menus, the language switcher, and form submission and validation (for example Fluent Forms).
+5. Check caching and noindex: staging noindex is off, the production cache is clean, and one final purge ran. `run` or `apply` accepts `--skip-cache-purge` to suspend known cache plugins' per-object purges and purge once at the end.
+6. Rehearse a backup and restore, and run `wp cfpll tp-import undo` on a copy before touching production.
+7. Confirm the production database cutover method with your hosting or operations owner, review open migration issues, then run `wp cfpll tp-import readiness --baseline=baseline.json`.
+
+The import carries translated term descriptions and term SEO titles/descriptions, supports `--jobs=<n>` concurrent rendering in `verify`, and prints a compact misses summary (also available with `--misses-summary=<file>`). Open migration issues: https://github.com/rochakshrestha/companion-for-polylang/issues?q=is%3Aissue+is%3Aopen+TPI
 
 == Installation ==
 
@@ -107,8 +121,21 @@ The distributed zip contains readable PHP source and needs no build step. Develo
 
 == Changelog ==
 
+= 1.6.1 =
+* Fixed: SEO audit results now persist reliably after running the audit, including a fallback for sites where transients are cleared early, and a clear notice if results cannot be saved.
+* Improved: SEO audit page has plain-language guidance, hover help, a read-only badge and a clearer status key.
+* Improved: SEO audit URL table shows status in a compact column and moves issues to a full-width row beneath each affected URL.
+* Improved: Companion settings page keeps the disclaimer at the bottom, leads with a short plugin tagline at the top, and the Save Changes bar scrolls with the page.
+* Improved: Module settings tabs appear only for enabled modules; settings for a switched-off module remain reachable from its Settings link on the Modules tab.
+* Fixed: TranslatePress import copies translated term descriptions and translated term SEO titles/descriptions (Rank Math and Yoast), falls back to the source when no translation exists, and plans shared-slug term URL changes for every language including predicted URLs before the first run.
+* Fixed: `verify` no longer reports planned overlong-slug 301s as status differences, groups staging noindex canonical/robots noise behind a summary (`--verbose` lists each URL), and classifies expected term-archive title, label and empty-term hreflang differences; term-archive wording matching is case-insensitive and handles archive label/suffix and translated names without hiding unrelated title changes. `verify --baseline` applies the same term-archive classification (including source-archive capture, translated-slug hreflang URLs and robots noise when both sides are noindex) and reports them in a separate not-counted section; matching is anchored to archive structure so unrelated label words or short term-name substrings stay counted, and dictionary checks read only relevant rows so large translation tables stay fast. Redirect targets are captured before WP-CLI's redirect guard clears them. `snapshot --taxonomies` defaults to 2000 URLs and names every URL omitted by an explicit `--limit`.
+* Improved: `verify --compare-text` also checks full visible page text for untranslated chrome, and `--jobs=<n>` renders URLs with a bounded child-process pool. `snapshot --taxonomies` includes translated taxonomy archive URLs (rewritten to the `--base` host for cross-host production snapshots) and stores a text hash for baseline text comparison.
+* Improved: `run` and `apply` accept `--skip-cache-purge` to suspend known cache plugins' per-object purges (including LiteSpeed's `create_term`/`edit_terms` hooks and GT Performance callbacks) and purge once at the end; misses print a compact summary by field and source string, classify relational ACF values when the ACF module is off, and can be written with `--misses-summary=<file>`.
+* Improved: Machine translation adds a per-run request cap, cached translations for unchanged content, rate-limit retry/notice, a pre-run post-list estimate and a local last-run usage summary. The API key remains write-only and is never printed.
+* New: `wp cfpll tp-import readiness --baseline=baseline.json` prints a read-only production cutover checklist and status summary; the TranslatePress settings guide and readme include the production cutover checklist covering browser, cache/noindex, backup/undo and database cutover gates.
+
 = 1.6.0 =
-* Improved: Modern admin interface across the Companion settings, module tabs, SEO audit, Translation status, Translation exchange and TranslatePress bundle screens: card layouts, module search and category filters, live on/off state and counts, sticky save bar with an unsaved-changes notice, clearer empty states, status pills and responsive tables.
+* Improved: Modern admin interface across the Companion settings, module tabs, SEO audit, Translation status, Translation exchange and TranslatePress bundle screens: card layouts, module search and category filters, live on/off state and counts, save bar with an unsaved-changes notice, clearer empty states, status pills and responsive tables.
 * Improved: Machine translation settings now show the Gemini model only for Gemini and update the provider API key and usage links immediately when the provider changes.
 * Improved: Right-to-left support across admin screens, visible toggle states, keyboard focus styles and reduced-motion support.
 * Improved: Updated WordPress.org screenshots, including the Machine translation tab, the multilingual SEO audit and Translation exchange.

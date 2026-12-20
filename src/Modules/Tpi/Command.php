@@ -26,6 +26,13 @@ final class Command {
 	private Adapter $polylang;
 
 	/**
+	 * Child processes to run at once for extraction and verification.
+	 *
+	 * @var int
+	 */
+	private int $jobs = 1;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Adapter $polylang Polylang.
@@ -127,6 +134,12 @@ final class Command {
 	 * [--misses=<file>]
 	 * : Write every untranslated field to this CSV file.
 	 *
+	 * [--misses-summary=<file>]
+	 * : Write the compact misses summary to this text file.
+	 *
+	 * [--skip-cache-purge]
+	 * : Suspend known cache plugins' per-object purges during the import and purge once at the end.
+	 *
 	 * [--dry-run]
 	 * : Run every step but write nothing.
 	 *
@@ -163,6 +176,9 @@ final class Command {
 	 * [--misses=<file>]
 	 * : Also write every untranslated field to this CSV file.
 	 *
+	 * [--misses-summary=<file>]
+	 * : Write the compact misses summary to this text file.
+	 *
 	 * @param string[]             $args  Arguments.
 	 * @param array<string, mixed> $assoc Options.
 	 */
@@ -177,7 +193,9 @@ final class Command {
 		if ( null !== $error ) {
 			\WP_CLI::error( $error );
 		}
-		$this->misses_file( $assoc, Bundle::miss_list( $body['misses'] ?? array() ) );
+		$misses = Bundle::miss_list( $body['misses'] ?? array() );
+		$this->misses_file( $assoc, $misses );
+		$this->misses_summary( $assoc, $misses );
 		\WP_CLI::success(
 			sprintf(
 				/* translators: 1: number of posts, 2: number of terms, 3: file. */
@@ -202,6 +220,12 @@ final class Command {
 	 *
 	 * [--misses=<file>]
 	 * : Write every untranslated field to this CSV file.
+	 *
+	 * [--misses-summary=<file>]
+	 * : Write the compact misses summary to this text file.
+	 *
+	 * [--skip-cache-purge]
+	 * : Suspend known cache plugins' per-object purges during the import and purge once at the end.
 	 *
 	 * [--dry-run]
 	 * : Check everything and print the summary, but write nothing.
@@ -311,7 +335,8 @@ final class Command {
 	 * @return array{0: Plan, 1: array<string, mixed>}
 	 */
 	private function build( array $assoc ): array {
-		$plan = new Plan( $this->polylang, $assoc );
+		$this->jobs = self::job_count( $assoc );
+		$plan       = new Plan( $this->polylang, $assoc );
 		self::stop_on_problems( $plan );
 		$no_meta   = array_key_exists( 'meta', $assoc ) && false === $assoc['meta'];
 		$seo       = self::seo_plugin();
@@ -354,6 +379,7 @@ final class Command {
 			array(
 				'dry-run'          => $dry,
 				'overwrite-edited' => ! empty( $assoc['overwrite-edited'] ),
+				'skip-cache-purge' => ! empty( $assoc['skip-cache-purge'] ),
 			),
 			$run
 		);
@@ -363,6 +389,7 @@ final class Command {
 			Writer::record_run( $run, $time, $report, array_map( static fn( $value ) => is_scalar( $value ) ? $value : '', $assoc ) );
 		}
 		$this->misses_file( $assoc, $writer->missed );
+		$this->misses_summary( $assoc, $writer->missed );
 
 		\WP_CLI\Utils\format_items(
 			'table',
@@ -385,6 +412,13 @@ final class Command {
 		self::section( __( 'Skipped, edited since the import (use --overwrite-edited): source (language): translation', 'companion-for-polylang' ), $report['edited'] );
 		self::section( __( 'Skipped, translated before the import: source (language): translation', 'companion-for-polylang' ), $report['existing'] );
 		self::section( __( 'Errors:', 'companion-for-polylang' ), $report['errors'] );
+		if ( ! $dry && ! empty( $assoc['skip-cache-purge'] ) ) {
+			\WP_CLI::line(
+				$writer->cache_purged
+					? __( 'Cache purged once after the import.', 'companion-for-polylang' )
+					: __( 'Cache purge was skipped because the import reported errors; clear the cache manually.', 'companion-for-polylang' )
+			);
+		}
 		if ( array() !== $report['errors'] ) {
 			\WP_CLI::halt( 1 );
 		}
@@ -403,6 +437,28 @@ final class Command {
 			return;
 		}
 		$error = Bundle::write_private( $file, Bundle::misses_csv( $misses ) );
+		if ( null !== $error ) {
+			\WP_CLI::warning( $error );
+		}
+	}
+
+	/**
+	 * Prints the compact misses summary and writes it to `--misses-summary` when given (TPI-35).
+	 *
+	 * @param array<string, mixed>                                                                    $assoc  Options.
+	 * @param list<array{source?: int, lang?: string, path?: string, text?: string, reason?: string}> $misses Misses.
+	 */
+	private function misses_summary( array $assoc, array $misses ): void {
+		$lines = Bundle::misses_summary( $misses );
+		if ( array() === $lines ) {
+			return;
+		}
+		self::section( __( 'Misses summary:', 'companion-for-polylang' ), $lines );
+		$file = isset( $assoc['misses-summary'] ) && is_string( $assoc['misses-summary'] ) ? $assoc['misses-summary'] : '';
+		if ( '' === $file ) {
+			return;
+		}
+		$error = Bundle::write_private( $file, implode( "\n", $lines ) . "\n" );
 		if ( null !== $error ) {
 			\WP_CLI::warning( $error );
 		}
@@ -436,6 +492,129 @@ final class Command {
 	}
 
 	/**
+	 * Prints a read-only production cutover readiness summary: blocking plan problems, the last import
+	 * run, baseline file validity, known non-goals and the manual browser/rollback gates to confirm.
+	 * Writes nothing (issue #261).
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--baseline=<file>]
+	 * : Baseline written by `snapshot`, checked for readability and format.
+	 *
+	 * [--post_type=<types>]
+	 * : Post types used for the read-only plan check, comma-separated.
+	 *
+	 * [--ids=<ids>]
+	 * : Source post IDs used for the read-only plan check, comma-separated.
+	 *
+	 * [--status=<statuses>]
+	 * : Post statuses used for the read-only plan check.
+	 *
+	 * @param string[]             $args  Arguments.
+	 * @param array<string, mixed> $assoc Options.
+	 */
+	public function readiness( array $args, array $assoc ): void {
+		unset( $args );
+		$blocking = false;
+		$lines    = array();
+
+		if ( TranslatePress::loaded() ) {
+			$lines[]  = __( 'FAIL: TranslatePress is active next to Polylang in this request; deactivate it before the cutover.', 'companion-for-polylang' );
+			$blocking = true;
+		} elseif ( null !== TranslatePress::settings() ) {
+			$plan     = new Plan( $this->polylang, $assoc );
+			$problems = $plan->problems;
+			if ( array() !== $problems ) {
+				$blocking = true;
+				$lines[]  = sprintf(
+					/* translators: %d: number of blocking plan problems. */
+					__( 'FAIL: %d blocking plan problem(s):', 'companion-for-polylang' ),
+					count( $problems )
+				);
+				foreach ( $problems as $problem ) {
+					$lines[] = '  - ' . $problem;
+				}
+			} else {
+				/* translators: 1: post count in scope, 2: term count in scope. */
+				$lines[] = sprintf( __( 'PASS: plan finds no blocking problem (%1$d post(s), %2$d term(s) in scope).', 'companion-for-polylang' ), count( $plan->posts ), count( $plan->terms ) );
+			}
+			$lines[] = sprintf(
+				/* translators: 1: URL change count, 2: stale group member count. */
+				__( 'CHECK: plan lists %1$d URL change(s) and %2$d stale translation group member(s); review `wp cfpll tp-import plan`.', 'companion-for-polylang' ),
+				count( $plan->url_changes ),
+				count( $plan->stale )
+			);
+		} else {
+			$lines[] = __( 'INFO: no TranslatePress settings on this site (expected on production after cutover).', 'companion-for-polylang' );
+		}
+
+		$runs = get_option( Writer::RUNS_OPTION, array() );
+		$runs = is_array( $runs ) ? $runs : array();
+		if ( array() === $runs ) {
+			$lines[] = __( 'CHECK: no import run is recorded yet; run the import on a copy and rehearse `wp cfpll tp-import undo`.', 'companion-for-polylang' );
+		} else {
+			$last    = $runs[ max( array_map( 'intval', array_keys( $runs ) ) ) ];
+			$counts  = is_array( $last['counts'] ?? null ) ? $last['counts'] : array();
+			$lines[] = sprintf(
+				/* translators: 1: run ID, 2: UTC date/time, 3: posts created, 4: posts updated, 5: terms created, 6: terms updated. */
+				__( 'PASS: last import run is %1$d at %2$s UTC (%3$d posts created, %4$d updated; %5$d terms created, %6$d updated).', 'companion-for-polylang' ),
+				(int) ( $last['id'] ?? 0 ),
+				gmdate( 'Y-m-d H:i:s', (int) ( $last['time'] ?? 0 ) ),
+				(int) ( $counts['created'] ?? 0 ),
+				(int) ( $counts['updated'] ?? 0 ),
+				(int) ( $counts['terms_created'] ?? 0 ),
+				(int) ( $counts['terms_updated'] ?? 0 )
+			);
+		}
+
+		$baseline_file = isset( $assoc['baseline'] ) && is_string( $assoc['baseline'] ) ? $assoc['baseline'] : '';
+		if ( '' === $baseline_file ) {
+			$lines[] = __( 'CHECK: no --baseline file given. Take a fresh production snapshot right before cutover with `wp cfpll tp-import snapshot --file=baseline.json --base=https://production.example --taxonomies`.', 'companion-for-polylang' );
+		} else {
+			$baseline = self::read_baseline( $baseline_file );
+			if ( null === $baseline ) {
+				$blocking = true;
+				$lines[]  = sprintf(
+					/* translators: %s: baseline file path. */
+					__( 'FAIL: baseline %s is missing, unreadable or not a version 1 baseline.', 'companion-for-polylang' ),
+					$baseline_file
+				);
+			} else {
+				$lines[] = sprintf(
+					/* translators: 1: baseline file path, 2: baseline URL count, 3: baseline home URL or "unknown". */
+					__( 'PASS: baseline %1$s has %2$d URL(s), home %3$s. Run `wp cfpll tp-import verify --baseline=%1$s --content-only --compare-text` and confirm Content differences is empty.', 'companion-for-polylang' ),
+					$baseline_file,
+					count( $baseline['pages'] ),
+					'' === $baseline['home'] ? __( 'unknown', 'companion-for-polylang' ) : $baseline['home']
+				);
+			}
+		}
+
+		$manual  = array(
+			__( 'Term-archive spot checks for translated category/tag titles, H1 labels and empty-term hreflang.', 'companion-for-polylang' ),
+			__( 'Browser checks in every language: header/footer/menu page chrome, the language switcher, and form submission/validation (for example Fluent Forms).', 'companion-for-polylang' ),
+			__( 'Cache and noindex checks: a clean production cache, no staging noindex left on, and one final purge after the import.', 'companion-for-polylang' ),
+			__( 'Backup and restore rehearsal plus `wp cfpll tp-import undo` on a copy before touching production.', 'companion-for-polylang' ),
+			__( 'Chosen production database cutover method confirmed with the hosting/operations owner.', 'companion-for-polylang' ),
+			__( 'Known expected non-goals documented: page chrome strings imported with the Chrome module, language-pack archive label wording, URL changes listed by `plan`.', 'companion-for-polylang' ),
+			__( 'Open TranslatePress migration issues reviewed: https://github.com/rochakshrestha/companion-for-polylang/issues?q=is%3Aissue+is%3Aopen+TPI', 'companion-for-polylang' ),
+		);
+		$lines[] = __( 'Manual cutover checklist (confirm each item):', 'companion-for-polylang' );
+		foreach ( $manual as $item ) {
+			$lines[] = '  [ ] ' . $item;
+		}
+
+		\WP_CLI::line( __( 'TranslatePress migration readiness (read-only):', 'companion-for-polylang' ) );
+		foreach ( $lines as $line ) {
+			\WP_CLI::line( $line );
+		}
+		if ( $blocking ) {
+			\WP_CLI::halt( 1 );
+		}
+		\WP_CLI::success( __( 'Read-only readiness check complete. Confirm the manual cutover checklist before switching production.', 'companion-for-polylang' ) );
+	}
+
+	/**
 	 * Renders each translated URL as TranslatePress and as Polylang serve it, and prints every difference.
 	 *
 	 * ## OPTIONS
@@ -458,20 +637,30 @@ final class Command {
 	 * [--content-only]
 	 * : With --baseline, only content differences fail the command.
 	 *
+	 * [--verbose]
+	 * : With --baseline, list every staging canonical and robots difference instead of a summary.
+	 *
+	 * [--jobs=<n>]
+	 * : Child WP-CLI processes to run at once while rendering URLs. Default: 1.
+	 *
+	 * [--compare-text]
+	 * : Also compare the full visible body text (header, footer, menus and content), not only head fields.
+	 *
 	 * @param string[]             $args  Arguments.
 	 * @param array<string, mixed> $assoc Options.
 	 */
 	public function verify( array $args, array $assoc ): void {
 		unset( $args );
-		$plan = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
+		$this->jobs = self::job_count( $assoc );
+		$plan       = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
 		if ( isset( $assoc['baseline'] ) && is_string( $assoc['baseline'] ) && '' !== $assoc['baseline'] ) {
-			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ) );
+			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ), ! empty( $assoc['verbose'] ), ! empty( $assoc['compare-text'] ) );
 			return;
 		}
 		if ( TranslatePress::loaded() ) {
 			\WP_CLI::error( __( 'TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first.', 'companion-for-polylang' ) );
 		}
-		$verifier = new Verifier( $plan, $this );
+		$verifier = new Verifier( $plan, $this, $this->jobs, ! empty( $assoc['compare-text'] ) );
 		$lines    = $verifier->run();
 		$strict   = ! empty( $assoc['strict'] );
 		self::section(
@@ -480,6 +669,7 @@ final class Command {
 				: __( 'Differences in typography only (not counted; --strict counts them):', 'companion-for-polylang' ),
 			$verifier->notes
 		);
+		self::section( __( 'Expected term-archive differences (not counted):', 'companion-for-polylang' ), $verifier->expected );
 		self::section( __( 'Differences:', 'companion-for-polylang' ), $lines );
 		$count = count( $lines ) + ( $strict ? count( $verifier->notes ) : 0 );
 		if ( $count > 0 ) {
@@ -507,8 +697,10 @@ final class Command {
 	 * @param Plan   $plan         Plan.
 	 * @param string $file         Baseline file.
 	 * @param bool   $content_only Whether only content differences fail.
+	 * @param bool   $verbose      List every staging noise line.
+	 * @param bool   $compare_text Compare full visible page text with the baseline.
 	 */
-	private function verify_baseline( Plan $plan, string $file, bool $content_only ): void {
+	private function verify_baseline( Plan $plan, string $file, bool $content_only, bool $verbose = false, bool $compare_text = false ): void {
 		$baseline = self::read_baseline( $file );
 		if ( null === $baseline ) {
 			/* translators: %s: file. */
@@ -520,11 +712,12 @@ final class Command {
 		}
 		/* translators: %s: current site home URL. */
 		\WP_CLI::line( sprintf( __( 'Current home: %s', 'companion-for-polylang' ), untrailingslashit( home_url() ) ) );
-		$result = ( new Verifier( $plan, $this ) )->against( $baseline );
+		$result = ( new Verifier( $plan, $this, $this->jobs, $compare_text ) )->against( $baseline, $verbose );
 		foreach ( array(
-			__( 'Content differences', 'companion-for-polylang' ) => $result['content'],
-			__( 'Expected non-goals', 'companion-for-polylang' )  => $result['non_goals'],
-			__( 'Planned URL changes', 'companion-for-polylang' ) => $result['planned'],
+			__( 'Content differences', 'companion-for-polylang' )                     => $result['content'],
+			__( 'Expected term-archive differences (not counted)', 'companion-for-polylang' ) => $result['expected'],
+			__( 'Expected non-goals', 'companion-for-polylang' )                      => $result['non_goals'],
+			__( 'Planned URL changes', 'companion-for-polylang' )                    => $result['planned'],
 		) as $title => $lines ) {
 			\WP_CLI::line( sprintf( '%s (%d):', $title, count( $lines ) ) );
 			foreach ( $lines as $line ) {
@@ -611,7 +804,10 @@ final class Command {
 	 * : Only http(s) URLs on this URL's host are fetched. Default: home_url().
 	 *
 	 * [--limit=<n>]
-	 * : Most URLs to fetch. Default: 500.
+	 * : Most URLs to fetch. Default: 2000.
+	 *
+	 * [--taxonomies]
+	 * : Also include translated category, tag and other public taxonomy archive URLs.
 	 *
 	 * @param string[]             $args  Arguments.
 	 * @param array<string, mixed> $assoc Options.
@@ -622,14 +818,16 @@ final class Command {
 		if ( '' === $file ) {
 			\WP_CLI::error( __( 'Give the baseline file with --file=<path>.', 'companion-for-polylang' ) );
 		}
-		$base  = isset( $assoc['base'] ) && is_string( $assoc['base'] ) ? $assoc['base'] : home_url();
-		$limit = isset( $assoc['limit'] ) && is_numeric( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 500;
-		$host  = (string) wp_parse_url( $base, PHP_URL_HOST );
+		$base          = isset( $assoc['base'] ) && is_string( $assoc['base'] ) ? $assoc['base'] : home_url();
+		$limit         = isset( $assoc['limit'] ) && is_numeric( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 2000;
+		$host          = (string) wp_parse_url( $base, PHP_URL_HOST );
+		$taxonomy_urls = ! empty( $assoc['taxonomies'] ) ? $this->taxonomy_urls( $base ) : array();
+		$taxonomy_set  = array_fill_keys( $taxonomy_urls, true );
 
 		$kept = array();
 		$seen = array();
 		$skip = array();
-		foreach ( $this->snapshot_urls( $assoc ) as $url ) {
+		foreach ( array_merge( $taxonomy_urls, $this->snapshot_urls( $assoc ) ) as $url ) {
 			$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
 			if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || wp_parse_url( $url, PHP_URL_HOST ) !== $host ) {
 				$skip[] = $url;
@@ -641,8 +839,10 @@ final class Command {
 			$seen[ $url ] = true;
 			$kept[]       = $url;
 		}
-		$over = array_slice( $kept, $limit );
-		$kept = array_slice( $kept, 0, $limit );
+		$over           = array_slice( $kept, $limit );
+		$kept           = array_slice( $kept, 0, $limit );
+		$taxonomy_count = count( array_filter( $kept, static fn( string $url ): bool => isset( $taxonomy_set[ $url ] ) ) );
+		$other_count    = count( $kept ) - $taxonomy_count;
 
 		$pages = array();
 		foreach ( $kept as $url ) {
@@ -650,7 +850,8 @@ final class Command {
 			if ( is_wp_error( $response ) ) {
 				\WP_CLI::error( $response->get_error_message() );
 			}
-			$head     = Renderer::head( (string) wp_remote_retrieve_body( $response ) );
+			$body     = (string) wp_remote_retrieve_body( $response );
+			$head     = Renderer::head( $body );
 			$robots   = $head['robots'];
 			$x_robots = wp_remote_retrieve_header( $response, 'x-robots-tag' );
 			if ( is_string( $x_robots ) && '' !== $x_robots ) {
@@ -666,6 +867,7 @@ final class Command {
 				'canonical'   => $head['canonical'],
 				'robots'      => $robots,
 				'hreflang'    => (object) $head['hreflang'],
+				'text_hash'   => hash( 'sha256', Renderer::visible_text( $body ) ),
 			);
 		}
 
@@ -691,6 +893,20 @@ final class Command {
 		if ( array() !== $over ) {
 			/* translators: 1: number of URLs, 2: limit. */
 			\WP_CLI::line( sprintf( __( '%1$d URLs over the limit (%2$d) were not fetched.', 'companion-for-polylang' ), count( $over ), $limit ) );
+			foreach ( $over as $url ) {
+				/* translators: %s: URL. */
+				\WP_CLI::line( sprintf( __( 'Not fetched (over limit): %s', 'companion-for-polylang' ), $url ) );
+			}
+		}
+		if ( ! empty( $assoc['taxonomies'] ) ) {
+			\WP_CLI::line(
+				sprintf(
+					/* translators: 1: taxonomy archive URL count, 2: other URL count. */
+					__( 'URLs by type: taxonomy archives: %1$d, other: %2$d.', 'companion-for-polylang' ),
+					$taxonomy_count,
+					$other_count
+				)
+			);
 		}
 		\WP_CLI::success(
 			sprintf(
@@ -700,6 +916,82 @@ final class Command {
 				$file
 			)
 		);
+	}
+
+	/**
+	 * Translated public taxonomy archive URLs for `snapshot --taxonomies` (TPI-53): every term in every
+	 * Polylang language of each translated public taxonomy, rewritten to the `--base` origin so a
+	 * production snapshot taken from staging keeps its taxonomy URLs on the production host.
+	 *
+	 * @param string $base Base URL whose scheme and host the URLs use.
+	 * @return list<string>
+	 */
+	private function taxonomy_urls( string $base ): array {
+		$origin = self::origin( $base );
+		if ( '' === $origin ) {
+			$origin = self::origin( home_url() );
+		}
+		$taxonomies = array_values(
+			array_filter(
+				get_taxonomies( array( 'public' => true ) ),
+				static fn( string $taxonomy ): bool => function_exists( 'pll_is_translated_taxonomy' ) ? pll_is_translated_taxonomy( $taxonomy ) : true
+			)
+		);
+		if ( array() === $taxonomies ) {
+			return array();
+		}
+		$terms = get_terms(
+			array(
+				'taxonomy'   => $taxonomies,
+				'hide_empty' => false,
+				'lang'       => '',
+			)
+		);
+		$urls  = array();
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			$link = get_term_link( $term );
+			if ( is_string( $link ) && '' !== $link ) {
+				$urls[] = self::replace_origin( $link, $origin );
+			}
+		}
+		return array_values( array_unique( $urls ) );
+	}
+
+	/**
+	 * `scheme://host[:port]` of a URL, or ''.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function origin( string $url ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? 'https' ) );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) ) {
+			return '';
+		}
+		return $scheme . '://' . strtolower( (string) $parts['host'] ) . ( empty( $parts['port'] ) ? '' : ':' . (int) $parts['port'] );
+	}
+
+	/**
+	 * The same URL with its scheme, host and port replaced by an origin.
+	 *
+	 * @param string $url    URL.
+	 * @param string $origin `scheme://host[:port]`.
+	 */
+	private static function replace_origin( string $url, string $origin ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || '' === $origin ) {
+			return $url;
+		}
+		$path  = (string) ( $parts['path'] ?? '/' );
+		$query = isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . $parts['query'] : '';
+		$hash  = isset( $parts['fragment'] ) && '' !== $parts['fragment'] ? '#' . $parts['fragment'] : '';
+		return $origin . ( '' === $path ? '/' : $path ) . $query . $hash;
 	}
 
 	/**
@@ -787,7 +1079,7 @@ final class Command {
 			foreach ( $plan->posts as $id ) {
 				$jobs[ (string) $id ] = self::render_job( 'tp', $this->tp_url( $plan, $id, $plan->default ) );
 			}
-			foreach ( Spawner::run( $jobs ) as $id => $result ) {
+			foreach ( Spawner::run( $jobs, $this->jobs ) as $id => $result ) {
 				if ( is_array( $result ) && 200 === (int) ( $result['status'] ?? 0 ) ) {
 					$head         = Renderer::head( (string) $result['html'] );
 					$heads[ $id ] = array(
@@ -815,9 +1107,20 @@ final class Command {
 						'printed' => $printed,
 					),
 				),
-			)
+			),
+			$this->jobs
 		);
 		return is_array( $result['extract'] ?? null ) ? $result['extract'] : null;
+	}
+
+	/**
+	 * The child job limit from `--jobs`, clamped to 1..32.
+	 *
+	 * @param array<string, mixed> $assoc Options.
+	 */
+	private static function job_count( array $assoc ): int {
+		$jobs = isset( $assoc['jobs'] ) && is_numeric( $assoc['jobs'] ) ? (int) $assoc['jobs'] : 1;
+		return max( 1, min( 32, $jobs ) );
 	}
 
 	/**

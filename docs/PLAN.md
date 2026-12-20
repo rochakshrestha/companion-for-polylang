@@ -116,9 +116,11 @@ Every gate green in CI is the definition of done; `bin/benchmark` runs the same 
 | `bin/benchmark --quick` | 1, 2, 5, 15 (no Docker) | every wp-env gate |
 | `bin/benchmark --fast` | 1, 2, 3 without coverage (both PHPUnit passes, including `@group scf`), 5, 15 | 4 (`--no-coverage`), 6, 7, 8, 11, 12, 13, 14 |
 | `bin/benchmark --no-coverage` | all, gate 3 without coverage | 4 |
-| `bin/benchmark --no-groups` | all, group tests still run inside gate 3 | 7, 8, 11, 12 (no four extra PHPUnit boots) |
+| `bin/benchmark --no-groups` | all, group tests still run inside gate 3 | 7, 8, 11, 12 (their tests still run in gate 3) |
 | `bin/benchmark --no-e2e` | all except Playwright | 6 |
-| `bin/benchmark --gate 3,5` | only the listed gates | the rest |
+| `bin/benchmark --gate 3,5` | only the listed gates (gate 4 also runs 3; gates 7, 8, 11 and 12 also run 3 and read its testdox report; gate 14 also runs 15) | the rest |
+| `bin/benchmark --gate 3 --no-coverage --filter DUP-01` | one PHPUnit test in gate 3 | every other test; group gates are SKIP |
+| `npm run test:e2e:shards -- --shards 2` | Playwright sharded across separate copied trees + wp-env sites on their own ports (like CI) | the other shards' tests per run |
 | `npx playwright test --project=block --grep ID` | one E2E project / test | the classic project and other specs |
 | `npm run benchmark:selftest -- --quick` | seeds for gates 1, 2, 5, 15 | Docker seeds |
 

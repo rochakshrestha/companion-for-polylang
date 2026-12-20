@@ -59,8 +59,9 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * Clears request state and hooks.
 	 */
 	public function tear_down(): void {
-		unset( $_GET['cfpll_mt_created'], $_GET['cfpll_mt_skipped'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		unset( $_GET['cfpll_mt_created'], $_GET['cfpll_mt_skipped'], $_GET['cfpll_mt_capped'], $_GET['cfpll_mt_rate_limited'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
 		remove_all_filters( 'pre_http_request' );
+		remove_all_filters( 'cfpll_mt_retry_delay' );
 		unregister_setting( Settings::GROUP, Options::OPTION_NAME );
 		$this->tear_down_bulk_site();
 		parent::tear_down();
@@ -173,10 +174,14 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 *
 	 * @param string $created Value of cfpll_mt_created.
 	 * @param string $skipped Value of cfpll_mt_skipped.
+	 * @param string $capped  Value of cfpll_mt_capped.
+	 * @param string $rate    Value of cfpll_mt_rate_limited.
 	 */
-	private function mt_notice( string $created, string $skipped = '0' ): string {
-		$_GET['cfpll_mt_created'] = $created; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
-		$_GET['cfpll_mt_skipped'] = $skipped; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+	private function mt_notice( string $created, string $skipped = '0', string $capped = '0', string $rate = '0' ): string {
+		$_GET['cfpll_mt_created']      = $created; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		$_GET['cfpll_mt_skipped']      = $skipped; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		$_GET['cfpll_mt_capped']       = $capped; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
+		$_GET['cfpll_mt_rate_limited'] = $rate; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates the request.
 		set_current_screen( 'edit-post' );
 		ob_start();
 		do_action( 'admin_notices' );
@@ -278,17 +283,21 @@ class MachineTranslationTest extends WP_UnitTestCase {
 			array(
 				'_tab' => 'mt',
 				'mt'   => array(
-					'provider' => 'gemini',
-					'model'    => 'gemini-test',
-					'api_key'  => 'test-key',
+					'provider'     => 'gemini',
+					'model'        => 'gemini-test',
+					'max_requests' => '25',
+					'cache'        => '1',
+					'api_key'      => 'test-key',
 				),
 			)
 		);
 		$stored = (array) get_option( Options::OPTION_NAME );
 		$this->assertSame(
 			array(
-				'provider' => 'gemini',
-				'model'    => 'gemini-test',
+				'provider'     => 'gemini',
+				'model'        => 'gemini-test',
+				'max_requests' => 25,
+				'cache'        => true,
 			),
 			$stored['mt'] ?? null
 		);
@@ -319,6 +328,17 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->assertSame( 'gemini-2.5-flash', ( (array) get_option( Options::OPTION_NAME ) )['mt']['model'] ?? null );
 		$this->assertSame( 'test-key', ( (array) get_option( Options::SECRETS_NAME ) )['mt'] ?? null );
 		update_option(
+			'cfpll_mt_cache',
+			array(
+				'hash' => array(
+					'title'   => 'T',
+					'content' => 'C',
+					'excerpt' => 'E',
+				),
+			),
+			false
+		);
+		update_option(
 			Options::OPTION_NAME,
 			array(
 				'_tab' => 'mt',
@@ -330,11 +350,13 @@ class MachineTranslationTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( array( 'keep' => 'other' ), get_option( Options::SECRETS_NAME ) );
+		$this->assertFalse( get_option( 'cfpll_mt_cache' ), 'Removing the key clears cached translations.' );
 
 		update_option( Options::SECRETS_NAME, array( 'mt' => 'test-key' ), false );
 		ob_start();
 		$module->render_settings( Options::module_settings( $module ), 'cfpll_settings[mt]' );
 		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Maximum requests per run', $html );
 		$this->assertStringContainsString( 'type="password"', $html );
 		$this->assertStringNotContainsString( 'value="test-key"', $html );
 		$this->assertStringNotContainsString( 'test-key', $html, 'The saved key is never printed.' );
@@ -780,6 +802,195 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '1 post was skipped.', $notice );
 		$this->assertStringContainsString( 'No translations were missing.', $this->mt_notice( '0' ) );
 		$this->assertStringContainsString( '1 translation created.', $this->mt_notice( '1' ) );
+	}
+
+	/**
+	 * A per-run request cap stops new provider calls, reports the capped translations in the notice
+	 * and records local usage counts; cached translations do not consume the cap.
+	 *
+	 * @spec MT-04, MT-11
+	 */
+	public function test_mt_request_cap_stops_new_provider_calls_and_is_reported(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider'     => 'google',
+				'max_requests' => 1,
+				'cache'        => false,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$p = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => '<p>Warm wool.</p>',
+				'post_excerpt' => 'Soft.',
+			)
+		);
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->google_response( array( 'Laine', '<p>Laine chaude.</p>', 'Douce.' ) );
+			}
+		);
+
+		$location = $this->run_mt( array( $p ) );
+		$this->assertSame( '1', $this->mt_arg( $location, 'cfpll_mt_created' ) );
+		$this->assertSame( '1', $this->mt_arg( $location, 'cfpll_mt_skipped' ) );
+		$this->assertSame( '1', $this->mt_arg( $location, 'cfpll_mt_capped' ) );
+		$this->assertCount( 1, $this->http, 'Only one billable request was made.' );
+		$this->assertStringContainsString( 'maximum requests per run setting', $this->mt_notice( '1', '1', '1' ) );
+		$last = get_option( 'cfpll_mt_last_run' );
+		$this->assertIsArray( $last );
+		$this->assertSame( 1, (int) $last['requests'] );
+		$this->assertSame( 1, (int) $last['capped'] );
+		$this->assertStringContainsString( 'Last run', $this->render_mt_settings_text() );
+	}
+
+	/**
+	 * Cached responses keyed by provider, languages and exact fields avoid duplicate paid requests
+	 * for unchanged content and record cache hits locally.
+	 *
+	 * @spec MT-04, MT-11
+	 */
+	public function test_mt_cache_prevents_duplicate_paid_requests(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider' => 'google',
+				'cache'    => true,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$fields = array(
+			'post_title'   => 'Wool',
+			'post_content' => '<p>Warm wool.</p>',
+			'post_excerpt' => 'Soft.',
+		);
+		$p1     = $this->make_post( 'en', $fields );
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->google_response( array( 'Laine', '<p>Laine chaude.</p>', 'Douce.' ) );
+			}
+		);
+		$location = $this->run_mt( array( $p1 ) );
+		$this->assertSame( '2', $this->mt_arg( $location, 'cfpll_mt_created' ) );
+		$this->assertCount( 2, $this->http );
+
+		$p2       = $this->make_post( 'en', $fields );
+		$location = $this->run_mt( array( $p2 ) );
+		$this->assertSame( '2', $this->mt_arg( $location, 'cfpll_mt_created' ), 'Unchanged content is translated from the cache.' );
+		$this->assertCount( 2, $this->http, 'No duplicate paid requests are made.' );
+		$last = get_option( 'cfpll_mt_last_run' );
+		$this->assertIsArray( $last );
+		$this->assertSame( 0, (int) $last['requests'] );
+		$this->assertSame( 2, (int) $last['cache_hits'] );
+		global $wpdb;
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", \CompanionForPolylang\Modules\Mt\MtAction::CACHE_OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertContains( $autoload, array( 'no', 'off' ) );
+	}
+
+	/**
+	 * A rate-limited response is retried once; a persistent limit is reported clearly as skipped.
+	 *
+	 * @spec MT-08, MT-11
+	 */
+	public function test_mt_rate_limit_retries_once_and_reports_persistent_limits(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider' => 'google',
+				'cache'    => false,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$delay = static fn(): int => 0;
+		add_filter( 'cfpll_mt_retry_delay', $delay );
+		$p     = $this->make_post( 'en', array( 'post_title' => 'Wool' ) );
+		$calls = 0;
+		$this->mock_http(
+			function ( $url, $args ) use ( &$calls ) {
+				unset( $url, $args );
+				++$calls;
+				return 1 === $calls ? $this->response( '{"error":"slow down"}', 429 ) : $this->google_response( array( 'T', 'C', 'E' ) );
+			}
+		);
+		$location = $this->run_mt( array( $p ) );
+		$this->assertSame( '2', $this->mt_arg( $location, 'cfpll_mt_created' ) );
+		$this->assertCount( 3, $this->http, 'The rate-limited request was retried once.' );
+		$this->assertSame( '0', $this->mt_arg( $location, 'cfpll_mt_rate_limited' ) );
+
+		$second = $this->make_post( 'en', array( 'post_title' => 'Second' ) );
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url, $args );
+				return $this->response( '{"error":"slow down"}', 429 );
+			}
+		);
+		$location = $this->run_mt( array( $second ) );
+		$this->assertSame( '0', $this->mt_arg( $location, 'cfpll_mt_created' ) );
+		$this->assertSame( '2', $this->mt_arg( $location, 'cfpll_mt_rate_limited' ), 'Both target languages report the limit.' );
+		$this->assertStringContainsString( 'rate-limited', $this->mt_notice( '0', '1', '0', '2' ) );
+		remove_filter( 'cfpll_mt_retry_delay', $delay );
+	}
+
+	/**
+	 * The post-list estimate notice and script are printed for a configured key and include the
+	 * visible posts' missing language counts and the configured cap.
+	 *
+	 * @spec MT-11
+	 */
+	public function test_mt_estimate_notice_and_script_use_selected_posts(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider'     => 'google',
+				'max_requests' => 5,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$p = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => 'Body text',
+			)
+		);
+		unset( $_GET['cfpll_mt_created'], $_GET['cfpll_mt_skipped'], $_GET['cfpll_mt_capped'], $_GET['cfpll_mt_rate_limited'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simulates a plain list request.
+		set_current_screen( 'edit-post' );
+		ob_start();
+		do_action( 'admin_notices' );
+		$notice = (string) ob_get_clean();
+		$this->assertStringContainsString( 'id="cfpll-mt-estimate"', $notice );
+		$this->assertStringContainsString( 'select posts', $notice );
+
+		$GLOBALS['wp_list_table'] = (object) array( 'items' => array( get_post( $p ) ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test fixture.
+		ob_start();
+		do_action( 'admin_footer-edit.php' );
+		$script = (string) ob_get_clean();
+		unset( $GLOBALS['wp_list_table'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restores the global.
+		$this->assertStringContainsString( '"' . $p . '"', $script );
+		$this->assertStringContainsString( '"cap":5', $script );
+		$this->assertStringContainsString( 'cfpll-mt-estimate', $script );
+	}
+
+	/**
+	 * The settings tab renders as text for the usage-line assertion.
+	 */
+	private function render_mt_settings_text(): string {
+		ob_start();
+		$this->mt_module()->render_settings( Options::module_settings( $this->mt_module() ), 'cfpll_settings[mt]' );
+		return $this->text( (string) ob_get_clean() );
 	}
 
 	/**

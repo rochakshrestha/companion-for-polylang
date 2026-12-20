@@ -60,7 +60,7 @@ final class MtProvider {
 				'format' => 'html',
 			)
 		);
-		$response = wp_remote_post(
+		$response = $this->post(
 			'https://translation.googleapis.com/language/translate/v2',
 			array(
 				'timeout'     => 20,
@@ -70,7 +70,7 @@ final class MtProvider {
 			)
 		);
 		if ( is_wp_error( $response ) ) {
-			return new \WP_Error( 'mt_http', __( 'The machine translation provider failed.', 'companion-for-polylang' ) );
+			return $response;
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( $code < 200 || $code > 299 ) {
@@ -139,7 +139,7 @@ final class MtProvider {
 				'generationConfig' => array( 'responseMimeType' => 'application/json' ),
 			)
 		);
-		$response = wp_remote_post(
+		$response = $this->post(
 			'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $model ) . ':generateContent', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- WordPress AI Client requires WP 7.0; this plugin supports WP 6.8 and the spec uses the site's own key.
 			array(
 				'timeout'     => 20,
@@ -152,7 +152,7 @@ final class MtProvider {
 			)
 		);
 		if ( is_wp_error( $response ) ) {
-			return new \WP_Error( 'mt_http', __( 'The machine translation provider failed.', 'companion-for-polylang' ) );
+			return $response;
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( $code < 200 || $code > 299 ) {
@@ -183,6 +183,37 @@ final class MtProvider {
 			'content' => (string) $out['content'],
 			'excerpt' => (string) $out['excerpt'],
 		);
+	}
+
+	/**
+	 * Sends one HTTPS POST, retrying rate-limit responses once with a short backoff.
+	 *
+	 * @param string               $url  Fixed provider endpoint.
+	 * @param array<string, mixed> $args Request arguments.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	private function post( string $url, array $args ): array|\WP_Error {
+		$response = wp_remote_post( $url, $args );
+		if ( is_wp_error( $response ) ) {
+			return new \WP_Error( 'mt_http', __( 'The machine translation provider failed.', 'companion-for-polylang' ) );
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( ! in_array( $code, array( 429, 503 ), true ) ) {
+			return $response;
+		}
+		$delay = (int) apply_filters( 'cfpll_mt_retry_delay', 500, 0, $code );
+		if ( $delay > 0 ) {
+			usleep( min( 5000, $delay ) * 1000 );
+		}
+		$response = wp_remote_post( $url, $args );
+		if ( is_wp_error( $response ) ) {
+			return new \WP_Error( 'mt_http', __( 'The machine translation provider failed.', 'companion-for-polylang' ) );
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( in_array( $code, array( 429, 503 ), true ) ) {
+			return new \WP_Error( 'mt_rate_limited', __( 'The machine translation provider rate-limited the request. Wait a little and run the action again.', 'companion-for-polylang' ) );
+		}
+		return $response;
 	}
 
 	/**

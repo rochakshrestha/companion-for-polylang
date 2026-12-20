@@ -79,12 +79,14 @@ final class Renderer {
 			PHP_INT_MAX,
 			2
 		);
+		// Before every other wp_redirect callback: WP-CLI's bootstrap guard (priority 10) returns false
+		// and would otherwise replace the real location with false in the filter chain before we see it.
 		add_filter( // @phpstan-ignore return.missing (it throws to stop the render and never returns)
 			'wp_redirect',
 			static function ( $location, $code ): never {
 				throw new RenderRedirect( (string) $location, (int) $code ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Caught below, never printed.
 			},
-			PHP_INT_MAX,
+			PHP_INT_MIN,
 			2
 		);
 
@@ -309,6 +311,21 @@ final class Renderer {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Visible page text for `verify --compare-text`: head, script, style, template and comment contents
+	 * are removed, tags stripped, entities decoded and whitespace collapsed (TPI-20).
+	 *
+	 * @param string $html Page HTML.
+	 */
+	public static function visible_text( string $html ): string {
+		$html = (string) preg_replace( '#<!--.*?-->#s', ' ', $html );
+		$html = (string) preg_replace( '#<(?:script|style|noscript|template)\b[^>]*>.*?</(?:script|style|noscript|template)>#is', ' ', $html );
+		$html = (string) preg_replace( '#<head\b[^>]*>.*?</head>#is', ' ', $html );
+		$html = (string) preg_replace( '#<[^>]+>#', ' ', $html );
+		$text = html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return trim( (string) preg_replace( '/[\s\x{00A0}]+/u', ' ', $text ) );
 	}
 
 	/**

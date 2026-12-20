@@ -28,6 +28,71 @@ namespace CompanionForPolylang\Tests\Fixtures {
 	}
 
 	/**
+	 * A stand-in for a cache plugin callback (its class name matches the LiteSpeed pattern).
+	 */
+	final class LiteSpeed_Cache_Probe {
+
+		/**
+		 * Calls seen.
+		 *
+		 * @var int
+		 */
+		public int $count = 0;
+
+		/**
+		 * Purge hook.
+		 *
+		 * @param mixed ...$args Hook arguments.
+		 */
+		public function purge( ...$args ): void {
+			unset( $args );
+			++$this->count;
+		}
+
+		/**
+		 * A closure whose scope class is this cache-plugin class.
+		 */
+		public function closure(): \Closure {
+			return function (): void {
+				++$this->count;
+			};
+		}
+	}
+
+	/**
+	 * A stand-in for GT Performance's page-cache purge callbacks.
+	 */
+	final class GTPerformanceProbe {
+
+		/**
+		 * Calls seen.
+		 *
+		 * @var int
+		 */
+		public int $count = 0;
+
+		/**
+		 * Purge hook.
+		 *
+		 * @param mixed ...$args Hook arguments.
+		 */
+		public function purge( ...$args ): void {
+			unset( $args );
+			++$this->count;
+		}
+	}
+
+	/**
+	 * A string cache callback for the suspend/restore test.
+	 *
+	 * @param mixed ...$args Hook arguments.
+	 */
+	function litespeed_cache_probe_purge( ...$args ): void {
+		unset( $args );
+		$GLOBALS['cfpll_litespeed_probe_count'] = (int) ( $GLOBALS['cfpll_litespeed_probe_count'] ?? 0 ) + 1;
+	}
+
+	/**
 	 * State of the fakes.
 	 */
 	final class TpImportFakes {

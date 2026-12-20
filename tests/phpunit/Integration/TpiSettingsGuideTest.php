@@ -73,6 +73,12 @@ class TpiSettingsGuideTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'wp cfpll tp-import run', $html );
 		$this->assertStringContainsString( 'wp cfpll tp-import verify', $html );
 		$this->assertStringContainsString( 'wp cfpll tp-import undo', $html );
+		$this->assertStringContainsString( 'wp cfpll tp-import readiness --baseline=baseline.json', $html );
+		$this->assertStringContainsString( '--taxonomies', $html );
+		$this->assertStringContainsString( '--compare-text', $html );
+		$this->assertStringContainsString( 'Production cutover checklist', $html );
+		$this->assertStringContainsString( 'Fluent Forms', $html );
+		$this->assertStringContainsString( 'backup and restore', strtolower( $html ) );
 		$this->assertStringContainsString( 'No import run yet.', $html );
 		$this->assertStringNotContainsString( 'Open Tools', $html, 'The bundle module is off.' );
 	}

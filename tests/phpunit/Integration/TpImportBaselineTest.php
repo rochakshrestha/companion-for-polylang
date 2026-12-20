@@ -157,6 +157,52 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 1, count( json_decode( (string) file_get_contents( $file ), true )['pages'] ), 'Only the first URL is fetched.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
 		$this->assertStringContainsString( 'limit', $out, 'The over-limit URLs are reported.' );
+		$this->assertStringContainsString( 'Not fetched (over limit): ' . $company, $out, 'Each omitted URL is named.' );
+	}
+
+	/**
+	 * The default snapshot limit covers a realistic multi-language URL set (more than 500 URLs) without
+	 * truncating, and an explicit limit still names every omitted URL (TPI-53, issue #268).
+	 *
+	 * @spec TPI-53
+	 */
+	public function test_snapshot_default_limit_does_not_truncate_a_realistic_url_set(): void {
+		$urls    = array();
+		$answers = array();
+		for ( $i = 1; $i <= 504; $i++ ) {
+			$url             = home_url( '/page-' . $i . '/' );
+			$urls[]          = $url;
+			$answers[ $url ] = array( 'html' => '<!doctype html><html lang="en-US"><head><title>Page ' . $i . '</title></head><body><h1>Page ' . $i . '</h1></body></html>' );
+		}
+		$list = $this->temp_file( 'many-urls.txt', implode( "\n", $urls ) . "\n" );
+		$this->fake_http( $answers );
+		$file = get_temp_dir() . 'cfpll-baseline-many.json';
+
+		$out = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file' => $file,
+				'urls' => $list,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertCount( 504, $data['pages'], 'The default limit does not truncate a 504-URL set.' );
+		$this->assertStringNotContainsString( 'over the limit', $out );
+		$this->assertCount( 504, $this->fetched );
+
+		$this->fake_http( $answers );
+		$out = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file'  => $file,
+				'urls'  => $list,
+				'limit' => 503,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( '1 URL', $out );
+		$this->assertStringContainsString( 'Not fetched (over limit): ' . $urls[503], $out );
 	}
 
 	/**
@@ -190,6 +236,139 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
 		$this->assertSame( array( $one, $two ), array_column( $data['pages'], 'url' ), 'Duplicates are fetched once.' );
 		$this->assertSame( array( home_url( '/wp-sitemap.xml' ), home_url( '/wp-sitemap-posts-page-1.xml' ), $one, $two ), $this->fetched );
+	}
+
+	/**
+	 * `snapshot --taxonomies` includes translated category, tag and custom taxonomy archive URLs and
+	 * reports how many of each type it fetched.
+	 *
+	 * @spec TPI-53
+	 * @group seo
+	 */
+	public function test_snapshot_can_include_translated_taxonomy_archive_urls(): void {
+		$fr = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'Matières',
+				'slug'     => 'matieres',
+			)
+		);
+		pll_set_term_language( $fr, 'fr' );
+		$fr_link = get_term_link( $fr );
+		$this->assertIsString( $fr_link );
+
+		$answers = array();
+		foreach ( get_taxonomies( array( 'public' => true ) ) as $taxonomy ) {
+			if ( ! pll_is_translated_taxonomy( $taxonomy ) ) {
+				continue;
+			}
+			$terms = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'lang'       => '',
+				)
+			);
+			foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+				if ( ! $term instanceof \WP_Term ) {
+					continue;
+				}
+				$link = get_term_link( $term );
+				if ( is_string( $link ) ) {
+					$answers[ $link ] = array( 'html' => $this->html( $term->name, '', $link ) );
+				}
+			}
+		}
+		$this->assertArrayHasKey( $fr_link, $answers, 'fixture: the French category archive URL is built.' );
+		$this->fake_http( $answers );
+		$file = get_temp_dir() . 'cfpll-baseline-taxonomies.json';
+		$out  = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file'       => $file,
+				'urls'       => $this->temp_file( 'tax-urls.txt', '' ),
+				'taxonomies' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertContains( $fr_link, array_column( $data['pages'], 'url' ) );
+		$this->assertStringContainsString( 'URLs by type: taxonomy archives: ' . count( $answers ), $out );
+		$taxonomy_page = current( wp_list_filter( $data['pages'], array( 'url' => $fr_link ) ) );
+		$this->assertSame( 'Matières', $taxonomy_page['title'] );
+		$this->assertArrayHasKey( 'text_hash', $taxonomy_page, 'Snapshot stores a visible-text hash for --compare-text.' );
+	}
+
+	/**
+	 * `snapshot --base=<production> --taxonomies` rewrites taxonomy archive URLs from the staging site
+	 * to the production origin instead of skipping them as another host.
+	 *
+	 * @spec TPI-53
+	 * @group seo
+	 */
+	public function test_snapshot_taxonomies_use_the_base_origin_cross_host(): void {
+		$fr = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'Matières',
+				'slug'     => 'matieres',
+			)
+		);
+		pll_set_term_language( $fr, 'fr' );
+		$home  = untrailingslashit( home_url() );
+		$prod  = 'https://production.example';
+		$terms = array();
+		foreach ( get_taxonomies( array( 'public' => true ) ) as $taxonomy ) {
+			if ( ! pll_is_translated_taxonomy( $taxonomy ) ) {
+				continue;
+			}
+			$found = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'lang'       => '',
+				)
+			);
+			foreach ( is_array( $found ) ? $found : array() as $term ) {
+				if ( $term instanceof \WP_Term ) {
+					$terms[] = $term;
+				}
+			}
+		}
+		$this->assertNotSame( array(), $terms );
+		$answers = array();
+		foreach ( $terms as $term ) {
+			$link = get_term_link( $term );
+			$this->assertIsString( $link );
+			$path            = substr( $link, strlen( $home ) );
+			$url             = $prod . $path;
+			$answers[ $url ] = array( 'html' => $this->html( $term->name, '', $url ) );
+		}
+		$fr_link = get_term_link( $fr );
+		$this->assertIsString( $fr_link );
+		$fr_prod = $prod . substr( $fr_link, strlen( $home ) );
+		$this->assertArrayHasKey( $fr_prod, $answers );
+
+		$this->fake_http( $answers );
+		$file = get_temp_dir() . 'cfpll-baseline-taxonomies-cross-host.json';
+		$out  = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file'       => $file,
+				'urls'       => $this->temp_file( 'empty-tax-urls.txt', '' ),
+				'base'       => $prod,
+				'taxonomies' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertSame( $prod, $data['home'] );
+		$this->assertContains( $fr_prod, array_column( $data['pages'], 'url' ) );
+		foreach ( array_column( $data['pages'], 'url' ) as $url ) {
+			$this->assertStringStartsWith( $prod . '/', $url, 'No staging-host taxonomy URLs are generated.' );
+		}
+		$this->assertEqualsCanonicalizing( array_keys( $answers ), $this->fetched, 'Every taxonomy URL is fetched once on the production host.' );
+		$this->assertStringContainsString( 'URLs by type: taxonomy archives: ' . count( $answers ), $out );
 	}
 
 	/**
@@ -267,6 +446,53 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `verify --baseline --compare-text` checks the stored visible-text hash: identical text passes,
+	 * different chrome is a content difference, and an older baseline without a hash asks for a fresh
+	 * snapshot (TPI-54).
+	 *
+	 * @spec TPI-54
+	 * @group seo
+	 */
+	public function test_verify_baseline_compare_text_checks_visible_text_hash(): void {
+		$url  = (string) get_permalink( $this->run_ids['about'] );
+		$file = $this->baseline( array( $this->page_entry( $url, array( 'text_hash' => hash( 'sha256', 'Page' ) ) ) ) );
+		$this->pages_answer();
+
+		$out = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'compare-text' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, 'Identical visible text passes. ' . $out );
+
+		$file = $this->baseline( array( $this->page_entry( $url, array( 'text_hash' => hash( 'sha256', 'Boutique' ) ) ) ) );
+		$out  = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+				'compare-text' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'text: visible text differs from baseline', $out );
+
+		$file = $this->baseline( array( $this->page_entry( $url ) ) );
+		$out  = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+				'compare-text' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'baseline has no text hash', $out );
+	}
+
+	/**
 	 * Invalid baseline files stop the command before anything is rendered, and snapshot only fetches
 	 * http(s) URLs of the base host.
 	 *
@@ -338,6 +564,288 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 1, $this->run_exit, 'A sitemap on another host is refused. ' . $out );
+	}
+
+	/**
+	 * Baseline taxonomy archives use the same expected term-archive wording classification as normal
+	 * verify: translated term names and archive labels, a production baseline that captured the source
+	 * archive for a translated term URL, robots when both sides are noindex, and term hreflang URL
+	 * changes are listed as expected/ non-goals; an unrelated title difference stays content.
+	 *
+	 * @spec TPI-54
+	 * @spec TPI-55
+	 * @group seo
+	 */
+	public function test_verify_baseline_classifies_expected_term_archive_differences(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$home = untrailingslashit( home_url() );
+		$prod = 'https://prod.test';
+
+		$source_wool = $this->run_ids['wool'];
+		wp_update_term( $source_wool, 'post_tag', array( 'name' => 'wool' ) );
+		$fr_wool = $this->translated_term( $source_wool, 'Wolle', 'wolle' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'wolle' );
+		$wool_source_link = get_term_link( $source_wool );
+		$wool_fr_link     = get_term_link( $fr_wool );
+		$this->assertIsString( $wool_source_link );
+		$this->assertIsString( $wool_fr_link );
+
+		$source_training = self::factory()->term->create(
+			array(
+				'taxonomy'    => 'category',
+				'name'        => 'Training',
+				'slug'        => 'training',
+				'description' => 'Source training description.',
+			)
+		);
+		pll_set_term_language( $source_training, 'en' );
+		$fr_training = self::factory()->term->create(
+			array(
+				'taxonomy'    => 'category',
+				'name'        => 'Formation',
+				'slug'        => 'formation',
+				'description' => 'Description de formation.',
+			)
+		);
+		pll_set_term_language( $fr_training, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $source_training,
+				'fr' => $fr_training,
+			)
+		);
+		$training_source_link = get_term_link( $source_training );
+		$training_fr_link     = get_term_link( $fr_training );
+		$this->assertIsString( $training_source_link );
+		$this->assertIsString( $training_fr_link );
+
+		$wool_source_path  = (string) wp_parse_url( $wool_source_link, PHP_URL_PATH );
+		$wool_fr_path      = (string) wp_parse_url( $wool_fr_link, PHP_URL_PATH );
+		$training_src_path = (string) wp_parse_url( $training_source_link, PHP_URL_PATH );
+		$training_fr_path  = (string) wp_parse_url( $training_fr_link, PHP_URL_PATH );
+
+		$pages = array(
+			$this->page_entry(
+				$prod . $wool_fr_path,
+				array(
+					'title'       => 'Wool Archiv » Rochak Handknit',
+					'description' => '',
+					'h1'          => 'Schlagwort: Wolle',
+					'canonical'   => $prod . $wool_fr_path,
+					'robots'      => 'follow, noindex',
+					'hreflang'    => array(
+						'en' => $prod . $wool_source_path,
+						'fr' => $prod . '/fr/tag/old-wolle/',
+					),
+				)
+			),
+			$this->page_entry(
+				$prod . $training_fr_path,
+				array(
+					'lang'        => 'en-US',
+					'title'       => 'Training Archives » Rochak Handknit',
+					'description' => 'Source training description.',
+					'h1'          => 'Training',
+					'canonical'   => $prod . $training_src_path,
+					'robots'      => 'follow, noindex',
+					'hreflang'    => array(),
+				)
+			),
+		);
+		$file  = $this->baseline( $pages, $prod );
+
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $home, $wool_source_path, $wool_fr_path, $training_src_path, $training_fr_path ) {
+			unset( $context );
+			$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+			if ( $wool_fr_path === $path ) {
+				return $this->page_html(
+					'fr-FR',
+					'Wolle Archives » Rochak Handknit',
+					'',
+					'Tag: Wolle',
+					$home . $wool_fr_path,
+					'nofollow, noindex',
+					array(
+						'en' => $home . $wool_source_path,
+						'fr' => $home . $wool_fr_path,
+					)
+				);
+			}
+			if ( $training_fr_path === $path ) {
+				return $this->page_html(
+					'fr-FR',
+					'Formation Archives » Rochak Handknit',
+					'Description de formation.',
+					'Formation',
+					'',
+					'nofollow, noindex',
+					array(
+						'en' => $home . $training_src_path,
+						'fr' => $home . $training_fr_path,
+					)
+				);
+			}
+			return $this->html( 'Page', 'Text', $url );
+		};
+
+		$out = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Content differences (0)', $out );
+		$this->assertStringContainsString( 'Expected term-archive differences (not counted)', $out );
+		$this->assertStringContainsString( 'baseline captured the source term archive', $out );
+		$this->assertStringContainsString( 'Staging environment noise:', $out );
+
+		$bad = $this->baseline(
+			array(
+				$this->page_entry(
+					$prod . $wool_fr_path,
+					array(
+						'title'       => 'Wool News » Rochak Handknit',
+						'description' => '',
+						'h1'          => 'Tag: Wolle',
+						'canonical'   => $prod . $wool_fr_path,
+						'robots'      => 'index,follow',
+						'hreflang'    => array(
+							'en' => $prod . $wool_source_path,
+							'fr' => $prod . $wool_fr_path,
+						),
+					)
+				),
+			),
+			$prod
+		);
+		$out = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $bad,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( $wool_fr_path . ' title: baseline "Wool News', $out );
+	}
+
+	/**
+	 * Baseline verify uses the same hardened term-archive classifier: generic label tokens and short
+	 * term substrings outside the anchored structure remain content differences (TPI-55, issue #269).
+	 *
+	 * @spec TPI-55
+	 * @group seo
+	 */
+	public function test_verify_baseline_keeps_unrelated_term_archive_title_differences_counted(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$source = $this->run_ids['wool'];
+		$fr     = $this->translated_term( $source, 'Wolle', 'wolle' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'wolle' );
+		$fr_link = get_term_link( $fr );
+		$this->assertIsString( $fr_link );
+		$fr_path = (string) wp_parse_url( $fr_link, PHP_URL_PATH );
+		$home    = untrailingslashit( home_url() );
+		$prod    = 'https://prod.test';
+		$cases   = array(
+			array( 'Tag', 'Tag', 'Tag Archives', 'Tag Archives Tag' ),
+			array( 'Category', 'Category', 'Category Archives', 'Category Tag Archives' ),
+			array( 'De', 'De', 'De Archives', 'Design Archives' ),
+			array( 'Wool', 'Laine', 'Wool Archives', 'Woolen Archives' ),
+		);
+		foreach ( $cases as $case ) {
+			wp_update_term( $source, 'post_tag', array( 'name' => $case[0] ) );
+			wp_update_term( $fr, 'post_tag', array( 'name' => $case[1] ) );
+			$file                  = $this->baseline(
+				array(
+					$this->page_entry(
+						$prod . $fr_path,
+						array(
+							'title'       => $case[2],
+							'description' => '',
+							'h1'          => 'Page',
+							'canonical'   => $prod . $fr_path,
+							'robots'      => '',
+							'hreflang'    => array(),
+						)
+					),
+				),
+				$prod
+			);
+			$have                  = $case[3];
+			TpImportFakes::$render = static function ( string $context, string $url ) use ( $home, $fr_path, $have ): string {
+				unset( $context );
+				if ( (string) wp_parse_url( $url, PHP_URL_PATH ) === $fr_path ) {
+					return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $have ) . '</title><meta name="description" content=""></head><body><h1>Page</h1></body></html>';
+				}
+				return '<!doctype html><html lang="fr-FR"><head><title>Page</title><meta name="description" content="Text"></head><body><h1>Page</h1></body></html>';
+			};
+			$out                   = $this->tpi_cli(
+				'verify',
+				array(
+					'baseline'     => $file,
+					'content-only' => true,
+				)
+			);
+			$this->assertSame( 1, $this->run_exit, $case[0] . ' / ' . $have . ': ' . $out );
+			$this->assertStringContainsString( $fr_path . ' title: baseline "' . $case[2] . '", Polylang "' . $have . '"', $out, $case[0] . ' / ' . $have . ' stays counted.' );
+		}
+	}
+
+	/**
+	 * A translated term created for a baseline test.
+	 *
+	 * @param int    $source Source term ID.
+	 * @param string $name   Translated name.
+	 * @param string $slug   Translated slug.
+	 */
+	private function translated_term( int $source, string $name, string $slug ): int {
+		$term = get_term( $source );
+		$this->assertInstanceOf( \WP_Term::class, $term );
+		$created = self::factory()->term->create(
+			array(
+				'taxonomy' => $term->taxonomy,
+				'name'     => $name,
+				'slug'     => $slug,
+			)
+		);
+		$this->assertIsInt( $created );
+		pll_set_term_language( $created, 'fr' );
+		pll_save_term_translations(
+			array(
+				'en' => $source,
+				'fr' => $created,
+			)
+		);
+		return $created;
+	}
+
+	/**
+	 * A page with explicit head fields for a render closure.
+	 *
+	 * @param string                $lang        HTML language.
+	 * @param string                $title       Title.
+	 * @param string                $description Description.
+	 * @param string                $h1          H1.
+	 * @param string                $canonical   Canonical URL.
+	 * @param string                $robots      Robots value.
+	 * @param array<string, string> $hreflang    Language code => URL.
+	 */
+	private function page_html( string $lang, string $title, string $description, string $h1, string $canonical, string $robots, array $hreflang ): string {
+		$links = '';
+		foreach ( $hreflang as $code => $url ) {
+			$links .= '<link rel="alternate" hreflang="' . esc_attr( $code ) . '" href="' . esc_url( $url ) . '">';
+		}
+		return '<!doctype html><html lang="' . esc_attr( $lang ) . '"><head><title>' . esc_html( $title ) . '</title>'
+			. '<meta name="description" content="' . esc_attr( $description ) . '">'
+			. ( '' === $robots ? '' : '<meta name="robots" content="' . esc_attr( $robots ) . '">' )
+			. ( '' === $canonical ? '' : '<link rel="canonical" href="' . esc_url( $canonical ) . '">' )
+			. $links . '</head><body><h1>' . esc_html( $h1 ) . '</h1></body></html>';
 	}
 
 	/**
@@ -422,11 +930,24 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		);
 		$file  = $this->baseline( $pages, '' );
 
+		$grouped = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $grouped );
+		$this->assertStringContainsString( 'Staging environment noise: 1 canonical and 1 robots differences', $grouped );
+		$this->assertStringNotContainsString( '/company/ canonical: staging noindex suppresses the canonical', $grouped, 'Staging noise is grouped by default.' );
+		$this->assertStringNotContainsString( '/company/ robots: staging noindex:', $grouped );
+
 		$out = $this->tpi_cli(
 			'verify',
 			array(
 				'baseline'     => $file,
 				'content-only' => true,
+				'verbose'      => true,
 			)
 		);
 		$this->assertSame( 1, $this->run_exit, $out );

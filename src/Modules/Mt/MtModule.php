@@ -68,12 +68,14 @@ final class MtModule implements HasSettings {
 	/**
 	 * Default settings.
 	 *
-	 * @return array{provider: string, model: string}
+	 * @return array{provider: string, model: string, max_requests: int, cache: bool}
 	 */
 	public function default_settings(): array {
 		return array(
-			'provider' => 'google',
-			'model'    => 'gemini-2.5-flash',
+			'provider'     => 'google',
+			'model'        => 'gemini-2.5-flash',
+			'max_requests' => 100,
+			'cache'        => true,
 		);
 	}
 
@@ -90,18 +92,22 @@ final class MtModule implements HasSettings {
 	 * Sanitizes settings and stores a new key in the existing non-autoloaded secrets option.
 	 *
 	 * @param mixed $input Raw input.
-	 * @return array{provider: string, model: string}
+	 * @return array{provider: string, model: string, max_requests: int, cache: bool}
 	 */
 	public function sanitize_settings( mixed $input ): array {
-		$input    = is_array( $input ) ? $input : array();
-		$provider = isset( $input['provider'] ) && is_string( $input['provider'] ) && in_array( $input['provider'], array( 'google', 'gemini' ), true ) ? $input['provider'] : 'google';
-		$model    = isset( $input['model'] ) && is_string( $input['model'] ) ? preg_replace( '/[^a-z0-9.-]/i', '', trim( $input['model'] ) ) : '';
-		$model    = is_string( $model ) && '' !== $model ? $model : 'gemini-2.5-flash';
+		$input        = is_array( $input ) ? $input : array();
+		$provider     = isset( $input['provider'] ) && is_string( $input['provider'] ) && in_array( $input['provider'], array( 'google', 'gemini' ), true ) ? $input['provider'] : 'google';
+		$model        = isset( $input['model'] ) && is_string( $input['model'] ) ? preg_replace( '/[^a-z0-9.-]/i', '', trim( $input['model'] ) ) : '';
+		$model        = is_string( $model ) && '' !== $model ? $model : 'gemini-2.5-flash';
+		$max_requests = isset( $input['max_requests'] ) && is_numeric( $input['max_requests'] ) ? (int) $input['max_requests'] : 100;
+		$max_requests = max( 1, min( 1000, $max_requests ) );
+		$cache        = ! empty( $input['cache'] );
 
 		$secrets = get_option( Options::SECRETS_NAME );
 		$secrets = is_array( $secrets ) ? $secrets : array();
 		if ( ! empty( $input['remove_api_key'] ) ) {
 			unset( $secrets['mt'] );
+			delete_option( 'cfpll_mt_cache' );
 			if ( array() === $secrets ) {
 				delete_option( Options::SECRETS_NAME );
 			} else {
@@ -121,8 +127,10 @@ final class MtModule implements HasSettings {
 		}
 
 		return array(
-			'provider' => $provider,
-			'model'    => $model,
+			'provider'     => $provider,
+			'model'        => $model,
+			'max_requests' => $max_requests,
+			'cache'        => $cache,
 		);
 	}
 
@@ -196,6 +204,23 @@ final class MtModule implements HasSettings {
 					</td>
 				</tr>
 				<tr>
+					<th scope="row"><label for="cfpll-mt-max-requests"><?php esc_html_e( 'Maximum requests per run', 'companion-for-polylang' ); ?></label></th>
+					<td>
+						<input type="number" class="small-text" min="1" max="1000" step="1" id="cfpll-mt-max-requests" name="<?php echo esc_attr( $name_prefix . '[max_requests]' ); ?>" value="<?php echo esc_attr( (string) (int) ( $values['max_requests'] ?? 100 ) ); ?>" aria-describedby="cfpll-mt-max-requests-description" />
+						<p class="description" id="cfpll-mt-max-requests-description"><?php esc_html_e( 'The bulk action stops before making more provider requests than this. Cached translations do not count. Each selected post sends one request per missing language, for up to 10 posts.', 'companion-for-polylang' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Cached translations', 'companion-for-polylang' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="<?php echo esc_attr( $name_prefix . '[cache]' ); ?>" value="1" <?php checked( ! empty( $values['cache'] ) ); ?> />
+							<?php esc_html_e( 'Reuse translations for unchanged content instead of paying for the same request again', 'companion-for-polylang' ); ?>
+						</label>
+						<p class="description"><?php esc_html_e( 'The cache is kept in a non-autoloaded option on this site until the API key is removed, the plugin is uninstalled, or you turn this option off.', 'companion-for-polylang' ); ?></p>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><label for="cfpll-mt-key"><?php esc_html_e( 'API key', 'companion-for-polylang' ); ?></label></th>
 					<td>
 						<input type="password" class="regular-text" id="cfpll-mt-key" name="<?php echo esc_attr( $name_prefix . '[api_key]' ); ?>" value="" autocomplete="off" />
@@ -233,6 +258,29 @@ final class MtModule implements HasSettings {
 			</tbody>
 		</table>
 		<?php
+		$last = get_option( 'cfpll_mt_last_run' );
+		if ( is_array( $last ) ) :
+			?>
+			<p class="description">
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: provider, 2: requests, 3: characters, 4: cache hits, 5: created translations, 6: skipped, 7: capped translations, 8: date and time. */
+						__( 'Last run (%8$s) with %1$s: %2$d provider request(s), %3$d character(s) sent, %4$d cache hit(s), %5$d translation(s) created, %6$d post(s) skipped, %7$d translation(s) stopped by the cap.', 'companion-for-polylang' ),
+						(string) ( $last['provider'] ?? '' ),
+						(int) ( $last['requests'] ?? 0 ),
+						(int) ( $last['characters'] ?? 0 ),
+						(int) ( $last['cache_hits'] ?? 0 ),
+						(int) ( $last['created'] ?? 0 ),
+						(int) ( $last['skipped'] ?? 0 ),
+						(int) ( $last['capped'] ?? 0 ),
+						wp_date( (string) get_option( 'date_format' ) . ' ' . (string) get_option( 'time_format' ), (int) ( $last['time'] ?? 0 ) )
+					)
+				);
+				?>
+			</p>
+			<?php
+		endif;
 	}
 
 	/**
@@ -246,6 +294,7 @@ final class MtModule implements HasSettings {
 		add_action( 'load-edit.php', array( $this, 'on_load_edit' ) );
 		add_filter( 'removable_query_args', array( $action, 'removable_query_args' ) );
 		add_action( 'admin_notices', array( $action, 'admin_notices' ) );
+		add_action( 'admin_footer-edit.php', array( $action, 'estimate_script' ) );
 	}
 
 	/**
