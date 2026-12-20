@@ -9,6 +9,7 @@
 namespace CompanionForPolylang\Tests\Unit;
 
 use CompanionForPolylang\Modules\Tpi\Spawner;
+use CompanionForPolylang\Modules\Tpi\Worker;
 use CompanionForPolylang\Tests\Fixtures\TpImportFakes;
 use WP_UnitTestCase;
 
@@ -34,15 +35,19 @@ class SpawnerWorkersTest extends WP_UnitTestCase {
 	 */
 	public function test_persistent_worker_batches_by_base_and_falls_back_for_missing_pages(): void {
 		TpImportFakes::reset();
-		$calls  = array();
-		$worker = static function ( string $context_file, string $base, string $batch, string $log ) use ( &$calls ): mixed {
+		TpImportFakes::$render = static function (): string {
+			return '<html>fallback</html>';
+		};
+		$calls                 = array();
+		$worker                = static function ( string $context_file, string $base, string $batch, string $log ) use ( &$calls ): mixed {
 			$calls[] = array(
 				'context' => $context_file,
 				'base'    => $base,
 				'batch'   => $batch,
 				'log'     => $log,
 			);
-			$raw     = (string) file_get_contents( $batch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Internal temp batch.
+			file_put_contents( $log, 'worker failed' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test worker output.
+			$raw = (string) file_get_contents( $batch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Internal temp batch.
 			foreach ( (array) json_decode( $raw, true ) as $job ) {
 				if ( str_contains( (string) $job['url'], 'missing' ) ) {
 					continue;
@@ -69,7 +74,7 @@ class SpawnerWorkersTest extends WP_UnitTestCase {
 					if ( is_resource( $process ) ) {
 						fclose( $process ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Test process handle.
 					}
-					return 0;
+					return 1;
 				},
 				'terminate' => static function ( $process ): void {
 					unset( $process );
@@ -86,16 +91,39 @@ class SpawnerWorkersTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $out['fr:one']['status'] ?? null );
 		$this->assertSame( '<html>' . home_url( '/fr/one/' ) . '</html>', $out['fr:one']['html'] ?? null );
 		$this->assertSame( 200, $out['home:one']['status'] ?? null );
-		$this->assertNull( $out['fr:missing'], 'A page the worker did not return has no result.' );
+		$this->assertSame( '<html>fallback</html>', $out['fr:missing']['html'] ?? null, 'A missing page falls back to a sequential render.' );
 		$this->assertCount( 2, $calls, 'One worker batch per language base.' );
 		$this->assertEqualsCanonicalizing(
 			array( home_url( '/fr/' ), home_url( '/' ) ),
 			array_column( $calls, 'base' )
 		);
+		$lines = implode( "\n", TpImportFakes::$lines );
+		$this->assertStringContainsString( 'worker failed', $lines );
 		$this->assertStringContainsString(
 			'Persistent render worker did not return every page; falling back to sequential renders.',
-			implode( "\n", TpImportFakes::$lines )
+			$lines
 		);
+	}
+
+	/**
+	 * The worker entry point returns early without a readable batch file, and the real worker process
+	 * starter reports failure when no process can be opened.
+	 *
+	 * @spec TPI-55
+	 */
+	public function test_worker_entry_point_and_unavailable_process_start(): void {
+		TpImportFakes::reset();
+		$file = trailingslashit( get_temp_dir() ) . 'cfpll-worker-batch-' . wp_generate_password( 8, false ) . '.json';
+		file_put_contents( $file, '[]' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+		try {
+			Worker::run( array( $file ) );
+			$this->assertFileExists( $file, 'The worker entry point leaves its batch file alone when it stops early.' );
+			$method = new \ReflectionMethod( Spawner::class, 'start_worker_process' );
+			$out    = $method->invoke( null, '/path/pll-context.php', home_url( '/' ), $file, $file . '.log' );
+			$this->assertNull( $out, 'A worker process that cannot be opened returns null.' );
+		} finally {
+			unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
+		}
 	}
 
 	/**

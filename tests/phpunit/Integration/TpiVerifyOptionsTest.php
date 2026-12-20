@@ -117,6 +117,16 @@ class TpiVerifyOptionsTest extends WP_UnitTestCase {
 			);
 			$this->assertSame( 0, $this->run_exit, $baseline );
 			$this->assertStringContainsString( 'Render cache:', $baseline );
+
+			putenv( 'CFPLL_TPI_CPUS' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Exercise CPU detection.
+			$auto = $this->tpi_cli(
+				'verify',
+				array(
+					'ids'  => (string) $this->run_ids['about'],
+					'jobs' => 'auto',
+				)
+			);
+			$this->assertStringContainsString( 'translated URLs render the same.', $auto );
 		} finally {
 			if ( false === $previous ) {
 				putenv( 'CFPLL_TPI_CPUS' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Restore environment.
@@ -266,6 +276,49 @@ class TpiVerifyOptionsTest extends WP_UnitTestCase {
 			if ( is_dir( $target ) ) {
 				rmdir( $target ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
 			}
+		}
+	}
+
+	/**
+	 * A home URL with a subdirectory still resolves each language base for persistent workers.
+	 *
+	 * @spec TPI-55
+	 */
+	public function test_verify_worker_bases_strip_a_subdirectory_home(): void {
+		$fr = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_name'   => 'a-propos',
+				'post_title'  => 'À propos',
+				'post_status' => 'publish',
+			)
+		);
+		$this->assertIsInt( $fr );
+		pll_set_post_language( $fr, 'fr' );
+		pll_save_post_translations(
+			array(
+				'en' => $this->run_ids['about'],
+				'fr' => $fr,
+			)
+		);
+		$filter = static function ( $url, $path = '' ): string {
+			unset( $url );
+			$path = (string) $path;
+			return 'http://example.org/sub' . ( '' === $path ? '' : '/' . ltrim( $path, '/' ) );
+		};
+		add_filter( 'home_url', $filter, 10, 2 );
+		try {
+			$out = $this->tpi_cli(
+				'verify',
+				array(
+					'ids'     => (string) $this->run_ids['about'],
+					'jobs'    => '2',
+					'workers' => true,
+				)
+			);
+			$this->assertStringContainsString( 'Differences:', $out );
+		} finally {
+			remove_filter( 'home_url', $filter, 10 );
 		}
 	}
 

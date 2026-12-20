@@ -30,6 +30,8 @@ class HttpFetcherTest extends WP_UnitTestCase {
 		$port   = isset( $parts['port'] ) ? (int) $parts['port'] : ( 'https' === $scheme ? 443 : 80 );
 
 		$this->assertTrue( HttpFetcher::allowed( home_url( '/fr/about/?x=1' ), $origin ) );
+		$this->assertTrue( HttpFetcher::allowed( home_url( '/fr/about/?x=1' ) ), 'The default origin is the current site home.' );
+		$this->assertFalse( HttpFetcher::allowed( $scheme . '://other.example/fr/about/', $origin ), 'Another host on the same scheme is refused.' );
 		$this->assertFalse( HttpFetcher::allowed( 'https://example.com/fr/about/', $origin ) );
 		$this->assertFalse( HttpFetcher::allowed( ( 'https' === $scheme ? 'http' : 'https' ) . '://' . $host . '/fr/about/', $origin ) );
 		$this->assertFalse( HttpFetcher::allowed( $scheme . '://' . $host . ':' . ( $port + 1 ) . '/fr/about/', $origin ) );

@@ -310,4 +310,24 @@ namespace WP_CLI\Utils {
 			}
 		}
 	}
+
+	if ( ! function_exists( 'WP_CLI\Utils\proc_open_compat' ) ) {
+		/**
+		 * In-process stand-in for WP-CLI's process starter: tests that need a child use Spawner's test
+		 * runner instead, so a real start reports failure.
+		 *
+		 * @param string|string[]           $cmd            Command.
+		 * @param array<int, mixed>         $descriptorspec Descriptors.
+		 * @param array<int, resource>      $pipes          Pipes.
+		 * @param string|null               $cwd            Working directory.
+		 * @param array<string,string>|null $env       Environment.
+		 * @param array<string, mixed>|null $other_options Other options.
+		 * @return resource|false
+		 */
+		function proc_open_compat( $cmd, $descriptorspec, &$pipes, $cwd = null, $env = null, $other_options = null ) {
+			unset( $cmd, $descriptorspec, $cwd, $env, $other_options );
+			$pipes = array();
+			return false;
+		}
+	}
 }

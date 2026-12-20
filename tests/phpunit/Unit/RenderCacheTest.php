@@ -183,6 +183,53 @@ class RenderCacheTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Malformed cache entries miss, an unready cache ignores writes, and a failed atomic replace leaves
+	 * no temporary file behind.
+	 *
+	 * @spec TPI-20
+	 */
+	public function test_render_cache_handles_malformed_entries_and_write_failures(): void {
+		$job    = array(
+			'require' => '/path/pll-context.php',
+			'url'     => home_url( '/fr/page/' ),
+			'command' => array( 'cfpll-tpi-render', '{out}' ),
+		);
+		$result = array(
+			'status'   => 200,
+			'location' => '',
+			'html'     => '<html>ok</html>',
+		);
+		$cache  = new RenderCache( $this->dir, 60 );
+		$cache->put( $job, $result );
+		$files = (array) glob( $this->dir . '/render-*.json' );
+		$this->assertCount( 1, $files );
+		$file = (string) $files[0];
+
+		file_put_contents( $file, 'not json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+		$this->assertNull( ( new RenderCache( $this->dir, 60 ) )->get( $job ), 'Invalid JSON misses.' );
+
+		file_put_contents( $file, '{"result":{"status":"bad","location":"","html":""}}' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+		$this->assertNull( ( new RenderCache( $this->dir, 60 ) )->get( $job ), 'An entry with the wrong result shape misses.' );
+
+		unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test fixture.
+		wp_mkdir_p( $file );
+		$cache->put( $job, $result );
+		$this->assertSame( array(), (array) glob( $this->dir . '/render-*.json.tmp-*' ), 'A failed rename removes its temporary file.' );
+		rmdir( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+
+		if ( function_exists( 'symlink' ) ) {
+			$target = $this->dir . '-unready-target';
+			$link   = $this->dir . '-unready-link';
+			wp_mkdir_p( $target );
+			$this->assertTrue( symlink( $target, $link ) );
+			( new RenderCache( $link, 60 ) )->put( $job, $result );
+			$this->assertSame( array(), (array) glob( $target . '/*' ), 'An unready cache writes nothing.' );
+			unlink( $link ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
+			rmdir( $target ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+		}
+	}
+
+	/**
 	 * Changing a widget's stored content or its sidebar assignment invalidates cached renders.
 	 *
 	 * @spec TPI-20
