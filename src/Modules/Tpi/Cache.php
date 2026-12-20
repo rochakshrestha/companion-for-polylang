@@ -25,7 +25,9 @@ final class Cache {
 		'edit_post',
 		'transition_post_status',
 		'set_object_terms',
+		'create_term',
 		'created_term',
+		'edit_terms',
 		'edited_term',
 		'delete_term',
 		'deleted_post',
@@ -119,6 +121,6 @@ final class Cache {
 			$scope = ( new \ReflectionFunction( $callback ) )->getClosureScopeClass();
 			$name  = $scope ? $scope->getName() : '';
 		}
-		return '' !== $name && 1 === preg_match( '/litespeed|wp[_ -]?rocket|rocket_clean|w3tc|w3[ _-]?total|wp[_ -]?super[_ -]?cache|supercache|sg[_ -]?cache|sgoptimizer|autoptimize|breeze|flying[_ -]?press|nitropack|hummingbird|swift[_ -]?performance|wp[_ -]?fastest[_ -]?cache|wpfc|cache[_ -]?enabler/i', $name );
+		return '' !== $name && 1 === preg_match( '/litespeed|gt[_ -]?performance|wp[_ -]?rocket|rocket_clean|w3tc|w3[ _-]?total|wp[_ -]?super[_ -]?cache|supercache|sg[_ -]?cache|sgoptimizer|autoptimize|breeze|flying[_ -]?press|nitropack|hummingbird|swift[_ -]?performance|wp[_ -]?fastest[_ -]?cache|wpfc|cache[_ -]?enabler/i', $name );
 	}
 }

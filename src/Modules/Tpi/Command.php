@@ -820,13 +820,13 @@ final class Command {
 		$base          = isset( $assoc['base'] ) && is_string( $assoc['base'] ) ? $assoc['base'] : home_url();
 		$limit         = isset( $assoc['limit'] ) && is_numeric( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 500;
 		$host          = (string) wp_parse_url( $base, PHP_URL_HOST );
-		$taxonomy_urls = ! empty( $assoc['taxonomies'] ) ? $this->taxonomy_urls() : array();
+		$taxonomy_urls = ! empty( $assoc['taxonomies'] ) ? $this->taxonomy_urls( $base ) : array();
 		$taxonomy_set  = array_fill_keys( $taxonomy_urls, true );
 
 		$kept = array();
 		$seen = array();
 		$skip = array();
-		foreach ( array_merge( $this->snapshot_urls( $assoc ), $taxonomy_urls ) as $url ) {
+		foreach ( array_merge( $taxonomy_urls, $this->snapshot_urls( $assoc ) ) as $url ) {
 			$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
 			if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || wp_parse_url( $url, PHP_URL_HOST ) !== $host ) {
 				$skip[] = $url;
@@ -915,11 +915,17 @@ final class Command {
 
 	/**
 	 * Translated public taxonomy archive URLs for `snapshot --taxonomies` (TPI-53): every term in every
-	 * Polylang language of each translated public taxonomy.
+	 * Polylang language of each translated public taxonomy, rewritten to the `--base` origin so a
+	 * production snapshot taken from staging keeps its taxonomy URLs on the production host.
 	 *
+	 * @param string $base Base URL whose scheme and host the URLs use.
 	 * @return list<string>
 	 */
-	private function taxonomy_urls(): array {
+	private function taxonomy_urls( string $base ): array {
+		$origin = self::origin( $base );
+		if ( '' === $origin ) {
+			$origin = self::origin( home_url() );
+		}
 		$taxonomies = array_values(
 			array_filter(
 				get_taxonomies( array( 'public' => true ) ),
@@ -943,10 +949,44 @@ final class Command {
 			}
 			$link = get_term_link( $term );
 			if ( is_string( $link ) && '' !== $link ) {
-				$urls[] = $link;
+				$urls[] = self::replace_origin( $link, $origin );
 			}
 		}
 		return array_values( array_unique( $urls ) );
+	}
+
+	/**
+	 * `scheme://host[:port]` of a URL, or ''.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function origin( string $url ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? 'https' ) );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) ) {
+			return '';
+		}
+		return $scheme . '://' . strtolower( (string) $parts['host'] ) . ( empty( $parts['port'] ) ? '' : ':' . (int) $parts['port'] );
+	}
+
+	/**
+	 * The same URL with its scheme, host and port replaced by an origin.
+	 *
+	 * @param string $url    URL.
+	 * @param string $origin `scheme://host[:port]`.
+	 */
+	private static function replace_origin( string $url, string $origin ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || '' === $origin ) {
+			return $url;
+		}
+		$path  = (string) ( $parts['path'] ?? '/' );
+		$query = isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . $parts['query'] : '';
+		$hash  = isset( $parts['fragment'] ) && '' !== $parts['fragment'] ? '#' . $parts['fragment'] : '';
+		return $origin . ( '' === $path ? '/' : $path ) . $query . $hash;
 	}
 
 	/**

@@ -241,9 +241,20 @@ final class Verifier {
 				if ( isset( $pair['term'] ) && 301 === (int) $tp['status'] && 200 === (int) $pll['status'] ) {
 					$location = trim( (string) ( $tp['location'] ?? '' ) );
 					$term     = get_term( (int) $pair['source'] );
-					$source   = $term instanceof \WP_Term ? get_term_link( $term ) : '';
-					if ( '' !== $location && is_string( $source ) && self::same_url( $location, $source ) ) {
-						continue;
+					if ( '' !== $location && $term instanceof \WP_Term ) {
+						$source_paths = array();
+						$source       = get_term_link( $term );
+						if ( is_string( $source ) ) {
+							$source_paths[] = self::path_key( $source );
+						}
+						$source_paths[] = self::path_key( $this->plan->tp_term_path( $term, $this->plan->default ) );
+						$locale         = (string) $pair['locale'];
+						if ( '' !== $locale ) {
+							$source_paths[] = self::path_key( $this->plan->tp_term_path( $term, $locale, true ) );
+						}
+						if ( in_array( self::path_key( $location ), array_unique( $source_paths ), true ) ) {
+							continue;
+						}
 					}
 				}
 				$lines[] = sprintf( '%s status: TranslatePress %d, Polylang %d', $path, (int) $tp['status'], (int) $pll['status'] );
@@ -867,7 +878,7 @@ final class Verifier {
 			return false;
 		}
 		$location = trim( (string) ( $render['location'] ?? '' ) );
-		return '' !== $location && self::same_url( $location, $address );
+		return '' !== $location && ( self::same_url( $location, $address ) || self::path_key( $location ) === self::path_key( $address ) );
 	}
 
 	/**

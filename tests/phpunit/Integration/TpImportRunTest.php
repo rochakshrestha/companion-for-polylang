@@ -536,12 +536,16 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 */
 	public function test_skip_cache_purge_suspends_per_object_purges_and_purges_once(): void {
 		$probe   = new \CompanionForPolylang\Tests\Fixtures\LiteSpeed_Cache_Probe();
+		$gt      = new \CompanionForPolylang\Tests\Fixtures\GTPerformanceProbe();
 		$purges  = 0;
 		$trigger = static function () use ( &$purges ): void {
 			++$purges;
 		};
 		add_action( 'save_post', array( $probe, 'purge' ) );
+		add_action( 'create_term', array( $probe, 'purge' ) );
 		add_action( 'created_term', array( $probe, 'purge' ) );
+		add_action( 'edit_terms', array( $gt, 'purge' ) );
+		add_action( 'edited_term', array( $gt, 'purge' ) );
 		add_action( 'cfpll_tpi_purge_cache', $trigger );
 		try {
 			$out = $this->tpi_cli(
@@ -552,13 +556,15 @@ class TpImportRunTest extends WP_UnitTestCase {
 				)
 			);
 			$this->assertSame( 0, $this->run_exit, $out );
-			$this->assertSame( 0, $probe->count, 'Per-object purges were suspended.' );
+			$this->assertSame( 0, $probe->count, 'LiteSpeed per-object purges were suspended, including create_term.' );
+			$this->assertSame( 0, $gt->count, 'GT Performance per-object purges were suspended, including edit_terms.' );
 			$this->assertSame( 1, $purges, 'One final purge ran.' );
 			$this->assertStringContainsString( 'Cache purged once after the import.', $out );
 
 			$out = $this->tpi_cli( 'run', array( 'ids' => (string) $this->run_ids['story'] ) );
 			$this->assertSame( 0, $this->run_exit, $out );
-			$this->assertGreaterThan( 0, $probe->count, 'Control: without the flag the cache callback runs.' );
+			$this->assertGreaterThan( 0, $probe->count, 'Control: without the flag the LiteSpeed callbacks run.' );
+			$this->assertGreaterThan( 0, $gt->count, 'Control: without the flag the GT Performance callbacks run.' );
 			$this->assertStringContainsString(
 				'Cache purged once',
 				$this->tpi_cli(
@@ -571,7 +577,10 @@ class TpImportRunTest extends WP_UnitTestCase {
 			);
 		} finally {
 			remove_action( 'save_post', array( $probe, 'purge' ) );
+			remove_action( 'create_term', array( $probe, 'purge' ) );
 			remove_action( 'created_term', array( $probe, 'purge' ) );
+			remove_action( 'edit_terms', array( $gt, 'purge' ) );
+			remove_action( 'edited_term', array( $gt, 'purge' ) );
 			remove_action( 'cfpll_tpi_purge_cache', $trigger );
 		}
 	}
@@ -584,25 +593,34 @@ class TpImportRunTest extends WP_UnitTestCase {
 	 */
 	public function test_cache_suspend_detaches_all_callback_shapes_and_restores(): void {
 		$probe   = new \CompanionForPolylang\Tests\Fixtures\LiteSpeed_Cache_Probe();
+		$gt      = new \CompanionForPolylang\Tests\Fixtures\GTPerformanceProbe();
 		$closure = $probe->closure();
 		$string  = 'CompanionForPolylang\\Tests\\Fixtures\\litespeed_cache_probe_purge';
 		add_action( 'clean_post_cache', array( $probe, 'purge' ) );
+		add_action( 'create_term', array( $probe, 'purge' ) );
 		add_action( 'clean_term_cache', $closure );
+		add_action( 'edit_terms', array( $gt, 'purge' ) );
 		add_action( 'profile_update', $string );
 		try {
 			Cache::suspend();
 			Cache::suspend();
 			$this->assertFalse( has_action( 'clean_post_cache', array( $probe, 'purge' ) ) );
+			$this->assertFalse( has_action( 'create_term', array( $probe, 'purge' ) ) );
 			$this->assertFalse( has_action( 'clean_term_cache', $closure ) );
+			$this->assertFalse( has_action( 'edit_terms', array( $gt, 'purge' ) ) );
 			$this->assertFalse( has_action( 'profile_update', $string ) );
 			Cache::restore();
 			$this->assertSame( 10, has_action( 'clean_post_cache', array( $probe, 'purge' ) ) );
+			$this->assertSame( 10, has_action( 'create_term', array( $probe, 'purge' ) ) );
 			$this->assertSame( 10, has_action( 'clean_term_cache', $closure ) );
+			$this->assertSame( 10, has_action( 'edit_terms', array( $gt, 'purge' ) ) );
 			$this->assertSame( 10, has_action( 'profile_update', $string ) );
 		} finally {
 			Cache::restore();
 			remove_action( 'clean_post_cache', array( $probe, 'purge' ) );
+			remove_action( 'create_term', array( $probe, 'purge' ) );
 			remove_action( 'clean_term_cache', $closure );
+			remove_action( 'edit_terms', array( $gt, 'purge' ) );
 			remove_action( 'profile_update', $string );
 		}
 	}

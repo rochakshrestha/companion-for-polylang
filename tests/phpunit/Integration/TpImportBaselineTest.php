@@ -254,6 +254,78 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `snapshot --base=<production> --taxonomies` rewrites taxonomy archive URLs from the staging site
+	 * to the production origin instead of skipping them as another host.
+	 *
+	 * @spec TPI-53
+	 * @group seo
+	 */
+	public function test_snapshot_taxonomies_use_the_base_origin_cross_host(): void {
+		$fr = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'Matières',
+				'slug'     => 'matieres',
+			)
+		);
+		pll_set_term_language( $fr, 'fr' );
+		$home  = untrailingslashit( home_url() );
+		$prod  = 'https://production.example';
+		$terms = array();
+		foreach ( get_taxonomies( array( 'public' => true ) ) as $taxonomy ) {
+			if ( ! pll_is_translated_taxonomy( $taxonomy ) ) {
+				continue;
+			}
+			$found = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'lang'       => '',
+				)
+			);
+			foreach ( is_array( $found ) ? $found : array() as $term ) {
+				if ( $term instanceof \WP_Term ) {
+					$terms[] = $term;
+				}
+			}
+		}
+		$this->assertNotSame( array(), $terms );
+		$answers = array();
+		foreach ( $terms as $term ) {
+			$link = get_term_link( $term );
+			$this->assertIsString( $link );
+			$path            = substr( $link, strlen( $home ) );
+			$url             = $prod . $path;
+			$answers[ $url ] = array( 'html' => $this->html( $term->name, '', $url ) );
+		}
+		$fr_link = get_term_link( $fr );
+		$this->assertIsString( $fr_link );
+		$fr_prod = $prod . substr( $fr_link, strlen( $home ) );
+		$this->assertArrayHasKey( $fr_prod, $answers );
+
+		$this->fake_http( $answers );
+		$file = get_temp_dir() . 'cfpll-baseline-taxonomies-cross-host.json';
+		$out  = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file'       => $file,
+				'urls'       => $this->temp_file( 'empty-tax-urls.txt', '' ),
+				'base'       => $prod,
+				'taxonomies' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertSame( $prod, $data['home'] );
+		$this->assertContains( $fr_prod, array_column( $data['pages'], 'url' ) );
+		foreach ( array_column( $data['pages'], 'url' ) as $url ) {
+			$this->assertStringStartsWith( $prod . '/', $url, 'No staging-host taxonomy URLs are generated.' );
+		}
+		$this->assertEqualsCanonicalizing( array_keys( $answers ), $this->fetched, 'Every taxonomy URL is fetched once on the production host.' );
+		$this->assertStringContainsString( 'URLs by type: taxonomy archives: ' . count( $answers ), $out );
+	}
+
+	/**
 	 * A baseline built from the current Polylang site gives no difference and renders every entry
 	 * in-process, never in the TranslatePress context; a baseline with another title is a difference.
 	 *

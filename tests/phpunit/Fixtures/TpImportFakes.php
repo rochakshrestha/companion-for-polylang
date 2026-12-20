@@ -60,6 +60,29 @@ namespace CompanionForPolylang\Tests\Fixtures {
 	}
 
 	/**
+	 * A stand-in for GT Performance's page-cache purge callbacks.
+	 */
+	final class GTPerformanceProbe {
+
+		/**
+		 * Calls seen.
+		 *
+		 * @var int
+		 */
+		public int $count = 0;
+
+		/**
+		 * Purge hook.
+		 *
+		 * @param mixed ...$args Hook arguments.
+		 */
+		public function purge( ...$args ): void {
+			unset( $args );
+			++$this->count;
+		}
+	}
+
+	/**
 	 * A string cache callback for the suspend/restore test.
 	 *
 	 * @param mixed ...$args Hook arguments.

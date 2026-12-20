@@ -343,6 +343,36 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * TranslatePress redirecting a translated term archive to its source archive in the same language
+	 * is a known term-archive behavior and not a Polylang status difference.
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 */
+	public function test_term_archive_translatepress_source_redirect_is_no_difference(): void {
+		$fr = $this->term_translation( $this->run_ids['raw'], 'matieres' );
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres' );
+		$path                  = $this->term_path( $fr );
+		TpImportFakes::$render = static function ( string $context, string $url ) {
+			if ( str_contains( $url, '/category/matieres/' ) ) {
+				if ( 'tp' === $context ) {
+					return array(
+						'status'   => 301,
+						'location' => home_url( '/fr/category/raw-materials/' ),
+						'html'     => '',
+					);
+				}
+				return self::html( 'Matières', 'Text' );
+			}
+			return self::html( 'Page', 'Text' );
+		};
+
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringNotContainsString( $path . ' status:', $out );
+	}
+
+	/**
 	 * The translated pagination word of a term archive is requested under Polylang; a 301 to the
 	 * Polylang address is no difference, a 404 is a status difference.
 	 *
