@@ -88,6 +88,50 @@ class RenderCacheTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Changing a widget's stored content or its sidebar assignment invalidates cached renders.
+	 *
+	 * @spec TPI-20
+	 */
+	public function test_render_cache_invalidates_when_widget_content_changes(): void {
+		$job    = array(
+			'require' => '/path/pll-context.php',
+			'url'     => home_url( '/fr/page/' ),
+			'command' => array( 'cfpll-tpi-render', '{out}' ),
+		);
+		$result = array(
+			'status'   => 200,
+			'location' => '',
+			'html'     => '<html><title>Bonjour</title></html>',
+		);
+		update_option(
+			'widget_text',
+			array(
+				2 => array(
+					'title' => 'First',
+					'text'  => 'Hello',
+				),
+			),
+			false
+		);
+		$cache = new RenderCache( $this->dir, 60 );
+		$cache->put( $job, $result );
+		$this->assertSame( $result, ( new RenderCache( $this->dir, 60 ) )->get( $job ) );
+
+		update_option(
+			'widget_text',
+			array(
+				2 => array(
+					'title' => 'Second',
+					'text'  => 'Changed',
+				),
+			),
+			false
+		);
+		$this->assertNull( ( new RenderCache( $this->dir, 60 ) )->get( $job ), 'A changed widget instance changes the fingerprint.' );
+		delete_option( 'widget_text' );
+	}
+
+	/**
 	 * Expired entries are pruned when a new entry is written, and a symlink cache directory is refused.
 	 *
 	 * @spec TPI-20

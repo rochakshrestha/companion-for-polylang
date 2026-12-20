@@ -101,7 +101,8 @@ final class RenderCache {
 	 * The default cache directory for this site.
 	 */
 	public static function default_dir(): string {
-		$key = substr( md5( home_url() . '|' . ABSPATH ), 0, 12 );
+		$uid = function_exists( 'posix_geteuid' ) ? (string) posix_geteuid() : '0';
+		$key = substr( md5( home_url() . '|' . ABSPATH . '|' . $uid ), 0, 12 );
 		return trailingslashit( get_temp_dir() ) . 'cfpll-tpi-renders-' . $key;
 	}
 
@@ -256,7 +257,7 @@ final class RenderCache {
 			'stylesheet'          => get_option( 'stylesheet' ),
 			'template'            => get_option( 'template' ),
 			'theme_mods'          => function_exists( 'get_theme_mods' ) ? get_theme_mods() : null,
-			'widgets'             => get_option( 'sidebars_widgets' ),
+			'widgets'             => self::widgets_digest(),
 			'front'               => array( get_option( 'show_on_front' ), get_option( 'page_on_front' ), get_option( 'page_for_posts' ) ),
 			'permalink_structure' => get_option( 'permalink_structure' ),
 			'taxonomy_bases'      => array( get_option( 'category_base' ), get_option( 'tag_base' ) ),
@@ -296,6 +297,26 @@ final class RenderCache {
 			$out[ $field ] = is_array( $row ) && isset( $row[ $field ] ) && is_scalar( $row[ $field ] ) ? (string) $row[ $field ] : '';
 		}
 		return $out;
+	}
+
+	/**
+	 * Digest of sidebar assignments and every widget instance option (`widget_text`, `widget_block`,
+	 * ...), so widget content changes invalidate cached renders, not only widget placement.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function widgets_digest(): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cache fingerprint state read.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(*) AS n, COALESCE(SUM(CRC32(CONCAT_WS('|', option_name, option_value))), 0) AS h FROM {$wpdb->options} WHERE option_name = %s OR option_name LIKE %s",
+				'sidebars_widgets',
+				$wpdb->esc_like( 'widget_' ) . '%'
+			),
+			ARRAY_A
+		);
+		return self::digest_row( $row, array( 'n', 'h' ) );
 	}
 
 	/**

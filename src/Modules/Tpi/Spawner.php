@@ -592,11 +592,23 @@ final class Spawner {
 	private static function opcache_dir(): string {
 		$uid = function_exists( 'posix_geteuid' ) ? (string) posix_geteuid() : '0';
 		$dir = trailingslashit( get_temp_dir() ) . 'cfpll-tpi-opcache-' . substr( md5( ABSPATH . '|' . $uid ), 0, 12 );
+		if ( is_link( $dir ) ) {
+			return '';
+		}
 		if ( ! is_dir( $dir ) ) {
 			wp_mkdir_p( $dir );
 			@chmod( $dir, 0700 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Private cache directory.
 		}
-		return is_dir( $dir ) && wp_is_writable( $dir ) ? $dir : '';
+		if ( is_link( $dir ) || ! is_dir( $dir ) ) {
+			return '';
+		}
+		if ( function_exists( 'posix_geteuid' ) ) {
+			$owner = @fileowner( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Ownership check for a shared temp directory.
+			if ( is_int( $owner ) && posix_geteuid() !== $owner ) {
+				return '';
+			}
+		}
+		return wp_is_writable( $dir ) ? $dir : '';
 	}
 
 	/**
