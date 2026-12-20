@@ -35,6 +35,13 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	private array $requested = array();
 
 	/**
+	 * Arguments passed to the HTTP API by snapshot.
+	 *
+	 * @var list<array<string, mixed>>
+	 */
+	private array $http_args = array();
+
+	/**
 	 * Creates TranslatePress's slug tables.
 	 */
 	public static function set_up_before_class(): void {
@@ -58,6 +65,7 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		$this->tpi_run_set_up();
 		TpImportFakes::$child_only = true;
 		$this->fetched             = array();
+		$this->http_args           = array();
 		$this->requested           = array(
 			'pll' => array(),
 			'tp'  => array(),
@@ -372,6 +380,166 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `snapshot --taxonomies` builds production taxonomy URLs from TranslatePress's slug tables before
+	 * the import, so translated archive URLs are included even when the staging site has no translated
+	 * terms yet (issue #272).
+	 *
+	 * @spec TPI-53
+	 * @group seo
+	 */
+	public function test_snapshot_taxonomies_use_translatepress_slugs_before_import(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$this->tpi_slug( 'taxonomy', 'category', 'fr_FR', 'categorie' );
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
+		$this->tpi_slug( 'other', 'wool', 'fr_FR', 'laine' );
+		$home   = untrailingslashit( home_url() );
+		$prod   = 'https://production.example';
+		$plugin = new \CompanionForPolylang\Plugin();
+		$plan   = new \CompanionForPolylang\Modules\Tpi\Plan(
+			$plugin->adapter(),
+			array(
+				'post_type' => '_none_',
+				'meta'      => false,
+			)
+		);
+		$urls   = array();
+		foreach ( $plan->terms as $term_id ) {
+			$term = get_term( $term_id );
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			foreach ( array_merge( array( $plan->default ), array_keys( $plan->locales ) ) as $locale ) {
+				$link = $plan->tp_term_path( $term, (string) $locale );
+				if ( is_string( $link ) && str_starts_with( $link, $home ) ) {
+					$urls[] = $prod . substr( $link, strlen( $home ) );
+				}
+			}
+		}
+		$urls = array_values( array_unique( $urls ) );
+		$this->assertContains( $prod . '/fr/categorie/materials/matieres-premieres/', $urls, 'Fixture: TranslatePress has the translated category archive.' );
+		$answers = array();
+		foreach ( $urls as $url ) {
+			$answers[ $url ] = array( 'html' => $this->html( 'Archive', '', $url ) );
+		}
+		$this->fake_http( $answers );
+		$file = get_temp_dir() . 'cfpll-baseline-tp-taxonomies.json';
+		$out  = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file'       => $file,
+				'urls'       => $this->temp_file( 'empty-tp-tax-urls.txt', '' ),
+				'base'       => $prod,
+				'taxonomies' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertContains( $prod . '/fr/categorie/materials/matieres-premieres/', array_column( $data['pages'], 'url' ) );
+		$this->assertContains( $prod . '/fr/tag/laine/', array_column( $data['pages'], 'url' ) );
+		foreach ( array_column( $data['pages'], 'url' ) as $url ) {
+			$this->assertStringStartsWith( $prod . '/', $url );
+		}
+	}
+
+	/**
+	 * `snapshot --taxonomies` also follows same-host hreflang targets found on fetched pages.
+	 *
+	 * @spec TPI-53
+	 * @group seo
+	 */
+	public function test_snapshot_taxonomies_adds_hreflang_targets(): void {
+		$source  = home_url( '/source-page/' );
+		$target  = home_url( '/fr/target-page/' );
+		$answers = array(
+			$source => array(
+				'html' => $this->html(
+					'Source',
+					'',
+					$source,
+					'',
+					array(
+						'en' => '',
+						'de' => 'https://other.test/x/',
+						'fr' => $target,
+						'ne' => $target,
+					)
+				),
+			),
+			$target => array( 'html' => $this->html( 'Cible', '', $target ) ),
+		);
+		foreach ( get_taxonomies( array( 'public' => true ) ) as $taxonomy ) {
+			if ( ! pll_is_translated_taxonomy( $taxonomy ) ) {
+				continue;
+			}
+			$terms = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'lang'       => '',
+				)
+			);
+			foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+				if ( $term instanceof \WP_Term ) {
+					$link = get_term_link( $term );
+					if ( is_string( $link ) ) {
+						$answers[ $link ] = array( 'html' => $this->html( $term->name, '', $link ) );
+					}
+				}
+			}
+		}
+		$this->fake_http( $answers );
+		$file = get_temp_dir() . 'cfpll-baseline-hreflang-taxonomies.json';
+		$out  = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file'       => $file,
+				'urls'       => $this->temp_file( 'source-page-urls.txt', $source . "\n" . $target . "\n" ),
+				'taxonomies' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertContains( $target, array_column( $data['pages'], 'url' ), 'The page hreflang target is in the baseline.' );
+		$this->assertContains( $target, $this->fetched, 'The hreflang target is fetched once.' );
+		$this->assertStringContainsString( 'https://other.test/x/', $out, 'An other-host hreflang target is skipped and reported.' );
+	}
+
+	/**
+	 * `snapshot` keeps a 301/302 status and its Location header instead of following the redirect.
+	 *
+	 * @spec TPI-53
+	 * @group seo
+	 */
+	public function test_snapshot_preserves_redirect_status_and_location(): void {
+		$old = home_url( '/de/event/' );
+		$new = home_url( '/de/ereignis/' );
+		$this->fake_http(
+			array(
+				$old => array(
+					'status'   => 301,
+					'location' => $new,
+					'body'     => '',
+				),
+			)
+		);
+		$file = get_temp_dir() . 'cfpll-baseline-redirect.json';
+		$out  = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file' => $file,
+				'urls' => $this->temp_file( 'redirect-urls.txt', $old . "\n" ),
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertSame( 301, $data['pages'][0]['status'] );
+		$this->assertSame( $new, $data['pages'][0]['location'] );
+		$this->assertSame( 0, (int) ( $this->http_args[0]['redirection'] ?? -1 ), 'Redirects are not followed.' );
+	}
+
+	/**
 	 * A baseline built from the current Polylang site gives no difference and renders every entry
 	 * in-process, never in the TranslatePress context; a baseline with another title is a difference.
 	 *
@@ -637,20 +805,23 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 					'robots'      => 'follow, noindex',
 					'hreflang'    => array(
 						'en' => $prod . $wool_source_path,
-						'fr' => $prod . '/fr/tag/old-wolle/',
+						'fr' => $prod . $wool_fr_path,
 					),
 				)
 			),
 			$this->page_entry(
 				$prod . $training_fr_path,
 				array(
-					'lang'        => 'en-US',
+					'lang'        => 'fr-FR',
 					'title'       => 'Training Archives » Rochak Handknit',
-					'description' => 'Source training description.',
-					'h1'          => 'Training',
-					'canonical'   => $prod . $training_src_path,
+					'description' => 'Description de formation.',
+					'h1'          => 'Formation',
+					'canonical'   => $prod . $training_fr_path,
 					'robots'      => 'follow, noindex',
-					'hreflang'    => array(),
+					'hreflang'    => array(
+						'en' => $prod . $training_src_path,
+						'fr' => $prod . $training_fr_path,
+					),
 				)
 			),
 		);
@@ -700,8 +871,37 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->run_exit, $out );
 		$this->assertStringContainsString( 'Content differences (0)', $out );
 		$this->assertStringContainsString( 'Expected term-archive differences (not counted)', $out );
-		$this->assertStringContainsString( 'baseline captured the source term archive', $out );
+		$this->assertStringContainsString( 'translated term name', $out );
 		$this->assertStringContainsString( 'Staging environment noise:', $out );
+
+		$changed = $this->baseline(
+			array(
+				$this->page_entry(
+					$prod . $wool_fr_path,
+					array(
+						'title'       => 'Wolle Archives » Rochak Handknit',
+						'description' => '',
+						'h1'          => 'Tag: Wolle',
+						'canonical'   => $prod . $wool_fr_path,
+						'robots'      => 'nofollow, noindex',
+						'hreflang'    => array(
+							'en' => $prod . $wool_source_path,
+							'fr' => $prod . '/fr/tag/old-wolle/',
+						),
+					)
+				),
+			),
+			$prod
+		);
+		$out     = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $changed,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( $wool_fr_path . ' hreflang: baseline', $out, 'A term-archive hreflang URL change is a content difference.' );
 
 		$bad = $this->baseline(
 			array(
@@ -798,6 +998,120 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Baseline verify counts a hreflang target that returns 301 or 404 on staging, and a baseline 301
+	 * term archive that Polylang serves as 200 (issue #272).
+	 *
+	 * @spec TPI-54
+	 * @spec TPI-55
+	 * @group seo
+	 */
+	public function test_verify_baseline_counts_broken_hreflang_and_taxonomy_targets(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		add_permastruct( 'category', 'category/%category%' );
+		add_permastruct( 'post_tag', 'tag/%post_tag%' );
+		$home   = untrailingslashit( home_url() );
+		$prod   = 'https://prod.test';
+		$source = $this->run_ids['wool'];
+		$fr     = $this->translated_term( $source, 'Wolle', 'wolle' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'wolle' );
+		$source_link = get_term_link( $source );
+		$fr_link     = get_term_link( $fr );
+		$this->assertIsString( $source_link );
+		$this->assertIsString( $fr_link );
+		$fr_path               = (string) wp_parse_url( $fr_link, PHP_URL_PATH );
+		$old_path              = '/fr/tag/old-wolle/';
+		$bad_path              = '/fr/tag/missing/';
+		$missing               = array(
+			$old_path => array(
+				'status'   => 301,
+				'location' => $home . $fr_path,
+				'html'     => '',
+			),
+			$bad_path => array(
+				'status' => 404,
+				'html'   => $this->html( 'Missing', '', '' ),
+			),
+		);
+		$file                  = $this->baseline(
+			array(
+				$this->page_entry(
+					$prod . $fr_path,
+					array(
+						'title'       => 'Wolle Archives » Rochak Handknit',
+						'description' => '',
+						'h1'          => 'Tag: Wolle',
+						'canonical'   => $prod . $fr_path,
+						'robots'      => '',
+						'hreflang'    => array(
+							'en' => $prod . (string) wp_parse_url( $source_link, PHP_URL_PATH ),
+							'fr' => $prod . $fr_path,
+							'de' => $prod . $old_path,
+							'ne' => $prod . $bad_path,
+						),
+					)
+				),
+			),
+			$prod
+		);
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $home, $fr_path, $source_link, $missing ) {
+			unset( $context );
+			$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+			if ( isset( $missing[ $path ] ) ) {
+				return $missing[ $path ];
+			}
+			if ( $path === $fr_path ) {
+				return $this->page_html(
+					'fr-FR',
+					'Wolle Archives » Rochak Handknit',
+					'',
+					'Tag: Wolle',
+					$home . $fr_path,
+					'',
+					array(
+						'en' => $home . (string) wp_parse_url( $source_link, PHP_URL_PATH ),
+						'fr' => $home . $fr_path,
+						'de' => $home . '/fr/tag/old-wolle/',
+						'ne' => $home . '/fr/tag/missing/',
+					)
+				);
+			}
+			return $this->html( 'Page', 'Text', $url );
+		};
+		$out                   = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( $old_path . ' hreflang target status: 301', $out );
+		$this->assertStringContainsString( $bad_path . ' hreflang target status: 404', $out );
+
+		$redirect_baseline = $this->baseline(
+			array(
+				$this->page_entry(
+					$prod . $fr_path,
+					array(
+						'status'   => 301,
+						'location' => $prod . '/fr/elsewhere/',
+					)
+				),
+			),
+			$prod
+		);
+		$out               = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $redirect_baseline,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( $fr_path . ' status: baseline 301, Polylang 200', $out );
+	}
+
+	/**
 	 * A translated term created for a baseline test.
 	 *
 	 * @param int    $source Source term ID.
@@ -846,6 +1160,59 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 			. ( '' === $robots ? '' : '<meta name="robots" content="' . esc_attr( $robots ) . '">' )
 			. ( '' === $canonical ? '' : '<link rel="canonical" href="' . esc_url( $canonical ) . '">' )
 			. $links . '</head><body><h1>' . esc_html( $h1 ) . '</h1></body></html>';
+	}
+
+	/**
+	 * Baseline verify compares a 3xx redirect location and accepts relative hreflang targets, while
+	 * checking the relative target for a 200 response.
+	 *
+	 * @spec TPI-54
+	 * @spec TPI-55
+	 */
+	public function test_verify_baseline_compares_redirect_location_and_relative_hreflang(): void {
+		$home                  = untrailingslashit( home_url() );
+		$prod                  = 'https://prod.test';
+		$file                  = $this->baseline(
+			array(
+				$this->page_entry(
+					$prod . '/fr/redirected/',
+					array(
+						'status'   => 301,
+						'location' => $prod . '/fr/expected/',
+						'hreflang' => array(
+							'en' => '',
+							'fr' => '/fr/relative-target/',
+						),
+					)
+				),
+			),
+			$prod
+		);
+		TpImportFakes::$render = function ( string $context, string $url ) use ( $home ) {
+			unset( $context );
+			$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+			if ( '/fr/redirected/' === $path ) {
+				return array(
+					'status'   => 301,
+					'location' => $home . '/fr/other/',
+					'html'     => '',
+				);
+			}
+			if ( '/fr/relative-target/' === $path ) {
+				return $this->html( 'Target', '', $home . '/fr/relative-target/' );
+			}
+			return $this->html( 'Page', 'Text', $url );
+		};
+		$out                   = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( '/fr/redirected/ location: baseline "' . $prod . '/fr/expected/", Polylang "' . $home . '/fr/other/"', $out );
+		$this->assertStringNotContainsString( '/fr/relative-target/ hreflang target render:', $out );
 	}
 
 	/**
@@ -1034,21 +1401,26 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	/**
 	 * Answers the HTTP API from a map, recording each requested URL.
 	 *
-	 * @param array<string, array{status?: int, html?: string, body?: string}> $answers URL => answer.
+	 * @param array<string, array{status?: int, html?: string, body?: string, location?: string, headers?: array<string, string>}> $answers URL => answer.
 	 */
 	private function fake_http( array $answers ): void {
-		$this->fetched = array();
+		$this->fetched   = array();
+		$this->http_args = array();
 		add_filter(
 			'pre_http_request',
 			function ( $pre, $args, $url ) use ( $answers ) {
-				unset( $args );
-				$this->fetched[] = (string) $url;
+				$this->http_args[] = (array) $args;
+				$this->fetched[]   = (string) $url;
 				if ( ! isset( $answers[ (string) $url ] ) ) {
 					return new \WP_Error( 'unreachable', 'No answer for ' . $url );
 				}
-				$answer = $answers[ (string) $url ];
+				$answer  = $answers[ (string) $url ];
+				$headers = isset( $answer['headers'] ) && is_array( $answer['headers'] ) ? $answer['headers'] : array();
+				if ( isset( $answer['location'] ) ) {
+					$headers['location'] = (string) $answer['location'];
+				}
 				return array(
-					'headers'  => array(),
+					'headers'  => $headers,
 					'body'     => (string) ( $answer['body'] ?? $answer['html'] ?? '' ),
 					'response' => array(
 						'code'    => (int) ( $answer['status'] ?? 200 ),

@@ -909,4 +909,99 @@ class TpImportRunTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $this->tpi_translation( $this->run_ids['company'] ), 'the pre-existing translation stays' );
 		$this->assertInstanceOf( \WP_Post::class, get_post( $this->run_ids['story'] ) );
 	}
+
+	/**
+	 * Terms use `other` slug rows and resolve renamed source slugs through their name or default-language
+	 * suffix, so categories such as Event, Manufacturing, Official, Products and Uncategorized keep
+	 * their translated slugs (issue #272).
+	 *
+	 * @spec TPI-11
+	 * @spec TPI-41
+	 */
+	public function test_term_slugs_use_other_rows_and_resolve_renamed_source_slugs(): void {
+		$cases = array(
+			'Event'         => array( 'event', 'ereignis' ),
+			'Manufacturing' => array( 'manufacturing', 'herstellung' ),
+			'Official'      => array( 'official', 'offiziell' ),
+			'Products'      => array( 'products', 'produkte' ),
+		);
+		$terms = array();
+		foreach ( $cases as $name => $case ) {
+			$term_id = $this->tpi_term( 'category', $name, $case[0] );
+			$this->tpi_slug( 'other', $case[0], 'fr_FR', $case[1] );
+			$terms[] = array( $term_id, $case[1] );
+		}
+		$uncategorized = (int) get_option( 'default_category' );
+		wp_update_term(
+			$uncategorized,
+			'category',
+			array(
+				'name' => 'Uncategorized',
+				'slug' => 'uncategorized-en',
+			)
+		);
+		pll_set_term_language( $uncategorized, 'en' );
+		$this->tpi_slug( 'term', 'uncategorized', 'fr_FR', 'non-categorise' );
+		$terms[] = array( $uncategorized, 'non-categorise' );
+		TpImportFakes::dict(
+			'fr_FR',
+			array(
+				array(
+					'original'   => 'Event',
+					'translated' => 'Événement',
+				),
+				array(
+					'original'   => 'Manufacturing',
+					'translated' => 'Fabrication',
+				),
+				array(
+					'original'   => 'Official',
+					'translated' => 'Officiel',
+				),
+				array(
+					'original'   => 'Products',
+					'translated' => 'Produits',
+				),
+				array(
+					'original'   => 'Uncategorized',
+					'translated' => 'Non classé',
+				),
+			)
+		);
+
+		$plugin = new \CompanionForPolylang\Plugin();
+		$plan   = new \CompanionForPolylang\Modules\Tpi\Plan( $plugin->adapter(), array() );
+		foreach ( $terms as $case ) {
+			$this->assertSame( $case[1], $plan->term_slug( get_term( $case[0] ), 'fr_FR' ), 'plan uses the same term slug fallback' );
+		}
+
+		$out = $this->tpi_cli( 'run' );
+		$this->assertSame( 0, $this->run_exit, $out );
+		foreach ( $terms as $case ) {
+			$translation = (int) pll_get_term( $case[0], 'fr' );
+			$this->assertGreaterThan( 0, $translation, 'the French term is created' );
+			$this->assertSame( $case[1], get_term( $translation )->slug );
+		}
+	}
+
+	/**
+	 * A rerun updates an imported term's translated slug when TranslatePress's slug row changed.
+	 *
+	 * @spec TPI-18
+	 */
+	public function test_a_rerun_updates_an_existing_translated_term_slug(): void {
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
+		$ids = array( 'ids' => (string) $this->run_ids['story'] );
+		$out = $this->tpi_cli( 'run', $ids );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$fr = (int) pll_get_term( $this->run_ids['raw'], 'fr' );
+		$this->assertGreaterThan( 0, $fr );
+		$this->assertSame( 'matieres-premieres', get_term( $fr )->slug );
+
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres' );
+		$out = $this->tpi_cli( 'run', $ids );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertSame( $fr, (int) pll_get_term( $this->run_ids['raw'], 'fr' ), 'updated in place' );
+		$this->assertSame( 'matieres', get_term( $fr )->slug );
+	}
 }

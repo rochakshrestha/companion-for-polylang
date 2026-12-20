@@ -340,7 +340,7 @@ final class Command {
 		self::stop_on_problems( $plan );
 		$no_meta   = array_key_exists( 'meta', $assoc ) && false === $assoc['meta'];
 		$seo       = self::seo_plugin();
-		$extracted = $this->extract( $plan, $seo, $no_meta );
+		$extracted = Extractor::run( $plan, $this->jobs, $seo, $no_meta );
 		if ( null === $extracted ) {
 			\WP_CLI::error( __( 'The TranslatePress context failed: nothing was written.', 'companion-for-polylang' ) );
 		}
@@ -688,7 +688,7 @@ final class Command {
 		if ( TranslatePress::loaded() ) {
 			\WP_CLI::error( __( 'TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first.', 'companion-for-polylang' ) );
 		}
-		$verifier = new Verifier( $plan, $this, $this->jobs, ! empty( $assoc['compare-text'] ), $cache, false, 8, $workers );
+		$verifier = new Verifier( $plan, $this->jobs, ! empty( $assoc['compare-text'] ), $cache, false, 8, $workers );
 		$lines    = $verifier->run();
 		self::print_cache_stats( $cache );
 		$strict = ! empty( $assoc['strict'] );
@@ -745,7 +745,7 @@ final class Command {
 		}
 		/* translators: %s: current site home URL. */
 		\WP_CLI::line( sprintf( __( 'Current home: %s', 'companion-for-polylang' ), untrailingslashit( home_url() ) ) );
-		$result = ( new Verifier( $plan, $this, $this->jobs, $compare_text, $cache, $http, $http_jobs, $workers ) )->against( $baseline, $verbose );
+		$result = ( new Verifier( $plan, $this->jobs, $compare_text, $cache, $http, $http_jobs, $workers ) )->against( $baseline, $verbose );
 		self::print_cache_stats( $cache );
 		foreach ( array(
 			__( 'Content differences', 'companion-for-polylang' )                     => $result['content'],
@@ -861,9 +861,9 @@ final class Command {
 		$kept = array();
 		$seen = array();
 		$skip = array();
+		$over = array();
 		foreach ( array_merge( $taxonomy_urls, $this->snapshot_urls( $assoc ) ) as $url ) {
-			$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
-			if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || wp_parse_url( $url, PHP_URL_HOST ) !== $host ) {
+			if ( ! self::snapshot_url_allowed( $url, $host ) ) {
 				$skip[] = $url;
 				continue;
 			}
@@ -871,16 +871,25 @@ final class Command {
 				continue;
 			}
 			$seen[ $url ] = true;
-			$kept[]       = $url;
+			if ( count( $kept ) >= $limit ) {
+				$over[] = $url;
+				continue;
+			}
+			$kept[] = $url;
 		}
-		$over           = array_slice( $kept, $limit );
-		$kept           = array_slice( $kept, 0, $limit );
-		$taxonomy_count = count( array_filter( $kept, static fn( string $url ): bool => isset( $taxonomy_set[ $url ] ) ) );
-		$other_count    = count( $kept ) - $taxonomy_count;
 
 		$pages = array();
-		foreach ( $kept as $url ) {
-			$response = wp_remote_get( $url, array( 'timeout' => 20 ) );
+		$index = 0;
+		$total = count( $kept );
+		while ( $index < $total ) {
+			$url      = $kept[ $index++ ];
+			$response = wp_remote_get(
+				$url,
+				array(
+					'timeout'     => 20,
+					'redirection' => 0,
+				)
+			);
 			if ( is_wp_error( $response ) ) {
 				\WP_CLI::error( $response->get_error_message() );
 			}
@@ -891,9 +900,12 @@ final class Command {
 			if ( is_string( $x_robots ) && '' !== $x_robots ) {
 				$robots = '' === $robots ? $x_robots : $robots . ', ' . $x_robots;
 			}
-			$pages[] = array(
+			$location = wp_remote_retrieve_header( $response, 'location' );
+			$location = is_array( $location ) ? implode( ', ', array_map( 'strval', $location ) ) : (string) $location;
+			$pages[]  = array(
 				'url'         => $url,
 				'status'      => (int) wp_remote_retrieve_response_code( $response ),
+				'location'    => $location,
 				'lang'        => $head['lang'],
 				'title'       => $head['title'],
 				'description' => $head['description'],
@@ -903,7 +915,34 @@ final class Command {
 				'hreflang'    => (object) $head['hreflang'],
 				'text_hash'   => hash( 'sha256', Renderer::visible_text( $body ) ),
 			);
+			if ( ! empty( $assoc['taxonomies'] ) ) {
+				foreach ( $head['hreflang'] as $href ) {
+					$href = trim( (string) $href );
+					if ( '' === $href ) {
+						continue;
+					}
+					if ( ! self::snapshot_url_allowed( $href, $host ) ) {
+						if ( ! isset( $seen[ $href ] ) ) {
+							$seen[ $href ] = true;
+							$skip[]        = $href;
+						}
+						continue;
+					}
+					if ( isset( $seen[ $href ] ) ) {
+						continue;
+					}
+					$seen[ $href ] = true;
+					if ( count( $kept ) >= $limit ) {
+						$over[] = $href;
+						continue;
+					}
+					$kept[] = $href;
+					++$total;
+				}
+			}
 		}
+		$taxonomy_count = count( array_filter( $kept, static fn( string $url ): bool => isset( $taxonomy_set[ $url ] ) ) );
+		$other_count    = count( $kept ) - $taxonomy_count;
 
 		$error = Bundle::write_private(
 			$file,
@@ -953,9 +992,23 @@ final class Command {
 	}
 
 	/**
-	 * Translated public taxonomy archive URLs for `snapshot --taxonomies` (TPI-53): every term in every
-	 * Polylang language of each translated public taxonomy, rewritten to the `--base` origin so a
-	 * production snapshot taken from staging keeps its taxonomy URLs on the production host.
+	 * Whether a snapshot URL is http(s) on the base host (TPI-56).
+	 *
+	 * @param string $url  URL.
+	 * @param string $host Base host.
+	 */
+	private static function snapshot_url_allowed( string $url, string $host ): bool {
+		$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+		return in_array( $scheme, array( 'http', 'https' ), true ) && wp_parse_url( $url, PHP_URL_HOST ) === $host;
+	}
+
+	/**
+	 * Translated public taxonomy archive URLs for `snapshot --taxonomies` (TPI-53, issue #272): use
+	 * TranslatePress's slug tables and translated bases when available, so production's translated
+	 * archive URLs are included before the import (not only the staging site's imported terms);
+	 * otherwise fall back to the current translated public taxonomy terms. URLs are rewritten to the
+	 * `--base` origin so a production snapshot taken from staging keeps its taxonomy URLs on the
+	 * production host.
 	 *
 	 * @param string $base Base URL whose scheme and host the URLs use.
 	 * @return list<string>
@@ -965,30 +1018,57 @@ final class Command {
 		if ( '' === $origin ) {
 			$origin = self::origin( home_url() );
 		}
-		$taxonomies = array_values(
-			array_filter(
-				get_taxonomies( array( 'public' => true ) ),
-				static fn( string $taxonomy ): bool => function_exists( 'pll_is_translated_taxonomy' ) ? pll_is_translated_taxonomy( $taxonomy ) : true
-			)
-		);
-		if ( array() === $taxonomies ) {
-			return array();
-		}
-		$terms = get_terms(
-			array(
-				'taxonomy'   => $taxonomies,
-				'hide_empty' => false,
-				'lang'       => '',
-			)
-		);
-		$urls  = array();
-		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
-			if ( ! $term instanceof \WP_Term ) {
-				continue;
+		$urls = array();
+		if ( null !== TranslatePress::settings() ) {
+			$plan = new Plan(
+				$this->polylang,
+				array(
+					'post_type' => '_none_',
+					'meta'      => false,
+				)
+			);
+			if ( array() !== $plan->slugs && array() !== $plan->terms && array() !== $plan->locales ) {
+				foreach ( $plan->terms as $term_id ) {
+					$term = get_term( $term_id );
+					if ( ! $term instanceof \WP_Term || ( function_exists( 'pll_is_translated_taxonomy' ) && ! pll_is_translated_taxonomy( $term->taxonomy ) ) ) {
+						continue;
+					}
+					$candidates = array( $plan->tp_term_path( $term, $plan->default ) );
+					foreach ( array_keys( $plan->locales ) as $locale ) {
+						$candidates[] = $plan->tp_term_path( $term, (string) $locale );
+					}
+					foreach ( $candidates as $link ) {
+						if ( '' !== $link ) {
+							$urls[] = self::replace_origin( $link, $origin );
+						}
+					}
+				}
 			}
-			$link = get_term_link( $term );
-			if ( is_string( $link ) && '' !== $link ) {
-				$urls[] = self::replace_origin( $link, $origin );
+		}
+		if ( array() === $urls ) {
+			$taxonomies = array_values(
+				array_filter(
+					get_taxonomies( array( 'public' => true ) ),
+					static fn( string $taxonomy ): bool => function_exists( 'pll_is_translated_taxonomy' ) ? pll_is_translated_taxonomy( $taxonomy ) : true
+				)
+			);
+			if ( array() !== $taxonomies ) {
+				$terms = get_terms(
+					array(
+						'taxonomy'   => $taxonomies,
+						'hide_empty' => false,
+						'lang'       => '',
+					)
+				);
+				foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+					if ( ! $term instanceof \WP_Term ) {
+						continue;
+					}
+					$link = get_term_link( $term );
+					if ( is_string( $link ) && '' !== $link ) {
+						$urls[] = self::replace_origin( $link, $origin );
+					}
+				}
 			}
 		}
 		return array_values( array_unique( $urls ) );
@@ -1096,58 +1176,6 @@ final class Command {
 	}
 
 	/**
-	 * Runs the TranslatePress context once for every post and term in scope.
-	 *
-	 * @param Plan                                                                     $plan    Plan.
-	 * @param string                                                                   $seo     Active SEO plugin.
-	 * @param bool                                                                     $no_meta Whether custom fields are left out.
-	 * @param bool                                                                     $titles  Only post titles (verify).
-	 * @param array<string, array{locale: string, title: string, description: string}> $printed Head values to
-	 *                        translate too, as `verify` got them from TranslatePress's pages (TPI-46).
-	 * @return array<string, mixed>|null
-	 */
-	public function extract( Plan $plan, string $seo, bool $no_meta, bool $titles = false, array $printed = array() ): ?array {
-		$heads = array();
-		if ( '' !== $seo && ! $no_meta && ! $titles ) {
-			$jobs = array();
-			foreach ( $plan->posts as $id ) {
-				$jobs[ (string) $id ] = self::render_job( 'tp', $this->tp_url( $plan, $id, $plan->default ) );
-			}
-			foreach ( Spawner::run( $jobs, $this->jobs ) as $id => $result ) {
-				if ( is_array( $result ) && 200 === (int) ( $result['status'] ?? 0 ) ) {
-					$head         = Renderer::head( (string) $result['html'] );
-					$heads[ $id ] = array(
-						'title'       => $head['title'],
-						'description' => $head['description'],
-					);
-				}
-			}
-		}
-
-		$result = Spawner::run(
-			array(
-				'extract' => array(
-					'require' => __DIR__ . '/tp-context.php',
-					'url'     => home_url( '/' ),
-					'command' => array( 'cfpll-tpi-child', 'extract', '{in}', '{out}' ),
-					'input'   => array(
-						'default' => $plan->default,
-						'locales' => $plan->locales,
-						'posts'   => $plan->posts,
-						'terms'   => $titles ? array() : $plan->terms,
-						'seo'     => $heads,
-						'meta'    => ! $no_meta && ! $titles,
-						'titles'  => $titles,
-						'printed' => $printed,
-					),
-				),
-			),
-			$this->jobs
-		);
-		return is_array( $result['extract'] ?? null ) ? $result['extract'] : null;
-	}
-
-	/**
 	 * The child job limit from `--jobs`: a number (clamped to 1..32) or `auto` (default).
 	 *
 	 * @param array<string, mixed> $assoc Options.
@@ -1232,31 +1260,6 @@ final class Command {
 			'base'    => $base,
 		);
 		return $job;
-	}
-
-	/**
-	 * The URL TranslatePress served a source post at in a language: under the language's URL slug, with
-	 * the translated slugs of the source's path (TPI-43).
-	 *
-	 * @param Plan   $plan   Plan.
-	 * @param int    $id     Source post.
-	 * @param string $locale Locale.
-	 * @param bool   $source Keep the source's path, as free TranslatePress alone serves it.
-	 */
-	public function tp_url( Plan $plan, int $id, string $locale, bool $source = false ): string {
-		$home = untrailingslashit( home_url() );
-		$path = substr( (string) get_permalink( $id ), strlen( $home ) );
-		$lang = (string) $this->polylang->default_language();
-		if ( str_starts_with( $path, '/' . $lang . '/' ) ) {
-			$path = substr( $path, strlen( $lang ) + 1 );
-		}
-		$path = '' === $path ? '/' : $path;
-		$post = get_post( $id );
-		if ( ! $source && $locale !== $plan->default && $post instanceof \WP_Post ) {
-			$path = $plan->tp_path( $post, $path, $locale );
-		}
-		$default = $locale === $plan->default && ! $plan->default_subdirectory;
-		return $default ? $home . $path : $home . '/' . ( $plan->tp_slugs[ $locale ] ?? '' ) . $path;
 	}
 
 	/**

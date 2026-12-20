@@ -748,11 +748,13 @@ final class Plan {
 		foreach ( get_object_taxonomies( $post->post_type ) as $taxonomy ) {
 			$attached = wp_get_object_terms( $post->ID, $taxonomy );
 			foreach ( is_array( $attached ) ? $attached : array() as $term ) {
-				$terms[ $term->slug ] = true;
+				$terms[ $term->slug ]                 = $term;
+				$terms[ rawurldecode( $term->slug ) ] = $term;
 				foreach ( get_ancestors( $term->term_id, $taxonomy, 'taxonomy' ) as $ancestor ) {
 					$ancestor_term = get_term( (int) $ancestor, $taxonomy );
 					if ( $ancestor_term instanceof \WP_Term ) {
-						$terms[ $ancestor_term->slug ] = true;
+						$terms[ $ancestor_term->slug ]                 = $ancestor_term;
+						$terms[ rawurldecode( $ancestor_term->slug ) ] = $ancestor_term;
 					}
 				}
 			}
@@ -762,7 +764,15 @@ final class Plan {
 			if ( '' === $segment ) {
 				continue;
 			}
-			foreach ( $types[ $i ] ?? ( isset( $terms[ $segment ] ) ? array( 'term' ) : array( 'taxonomy', 'post-type-base' ) ) as $type ) {
+			$term = ! isset( $types[ $i ] ) ? ( $terms[ $segment ] ?? $terms[ rawurldecode( $segment ) ] ?? null ) : null;
+			if ( $term instanceof \WP_Term ) {
+				$translated = $this->translated_term_slug( $term, $locale );
+				if ( '' !== $translated ) {
+					$segments[ $i ] = $translated;
+				}
+				continue;
+			}
+			foreach ( $types[ $i ] ?? array( 'taxonomy', 'post-type-base' ) as $type ) {
 				$translated = $this->slugs[ $type ][ $segment ][ $locale ] ?? '';
 				if ( '' !== $translated ) {
 					$segments[ $i ] = $translated;
@@ -771,6 +781,30 @@ final class Plan {
 			}
 		}
 		return implode( '/', $segments );
+	}
+
+	/**
+	 * The URL TranslatePress served a source post at in a language: under the language's URL slug, with
+	 * the translated slugs of the source's path (TPI-43).
+	 *
+	 * @param int    $id     Source post.
+	 * @param string $locale Locale.
+	 * @param bool   $source Keep the source's path, as free TranslatePress alone serves it.
+	 */
+	public function tp_url( int $id, string $locale, bool $source = false ): string {
+		$home = untrailingslashit( home_url() );
+		$path = substr( (string) get_permalink( $id ), strlen( $home ) );
+		$lang = (string) $this->polylang->default_language();
+		if ( str_starts_with( $path, '/' . $lang . '/' ) ) {
+			$path = substr( $path, strlen( $lang ) + 1 );
+		}
+		$path = '' === $path ? '/' : $path;
+		$post = get_post( $id );
+		if ( ! $source && $locale !== $this->default && $post instanceof \WP_Post ) {
+			$path = $this->tp_path( $post, $path, $locale );
+		}
+		$default = $locale === $this->default && ! $this->default_subdirectory;
+		return $default ? $home . $path : $home . '/' . ( $this->tp_slugs[ $locale ] ?? '' ) . $path;
 	}
 
 	/**
@@ -941,7 +975,8 @@ final class Plan {
 		foreach ( array_merge( array( $term->term_id ), get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' ) ) as $id ) {
 			$related = get_term( (int) $id );
 			if ( $related instanceof \WP_Term ) {
-				$slugs[ $related->slug ] = true;
+				$slugs[ $related->slug ]                 = $related;
+				$slugs[ rawurldecode( $related->slug ) ] = $related;
 			}
 		}
 		$lang = $this->locales[ $locale ] ?? '';
@@ -949,8 +984,9 @@ final class Plan {
 			if ( '' === $segment ) {
 				continue;
 			}
-			$translated = isset( $slugs[ $segment ] )
-				? ( $this->slugs['term'][ $segment ][ $locale ] ?? '' )
+			$related    = $slugs[ $segment ] ?? $slugs[ rawurldecode( $segment ) ] ?? null;
+			$translated = $related instanceof \WP_Term
+				? $this->translated_term_slug( $related, $locale )
 				: ( $this->bases[ 'taxonomy:' . $term->taxonomy ][ $lang ] ?? '' );
 			if ( '' !== $translated ) {
 				$segments[ $i ] = $translated;
@@ -972,14 +1008,70 @@ final class Plan {
 	}
 
 	/**
-	 * The slug a term's translation gets: its translated slug, else the source's.
+	 * The slug a term's translation gets: its translated slug, else the source's. A term slug may be
+	 * stored under `term` or `other` (issue #272). When the source slug was renamed (for example
+	 * `uncategorized-en` while TranslatePress has `uncategorized`), its sanitized name and the slug
+	 * without the default-language suffix are tried as aliases.
 	 *
 	 * @param \WP_Term $term   Source.
 	 * @param string   $locale Locale.
 	 */
 	public function term_slug( \WP_Term $term, string $locale ): string {
-		$translated = $this->slugs['term'][ $term->slug ][ $locale ] ?? '';
+		$translated = $this->translated_term_slug( $term, $locale );
 		return '' !== $translated ? $translated : $term->slug;
+	}
+
+	/**
+	 * TranslatePress's translated slug for a term from the `term` or `other` rows.
+	 *
+	 * @param \WP_Term $term   Source term.
+	 * @param string   $locale Locale.
+	 */
+	private function translated_term_slug( \WP_Term $term, string $locale ): string {
+		foreach ( $this->term_slug_keys( $term ) as $key ) {
+			foreach ( array( 'term', 'other' ) as $type ) {
+				$translated = $this->slugs[ $type ][ $key ][ $locale ] ?? '';
+				if ( '' !== $translated ) {
+					return (string) $translated;
+				}
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Original keys to try in the TranslatePress slug tables for a source term.
+	 *
+	 * @param \WP_Term $term Source term.
+	 * @return list<string>
+	 */
+	private function term_slug_keys( \WP_Term $term ): array {
+		$slug = (string) $term->slug;
+		$keys = array( $slug, rawurldecode( $slug ) );
+		$name = sanitize_title( $term->name );
+		$lang = (string) $this->polylang->default_language();
+		if ( '' !== $name ) {
+			$keys[] = $name;
+			$keys[] = rawurldecode( $name );
+		}
+		if ( '' !== $lang ) {
+			$suffix = '-' . strtolower( $lang );
+			foreach ( array( $slug, rawurldecode( $slug ) ) as $candidate ) {
+				if ( str_ends_with( strtolower( $candidate ), $suffix ) && strlen( $candidate ) > strlen( $suffix ) ) {
+					$keys[] = substr( $candidate, 0, strlen( $candidate ) - strlen( $suffix ) );
+				}
+			}
+		}
+		$out = array();
+		foreach ( $keys as $key ) {
+			$key = (string) $key;
+			if ( '' === $key ) {
+				continue;
+			}
+			$out[ $key ]               = true;
+			$out[ strtolower( $key ) ] = true;
+		}
+		return array_map( 'strval', array_keys( $out ) );
 	}
 
 	/**
