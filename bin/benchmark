@@ -209,11 +209,9 @@ elif ! have_env; then
 else
 	if want 3; then
 		if [[ $NO_COVERAGE -eq 1 ]]; then
-			gate 3 "Integration tests" phpunit_both_passes no-coverage
-			GATE3_PASSED=$?
+			if gate 3 "Integration tests" phpunit_both_passes no-coverage; then GATE3_PASSED=1; fi
 		else
-			gate 3 "Integration tests (+coverage)" phpunit_both_passes coverage
-			GATE3_PASSED=$?
+			if gate 3 "Integration tests (+coverage)" phpunit_both_passes coverage; then GATE3_PASSED=1; fi
 		fi
 	fi
 	if want 4; then
