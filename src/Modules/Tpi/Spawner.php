@@ -41,14 +41,242 @@ final class Spawner {
 	 *
 	 * @param array<array-key, array{require: string, url: string, command: string[], input?: mixed}> $jobs Jobs by key.
 	 * @param int                                                                                     $jobs_limit Maximum child processes at once.
+	 * @param RenderCache|null                                                                        $cache Optional render cache.
+	 * @param bool                                                                                    $workers Use persistent forked Polylang workers.
 	 * @return array<string, mixed>
 	 */
-	public static function run( array $jobs, int $jobs_limit = 1 ): array {
+	public static function run( array $jobs, int $jobs_limit = 1, ?RenderCache $cache = null, bool $workers = false ): array {
 		$jobs_limit = max( 1, min( 32, $jobs_limit ) );
-		if ( $jobs_limit <= 1 || ! self::can_parallelize() ) {
-			return self::run_sequential( $jobs );
+		$results    = array();
+		$pending    = array();
+		$by_key     = array();
+		foreach ( $jobs as $key => $job ) {
+			$key            = (string) $key;
+			$by_key[ $key ] = $job;
+			if ( null !== $cache ) {
+				$hit = $cache->get( $job );
+				if ( null !== $hit ) {
+					$results[ $key ] = $hit;
+					continue;
+				}
+			}
+			$pending[ $key ] = $job;
 		}
-		return self::run_pool( $jobs, $jobs_limit );
+		$fresh = array();
+		if ( array() !== $pending ) {
+			if ( $jobs_limit <= 1 || ! self::can_parallelize() ) {
+				$fresh = self::run_sequential( $pending );
+			} else {
+				$worker_jobs = array();
+				$legacy_jobs = array();
+				foreach ( $pending as $key => $job ) {
+					if ( $workers && null === self::$runner && self::can_use_workers() && self::is_persistent_worker_job( $job ) ) {
+						$worker_jobs[ $key ] = $job;
+					} else {
+						$legacy_jobs[ $key ] = $job;
+					}
+				}
+				if ( array() !== $worker_jobs ) {
+					$fresh = self::run_workers( $worker_jobs, $jobs_limit );
+				}
+				if ( array() !== $legacy_jobs ) {
+					$fresh += self::run_pool( $legacy_jobs, $jobs_limit );
+				}
+			}
+			if ( null !== $cache ) {
+				foreach ( $fresh as $key => $result ) {
+					if ( is_array( $result ) && isset( $by_key[ (string) $key ], $result['status'], $result['location'], $result['html'] ) && is_numeric( $result['status'] ) && is_string( $result['location'] ) && is_string( $result['html'] ) ) {
+						$cache->put(
+							$by_key[ (string) $key ],
+							array(
+								'status'   => (int) $result['status'],
+								'location' => $result['location'],
+								'html'     => $result['html'],
+							)
+						);
+					}
+				}
+			}
+		}
+		$ordered = array();
+		foreach ( $by_key as $key => $job ) {
+			unset( $job );
+			$ordered[ $key ] = $results[ $key ] ?? $fresh[ $key ] ?? null;
+		}
+		return $ordered;
+	}
+
+	/**
+	 * Whether persistent render workers can be used: pcntl fork/wait and proc_open, in real WP-CLI.
+	 */
+	private static function can_use_workers(): bool {
+		return function_exists( 'pcntl_fork' ) && function_exists( 'pcntl_waitpid' ) && function_exists( 'proc_open' ) && defined( 'WP_CLI' ) && WP_CLI;
+	}
+
+	/**
+	 * Whether a job can use a persistent worker: only Polylang renders, whose request is fully
+	 * URL-driven after bootstrap. TranslatePress pages need one boot per URL/context.
+	 *
+	 * @param mixed $job Job.
+	 */
+	private static function is_persistent_worker_job( $job ): bool {
+		return is_array( $job ) && ! empty( $job['worker'] ) && is_array( $job['worker'] ) && 'pll' === ( $job['worker']['context'] ?? '' ) && isset( $job['worker']['url'] );
+	}
+
+	/**
+	 * Runs jobs through persistent workers, one bootstrapped process per context/language base URL; each
+	 * worker forks one clean child per page and writes its result file.
+	 *
+	 * @param array<string, array<string, mixed>> $jobs       Jobs by key.
+	 * @param int                                 $jobs_limit Most worker processes at once.
+	 * @return array<string, mixed>
+	 */
+	private static function run_workers( array $jobs, int $jobs_limit ): array {
+		$dir     = self::temp_dir();
+		$results = array_fill_keys( array_keys( $jobs ), null );
+		$groups  = array();
+		$outs    = array();
+		foreach ( $jobs as $key => $job ) {
+			$key    = (string) $key;
+			$worker = (array) $job['worker'];
+			$base   = (string) ( $worker['base'] ?? '' );
+			if ( '' === $base ) {
+				$base = home_url( '/' );
+			}
+			$gkey = (string) ( $job['require'] ?? '' ) . '|' . $base;
+			if ( ! isset( $groups[ $gkey ] ) ) {
+				$groups[ $gkey ] = array(
+					'require' => (string) ( $job['require'] ?? '' ),
+					'base'    => $base,
+					'jobs'    => array(),
+					'log'     => $dir . '/worker-' . md5( $gkey ) . '.log',
+					'batch'   => $dir . '/batch-' . md5( $gkey ) . '.json',
+				);
+			}
+			$out                             = $dir . '/out-' . md5( $key ) . '.json';
+			$groups[ $gkey ]['jobs'][ $key ] = array(
+				'key'    => $key,
+				'url'    => (string) $worker['url'],
+				'source' => (string) ( $worker['source'] ?? '' ),
+				'out'    => $out,
+			);
+			$outs[ $key ]                    = $out;
+		}
+		$queue  = array_keys( $groups );
+		$total  = count( $queue );
+		$active = array();
+		$next   = 0;
+		try {
+			while ( $next < $total || array() !== $active ) {
+				$running = count( $active );
+				while ( $next < $total && $running < $jobs_limit ) {
+					$gkey  = (string) $queue[ $next++ ];
+					$group = $groups[ $gkey ];
+					$json  = wp_json_encode( array_values( $group['jobs'] ) );
+					if ( ! is_string( $json ) || false === file_put_contents( $group['batch'], $json ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Internal temp batch file.
+						continue;
+					}
+					@chmod( $group['batch'], 0600 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Private temp file.
+					$proc = self::start_worker_process( $group['require'], $group['base'], $group['batch'], $group['log'] );
+					if ( null !== $proc ) {
+						$active[ $gkey ] = $proc;
+						++$running;
+					}
+				}
+				if ( array() === $active ) {
+					continue;
+				}
+				$gkey = (string) array_key_first( $active );
+				$proc = $active[ $gkey ];
+				$code = proc_close( $proc );
+				unset( $active[ $gkey ] );
+				$group = $groups[ $gkey ];
+				$log   = is_readable( $group['log'] ) ? trim( (string) file_get_contents( $group['log'] ) ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Internal temp log.
+				if ( 0 !== $code && '' !== $log ) {
+					\WP_CLI::warning( $log );
+				}
+				foreach ( array_keys( $group['jobs'] ) as $job_key ) {
+					$job_key = (string) $job_key;
+					$out     = $outs[ $job_key ] ?? '';
+					$raw     = '' !== $out && is_readable( $out ) ? (string) file_get_contents( $out ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Internal temp result.
+					$decoded = '' === $raw ? null : json_decode( $raw, true );
+					if ( is_array( $decoded ) ) {
+						$results[ $job_key ] = $decoded;
+					}
+					self::cleanup_files( array( $out ) );
+				}
+				self::cleanup_files( array( $group['batch'], $group['log'] ) );
+			}
+		} finally {
+			foreach ( $active as $proc ) {
+				self::terminate_process( $proc );
+				self::wait_process( $proc );
+			}
+			foreach ( $groups as $group ) {
+				self::cleanup_files( array( $group['batch'], $group['log'] ) );
+			}
+			foreach ( $outs as $out ) {
+				self::cleanup_files( array( $out ) );
+			}
+			@rmdir( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Empty by now; harmless if not.
+		}
+		$missing = array();
+		foreach ( $results as $key => $result ) {
+			if ( null === $result && isset( $jobs[ $key ] ) ) {
+				$missing[ $key ] = $jobs[ $key ];
+			}
+		}
+		if ( array() !== $missing ) {
+			\WP_CLI::warning( __( 'Persistent render worker did not return every page; falling back to sequential renders.', 'companion-for-polylang' ) );
+			$fallback = self::run_sequential( $missing );
+			foreach ( $fallback as $key => $result ) {
+				if ( null !== $result ) {
+					$results[ (string) $key ] = $result;
+				}
+			}
+		}
+		return $results;
+	}
+
+	/**
+	 * Starts a persistent worker process.
+	 *
+	 * @param string $context_file Context file.
+	 * @param string $base    Base URL for the context/language.
+	 * @param string $batch   Batch JSON file.
+	 * @param string $log     Error log file.
+	 * @return resource|null
+	 */
+	private static function start_worker_process( string $context_file, string $base, string $batch, string $log ) {
+		$php = defined( 'WP_CLI_PHP_USED' ) && is_string( WP_CLI_PHP_USED ) && '' !== WP_CLI_PHP_USED ? WP_CLI_PHP_USED : PHP_BINARY;
+		$wp  = self::wp_binary();
+		if ( '' === $wp ) {
+			return null;
+		}
+		$cmd         = array_values(
+			array_merge(
+				array( $php ),
+				self::php_ini_args(),
+				array( $wp, '--path=' . untrailingslashit( ABSPATH ), '--url=' . $base, '--require=' . $context_file, 'cfpll-tpi-worker', $batch ),
+				function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ? array( '--allow-root' ) : array()
+			)
+		);
+		$pipes       = array();
+		$descriptors = array(
+			0 => array( 'pipe', 'r' ),
+			1 => array( 'file', $log, 'w' ),
+			2 => array( 'file', $log, 'a' ),
+		);
+		$proc        = \WP_CLI\Utils\proc_open_compat( $cmd, $descriptors, $pipes );
+		if ( ! is_resource( $proc ) ) {
+			return null;
+		}
+		foreach ( $pipes as $pipe ) {
+			if ( is_resource( $pipe ) ) {
+				fclose( $pipe ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- A child process pipe.
+			}
+		}
+		return $proc;
 	}
 
 	/**
@@ -61,7 +289,7 @@ final class Spawner {
 	/**
 	 * Runs jobs one after another through `WP_CLI::runcommand()`.
 	 *
-	 * @param array<array-key, array{require: string, url: string, command: string[], input?: mixed}> $jobs Jobs by key.
+	 * @param array<array-key, array<string, mixed>> $jobs Jobs by key.
 	 * @return array<string, mixed>
 	 */
 	private static function run_sequential( array $jobs ): array {
@@ -177,7 +405,9 @@ final class Spawner {
 		$wp   = self::wp_binary();
 		$cmd  = array_values(
 			array_merge(
-				array( $php, $wp, '--path=' . untrailingslashit( ABSPATH ), '--url=' . $job['url'], '--require=' . $job['require'] ),
+				array( $php ),
+				self::php_ini_args(),
+				array( $wp, '--path=' . untrailingslashit( ABSPATH ), '--url=' . $job['url'], '--require=' . $job['require'] ),
 				$args
 			)
 		);
@@ -329,6 +559,44 @@ final class Spawner {
 	 */
 	private static function wp_binary(): string {
 		return isset( $_SERVER['argv'][0] ) && is_string( $_SERVER['argv'][0] ) ? sanitize_text_field( wp_unslash( $_SERVER['argv'][0] ) ) : '';
+	}
+
+	/**
+	 * PHP CLI OPcache flags for spawned children: a shared file cache makes repeated boots faster.
+	 *
+	 * @return string[]
+	 */
+	private static function php_ini_args(): array {
+		if ( ! extension_loaded( 'Zend OPcache' ) ) {
+			return array();
+		}
+		$dir = self::opcache_dir();
+		if ( '' === $dir ) {
+			return array();
+		}
+		return array(
+			'-d',
+			'opcache.enable_cli=1',
+			'-d',
+			'opcache.file_cache=' . $dir,
+			'-d',
+			'opcache.validate_timestamps=1',
+			'-d',
+			'opcache.revalidate_freq=0',
+		);
+	}
+
+	/**
+	 * A private, persistent OPcache file-cache directory for this install/user, or '' when unusable.
+	 */
+	private static function opcache_dir(): string {
+		$uid = function_exists( 'posix_geteuid' ) ? (string) posix_geteuid() : '0';
+		$dir = trailingslashit( get_temp_dir() ) . 'cfpll-tpi-opcache-' . substr( md5( ABSPATH . '|' . $uid ), 0, 12 );
+		if ( ! is_dir( $dir ) ) {
+			wp_mkdir_p( $dir );
+			@chmod( $dir, 0700 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Private cache directory.
+		}
+		return is_dir( $dir ) && wp_is_writable( $dir ) ? $dir : '';
 	}
 
 	/**

@@ -10,7 +10,9 @@
 namespace CompanionForPolylang\Tests\Integration;
 
 use CompanionForPolylang\Modules\Tpi\Cache;
+use CompanionForPolylang\Modules\Tpi\RenderCache;
 use CompanionForPolylang\Modules\Tpi\Spawner;
+use CompanionForPolylang\Modules\Tpi\Writer;
 use CompanionForPolylang\Options;
 use CompanionForPolylang\Tests\Fixtures\TpImportFakes;
 use CompanionForPolylang\Tests\Fixtures\TpImportRunSite;
@@ -315,6 +317,78 @@ class TpImportRunTest extends WP_UnitTestCase {
 			$this->assertSame( array( 'label' => 'last' ), $results['last'] );
 		} finally {
 			Spawner::use_runner( null );
+		}
+	}
+
+	/**
+	 * Repeated spawner runs reuse cached render results without starting another child; a new import
+	 * run invalidates the cache.
+	 *
+	 * @spec TPI-20
+	 */
+	public function test_spawner_uses_render_cache_until_run_state_changes(): void {
+		$dir  = trailingslashit( get_temp_dir() ) . 'cfpll-spawner-cache-' . wp_generate_password( 8, false );
+		$runs = 0;
+		$open = static function ( array $cmd, array $descriptors, array &$pipes ) use ( &$runs ): mixed {
+			unset( $descriptors );
+			$pipes = array();
+			++$runs;
+			$out = (string) $cmd[ count( $cmd ) - 1 ];
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+			file_put_contents(
+				$out,
+				(string) wp_json_encode(
+					array(
+						'status'   => 200,
+						'location' => '',
+						'html'     => '<html>' . $runs . '</html>',
+					)
+				)
+			);
+			return fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Test process handle.
+		};
+		$wait = static function ( $process ): int {
+			if ( is_resource( $process ) ) {
+				fclose( $process ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Test process handle.
+			}
+			return 0;
+		};
+		Spawner::use_runner(
+			array(
+				'open'      => $open,
+				'wait'      => $wait,
+				'terminate' => static function ( $process ): void {
+					unset( $process );
+				},
+			)
+		);
+		try {
+			$jobs  = array(
+				'one' => array(
+					'require' => __FILE__,
+					'url'     => home_url( '/one/' ),
+					'command' => array( 'fake', '{out}' ),
+				),
+			);
+			$first = Spawner::run( $jobs, 2, new RenderCache( $dir, 60 ) );
+			$this->assertSame( 1, $runs );
+			$second = Spawner::run( $jobs, 2, new RenderCache( $dir, 60 ) );
+			$this->assertSame( 1, $runs, 'The second run is served from cache.' );
+			$this->assertSame( $first['one'], $second['one'] );
+			update_option( Writer::RUNS_OPTION, array( 1 => array( 'id' => 1 ) ), false );
+			Spawner::run( $jobs, 2, new RenderCache( $dir, 60 ) );
+			$this->assertSame( 2, $runs, 'A new import run invalidates the cache.' );
+		} finally {
+			Spawner::use_runner( null );
+			delete_option( Writer::RUNS_OPTION );
+			foreach ( (array) glob( $dir . '/*' ) as $file ) {
+				if ( is_string( $file ) && is_file( $file ) ) {
+					unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
+				}
+			}
+			if ( is_dir( $dir ) ) {
+				rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+			}
 		}
 	}
 

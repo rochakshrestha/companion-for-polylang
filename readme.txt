@@ -45,7 +45,7 @@ Follow the checklist in Languages > Companion > TranslatePress import, or run `w
 6. Rehearse a backup and restore, and run `wp cfpll tp-import undo` on a copy before touching production.
 7. Confirm the production database cutover method with your hosting or operations owner, review open migration issues, then run `wp cfpll tp-import readiness --baseline=baseline.json`.
 
-The import carries translated term descriptions and term SEO titles/descriptions, supports `--jobs=<n>` concurrent rendering in `verify`, and prints a compact misses summary (also available with `--misses-summary=<file>`). Open migration issues: https://github.com/rochakshrestha/companion-for-polylang/issues?q=is%3Aissue+is%3Aopen+TPI
+The import carries translated term descriptions and term SEO titles/descriptions, supports `--jobs=<n|auto>` concurrent rendering (with opt-in `--workers` persistent workers), a private `--cache-renders` cache and same-origin `--http-render` baseline checks in `verify`, and prints a compact misses summary (also available with `--misses-summary=<file>`). Open migration issues: https://github.com/rochakshrestha/companion-for-polylang/issues?q=is%3Aissue+is%3Aopen+TPI
 
 == Installation ==
 

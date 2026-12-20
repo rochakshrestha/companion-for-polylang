@@ -186,7 +186,7 @@ final class SlugModule implements HasSettings {
 					<?php foreach ( $languages as $lang => $name ) : ?>
 						<?php
 						$field_id = 'cfpll-slug-' . sanitize_html_class( str_replace( ':', '-', $key ) ) . '-' . sanitize_html_class( $lang );
-						$value    = isset( $stored[ $lang ] ) && is_string( $stored[ $lang ] ) ? $stored[ $lang ] : '';
+						$value    = isset( $stored[ $lang ] ) && is_string( $stored[ $lang ] ) ? self::readable( $stored[ $lang ] ) : '';
 						?>
 						<tr>
 							<th scope="row"><label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $name ); ?></label></th>
@@ -246,7 +246,7 @@ final class SlugModule implements HasSettings {
 							esc_html__( '%1$s (%2$s): %3$s', 'companion-for-polylang' ),
 							esc_html( get_the_title( $page_id ) ),
 							esc_html( $language ),
-							'<code>' . esc_html( $base ) . '</code>'
+							'<code>' . esc_html( self::readable( $base ) ) . '</code>'
 						);
 						?>
 					</li>
@@ -282,6 +282,16 @@ final class SlugModule implements HasSettings {
 			<?php endforeach; ?>
 		</fieldset>
 		<?php
+	}
+
+	/**
+	 * A stored base as readable text for the settings screen. WordPress keeps non-Latin slugs
+	 * percent-encoded; decoding here is for display only, the stored value stays URL-encoded.
+	 *
+	 * @param string $base Stored base slug.
+	 */
+	private static function readable( string $base ): string {
+		return rawurldecode( $base );
 	}
 
 	/**

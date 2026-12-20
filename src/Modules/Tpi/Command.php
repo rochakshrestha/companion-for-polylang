@@ -640,8 +640,23 @@ final class Command {
 	 * [--verbose]
 	 * : With --baseline, list every staging canonical and robots difference instead of a summary.
 	 *
-	 * [--jobs=<n>]
-	 * : Child WP-CLI processes to run at once while rendering URLs. Default: 1.
+	 * [--jobs=<n|auto>]
+	 * : Child processes to run at once while rendering URLs. `auto` uses detected CPUs, capped at 4. Default: 1.
+	 *
+	 * [--cache-renders[=<dir>]]
+	 * : Reuse rendered pages from a persistent cache across verify runs (normal and baseline share it).
+	 *
+	 * [--cache-ttl=<seconds>]
+	 * : Maximum age of cached renders. Default: 900.
+	 *
+	 * [--http-render]
+	 * : With --baseline, fetch Polylang pages over HTTP in parallel instead of WP-CLI renders.
+	 *
+	 * [--http-jobs=<n>]
+	 * : Most concurrent HTTP requests with --http-render. Default: 8.
+	 *
+	 * [--workers]
+	 * : With --jobs above 1, use persistent forked Polylang render workers (requires the pcntl extension).
 	 *
 	 * [--compare-text]
 	 * : Also compare the full visible body text (header, footer, menus and content), not only head fields.
@@ -652,17 +667,31 @@ final class Command {
 	public function verify( array $args, array $assoc ): void {
 		unset( $args );
 		$this->jobs = self::job_count( $assoc );
-		$plan       = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
+		$cache      = RenderCache::from_options( $assoc );
+		if ( null !== $cache && ! $cache->ready() ) {
+			\WP_CLI::error( __( 'The render cache directory is not writable.', 'companion-for-polylang' ) );
+		}
+		$http = ! empty( $assoc['http-render'] );
+		if ( $http && ( ! isset( $assoc['baseline'] ) || ! is_string( $assoc['baseline'] ) || '' === $assoc['baseline'] ) ) {
+			\WP_CLI::error( __( '--http-render works only with --baseline.', 'companion-for-polylang' ) );
+		}
+		if ( $http && ! HttpFetcher::available() ) {
+			\WP_CLI::error( __( '--http-render requires the PHP curl extension.', 'companion-for-polylang' ) );
+		}
+		$http_jobs = isset( $assoc['http-jobs'] ) && is_numeric( $assoc['http-jobs'] ) ? max( 1, min( 32, (int) $assoc['http-jobs'] ) ) : 8;
+		$workers   = ! empty( $assoc['workers'] );
+		$plan      = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
 		if ( isset( $assoc['baseline'] ) && is_string( $assoc['baseline'] ) && '' !== $assoc['baseline'] ) {
-			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ), ! empty( $assoc['verbose'] ), ! empty( $assoc['compare-text'] ) );
+			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ), ! empty( $assoc['verbose'] ), ! empty( $assoc['compare-text'] ), $cache, $http, $http_jobs, $workers );
 			return;
 		}
 		if ( TranslatePress::loaded() ) {
 			\WP_CLI::error( __( 'TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first.', 'companion-for-polylang' ) );
 		}
-		$verifier = new Verifier( $plan, $this, $this->jobs, ! empty( $assoc['compare-text'] ) );
+		$verifier = new Verifier( $plan, $this, $this->jobs, ! empty( $assoc['compare-text'] ), $cache, false, 8, $workers );
 		$lines    = $verifier->run();
-		$strict   = ! empty( $assoc['strict'] );
+		self::print_cache_stats( $cache );
+		$strict = ! empty( $assoc['strict'] );
 		self::section(
 			$strict
 				? __( 'Differences in typography only (counted with --strict):', 'companion-for-polylang' )
@@ -694,13 +723,17 @@ final class Command {
 	 * Compares the Polylang site with a baseline written by `snapshot` (TPI-54 to TPI-56): three
 	 * sections, Content differences, Expected non-goals and Planned URL changes.
 	 *
-	 * @param Plan   $plan         Plan.
-	 * @param string $file         Baseline file.
-	 * @param bool   $content_only Whether only content differences fail.
-	 * @param bool   $verbose      List every staging noise line.
-	 * @param bool   $compare_text Compare full visible page text with the baseline.
+	 * @param Plan             $plan         Plan.
+	 * @param string           $file         Baseline file.
+	 * @param bool             $content_only Whether only content differences fail.
+	 * @param bool             $verbose      List every staging noise line.
+	 * @param bool             $compare_text Compare full visible page text with the baseline.
+	 * @param RenderCache|null $cache        Optional render cache.
+	 * @param bool             $http         Fetch Polylang pages over HTTP in parallel.
+	 * @param int              $http_jobs    Most concurrent HTTP requests.
+	 * @param bool             $workers      Use persistent forked Polylang workers.
 	 */
-	private function verify_baseline( Plan $plan, string $file, bool $content_only, bool $verbose = false, bool $compare_text = false ): void {
+	private function verify_baseline( Plan $plan, string $file, bool $content_only, bool $verbose = false, bool $compare_text = false, ?RenderCache $cache = null, bool $http = false, int $http_jobs = 8, bool $workers = false ): void {
 		$baseline = self::read_baseline( $file );
 		if ( null === $baseline ) {
 			/* translators: %s: file. */
@@ -712,7 +745,8 @@ final class Command {
 		}
 		/* translators: %s: current site home URL. */
 		\WP_CLI::line( sprintf( __( 'Current home: %s', 'companion-for-polylang' ), untrailingslashit( home_url() ) ) );
-		$result = ( new Verifier( $plan, $this, $this->jobs, $compare_text ) )->against( $baseline, $verbose );
+		$result = ( new Verifier( $plan, $this, $this->jobs, $compare_text, $cache, $http, $http_jobs, $workers ) )->against( $baseline, $verbose );
+		self::print_cache_stats( $cache );
 		foreach ( array(
 			__( 'Content differences', 'companion-for-polylang' )                     => $result['content'],
 			__( 'Expected term-archive differences (not counted)', 'companion-for-polylang' ) => $result['expected'],
@@ -1114,13 +1148,56 @@ final class Command {
 	}
 
 	/**
-	 * The child job limit from `--jobs`, clamped to 1..32.
+	 * The child job limit from `--jobs`: a number (clamped to 1..32) or `auto` (default).
 	 *
 	 * @param array<string, mixed> $assoc Options.
 	 */
 	private static function job_count( array $assoc ): int {
-		$jobs = isset( $assoc['jobs'] ) && is_numeric( $assoc['jobs'] ) ? (int) $assoc['jobs'] : 1;
-		return max( 1, min( 32, $jobs ) );
+		if ( isset( $assoc['jobs'] ) && is_numeric( $assoc['jobs'] ) ) {
+			return max( 1, min( 32, (int) $assoc['jobs'] ) );
+		}
+		if ( isset( $assoc['jobs'] ) && 'auto' === $assoc['jobs'] ) {
+			return self::auto_job_count();
+		}
+		return 1;
+	}
+
+	/**
+	 * Default job limit: detected CPUs capped at 4, so the server and database keep CPU headroom.
+	 */
+	private static function auto_job_count(): int {
+		$env  = getenv( 'CFPLL_TPI_CPUS' );
+		$cpus = is_string( $env ) && is_numeric( $env ) ? (int) $env : 0;
+		if ( $cpus <= 0 && is_readable( '/proc/cpuinfo' ) ) {
+			$info = file_get_contents( '/proc/cpuinfo' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- CPU detection on Linux.
+			if ( is_string( $info ) ) {
+				$cpus = (int) preg_match_all( '/^processor\s*:/m', $info );
+			}
+		}
+		if ( $cpus <= 0 ) {
+			$env  = getenv( 'NUMBER_OF_PROCESSORS' );
+			$cpus = is_string( $env ) && is_numeric( $env ) ? (int) $env : 1;
+		}
+		return max( 1, min( 4, $cpus ) );
+	}
+
+	/**
+	 * Prints render cache hit/miss counts when a cache was enabled.
+	 *
+	 * @param RenderCache|null $cache Cache.
+	 */
+	private static function print_cache_stats( ?RenderCache $cache ): void {
+		if ( null === $cache ) {
+			return;
+		}
+		\WP_CLI::line(
+			sprintf(
+				/* translators: 1: reused renders, 2: new renders. */
+				__( 'Render cache: %1$d reused, %2$d rendered.', 'companion-for-polylang' ),
+				$cache->hits,
+				$cache->misses
+			)
+		);
 	}
 
 	/**
@@ -1130,10 +1207,12 @@ final class Command {
 	 * @param string $url     URL.
 	 * @param string $source  TranslatePress only: the URL with the source's slugs, which finds the content
 	 *                        when `$url` has translated ones and no add-on is there to read them.
-	 * @return array{require: string, url: string, command: list<string>}
+	 * @param string $base    Language base URL for a persistent render worker ('' means home).
+	 * @return array{require: string, url: string, command: list<string>, worker: array{context: string, url: string, source: string, base: string}}
 	 */
-	public static function render_job( string $context, string $url, string $source = '' ): array {
-		return 'tp' === $context
+	public static function render_job( string $context, string $url, string $source = '', string $base = '' ): array {
+		$worker_source = 'tp' === $context && '' !== $source && $source !== $url ? $source : '';
+		$job           = 'tp' === $context
 			? array(
 				'require' => __DIR__ . '/tp-context.php',
 				'url'     => $url,
@@ -1146,6 +1225,13 @@ final class Command {
 				'url'     => $url,
 				'command' => array( 'cfpll-tpi-render', '{out}' ),
 			);
+		$job['worker'] = array(
+			'context' => $context,
+			'url'     => $url,
+			'source'  => $worker_source,
+			'base'    => $base,
+		);
+		return $job;
 	}
 
 	/**

@@ -29,3 +29,12 @@ WP_CLI::add_command(
 	},
 	array( 'shortdesc' => 'Internal: renders the --url page for `wp cfpll tp-import verify`.' )
 );
+
+WP_CLI::add_command(
+	'cfpll-tpi-worker',
+	static function ( $args ) {
+		require_once dirname( __DIR__, 2 ) . '/autoload.php';
+		\CompanionForPolylang\Modules\Tpi\Worker::run( array_map( 'strval', (array) $args ) );
+	},
+	array( 'shortdesc' => 'Internal: persistent render worker for `wp cfpll tp-import verify`.' )
+);

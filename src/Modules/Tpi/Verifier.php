@@ -94,6 +94,34 @@ final class Verifier {
 	private int $jobs = 1;
 
 	/**
+	 * Optional persistent render cache.
+	 *
+	 * @var RenderCache|null
+	 */
+	private ?RenderCache $cache = null;
+
+	/**
+	 * Whether baseline verification fetches the Polylang pages over HTTP.
+	 *
+	 * @var bool
+	 */
+	private bool $http = false;
+
+	/**
+	 * Most concurrent HTTP requests when $http is true.
+	 *
+	 * @var int
+	 */
+	private int $http_jobs = 8;
+
+	/**
+	 * Whether parallel renders may use persistent forked Polylang workers.
+	 *
+	 * @var bool
+	 */
+	private bool $workers = false;
+
+	/**
 	 * Whether to compare the full visible page text of both renders (TPI-20).
 	 *
 	 * @var bool
@@ -103,16 +131,24 @@ final class Verifier {
 	/**
 	 * Constructor.
 	 *
-	 * @param Plan    $plan         Plan.
-	 * @param Command $command      Command.
-	 * @param int     $jobs         Child processes to run at once.
-	 * @param bool    $compare_text Compare full visible page text.
+	 * @param Plan             $plan         Plan.
+	 * @param Command          $command      Command.
+	 * @param int              $jobs         Child processes to run at once.
+	 * @param bool             $compare_text Compare full visible page text.
+	 * @param RenderCache|null $cache        Optional render cache.
+	 * @param bool             $http         Baseline only: fetch pages over HTTP.
+	 * @param int              $http_jobs    Most concurrent HTTP requests.
+	 * @param bool             $workers      Use persistent forked Polylang workers when jobs > 1.
 	 */
-	public function __construct( Plan $plan, Command $command, int $jobs = 1, bool $compare_text = false ) {
+	public function __construct( Plan $plan, Command $command, int $jobs = 1, bool $compare_text = false, ?RenderCache $cache = null, bool $http = false, int $http_jobs = 8, bool $workers = false ) {
 		$this->plan         = $plan;
 		$this->command      = $command;
 		$this->jobs         = max( 1, min( 32, $jobs ) );
 		$this->compare_text = $compare_text;
+		$this->cache        = $cache;
+		$this->http         = $http;
+		$this->http_jobs    = max( 1, min( 32, $http_jobs ) );
+		$this->workers      = $workers;
 	}
 
 	/**
@@ -143,11 +179,11 @@ final class Verifier {
 					'locale'      => $locale,
 					'pll_url'     => $pll_url,
 				);
-				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url, $source_url );
-				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $pll_url );
+				$jobs[ 'tp:' . $key ]  = $this->job( 'tp', $tp_url, $source_url );
+				$jobs[ 'pll:' . $key ] = $this->job( 'pll', $pll_url );
 				// The TranslatePress address, asked of Polylang: it must still reach the translation (TPI-44).
 				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $pll_url ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) ) {
-					$jobs[ 'old:' . $key ]   = Command::render_job( 'pll', $tp_url );
+					$jobs[ 'old:' . $key ]   = $this->job( 'pll', $tp_url );
 					$pairs[ $key ]['tp_url'] = $tp_url;
 				}
 			}
@@ -185,17 +221,17 @@ final class Verifier {
 					'pll_url'     => $link,
 					'term'        => $term_id,
 				);
-				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url, $source_url );
-				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $link );
+				$jobs[ 'tp:' . $key ]  = $this->job( 'tp', $tp_url, $source_url );
+				$jobs[ 'pll:' . $key ] = $this->job( 'pll', $link );
 				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $link ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) && ! $this->plan->lists_url_change( $tp_url, $link ) ) {
-					$jobs[ 'old:' . $key ]   = Command::render_job( 'pll', $tp_url );
+					$jobs[ 'old:' . $key ]   = $this->job( 'pll', $tp_url );
 					$pairs[ $key ]['tp_url'] = $tp_url;
 				}
 				$word = $this->plan->pagination[ $lang ] ?? '';
 				if ( $term->count > $per_page && '' !== $word ) {
 					$pairs[ $key ]['page_url'] = trailingslashit( $tp_url ) . $word . '/2/';
 					$pairs[ $key ]['pll_page'] = trailingslashit( $link ) . 'page/2/';
-					$jobs[ 'page:' . $key ]    = Command::render_job( 'pll', $pairs[ $key ]['page_url'] );
+					$jobs[ 'page:' . $key ]    = $this->job( 'pll', $pairs[ $key ]['page_url'] );
 				}
 			}
 		}
@@ -203,7 +239,7 @@ final class Verifier {
 			return array();
 		}
 
-		$renders = Spawner::run( $jobs, $this->jobs );
+		$renders = Spawner::run( $jobs, $this->jobs, $this->cache, $this->workers );
 
 		$printed = array();
 		foreach ( $pairs as $key => $pair ) {
@@ -461,14 +497,22 @@ final class Verifier {
 			}
 			$entries[ $url ]        = $page;
 			$match[ $url ]          = $pll;
-			$jobs[ 'base:' . $url ] = Command::render_job( 'pll', $pll );
+			$jobs[ 'base:' . $url ] = $this->job( 'pll', $pll );
 			$planned[ $url ]        = self::different_path( $url, $pll ) && $this->planned_change( $url, $pll );
 		}
 		$out['matched'] = count( $match );
 		if ( array() === $match ) {
 			return $out;
 		}
-		$renders = Spawner::run( $jobs, $this->jobs );
+		if ( $this->http ) {
+			$fetched = HttpFetcher::run( array_values( $match ), $this->http_jobs, home_url( '/' ) );
+			$renders = array();
+			foreach ( $match as $url => $pll ) {
+				$renders[ 'base:' . $url ] = $fetched[ $pll ] ?? null;
+			}
+		} else {
+			$renders = Spawner::run( $jobs, $this->jobs, $this->cache, $this->workers );
+		}
 		foreach ( $match as $url => $pll ) {
 			$page   = $entries[ $url ];
 			$path   = (string) wp_parse_url( $pll, PHP_URL_PATH );
@@ -625,6 +669,39 @@ final class Verifier {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Builds a render job for a URL with the language base URL used by persistent workers.
+	 *
+	 * @param string $context `tp` or `pll`.
+	 * @param string $url     Target URL.
+	 * @param string $source  TranslatePress source-slug URL, or ''.
+	 * @return array{require: string, url: string, command: list<string>, worker: array{context: string, url: string, source: string, base: string}}
+	 */
+	private function job( string $context, string $url, string $source = '' ): array {
+		return Command::render_job( $context, $url, $source, $this->worker_base( $url ) );
+	}
+
+	/**
+	 * The language base URL (home or language-prefixed home) for a rendered URL, so a persistent
+	 * worker boots the right Polylang/TranslatePress language context.
+	 *
+	 * @param string $url Target URL.
+	 */
+	private function worker_base( string $url ): string {
+		$home_path = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+		$path      = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		if ( '' !== $home_path && str_starts_with( $path, $home_path ) ) {
+			$path = substr( $path, strlen( $home_path ) );
+		}
+		$bits  = array_values( array_filter( explode( '/', trim( $path, '/' ) ), static fn( string $bit ): bool => '' !== $bit ) );
+		$first = (string) ( $bits[0] ?? '' );
+		$slugs = array_values( array_unique( array_merge( array_values( $this->plan->locales ), array_values( $this->plan->tp_slugs ) ) ) );
+		if ( '' !== $first && in_array( $first, $slugs, true ) ) {
+			return home_url( '/' . $first . '/' );
+		}
+		return home_url( '/' );
 	}
 
 	/**

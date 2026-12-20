@@ -335,7 +335,7 @@ final class Types {
 			sprintf(
 				/* translators: 1: base slug, 2: post type or taxonomy name, 3: language code, 4: reason, a sentence fragment. */
 				__( 'The base "%1$s" for %2$s (%3$s) was not saved: %4$s', 'companion-for-polylang' ),
-				$base,
+				rawurldecode( $base ),
 				$label,
 				$lang,
 				$reason
