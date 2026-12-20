@@ -374,6 +374,37 @@ class TpImportFieldVerifyTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `--compare-text` catches English-only header/footer chrome when the head fields match; without
+	 * it the same pages pass (TPI-20). Control: identical visible text passes with the flag.
+	 *
+	 * @spec TPI-20
+	 * @group seo
+	 */
+	public function test_compare_text_catches_untranslated_page_chrome(): void {
+		$about = $this->run_ids['about'];
+		$this->french( $about );
+		$ids                   = array( 'ids' => (string) $about );
+		TpImportFakes::$render = static function ( string $context, string $url ) {
+			unset( $url );
+			$chrome = 'tp' === $context ? 'Boutique' : 'Shop';
+			return '<!doctype html><html lang="fr-FR"><head><title>Page</title><meta name="description" content="Text"></head><body><header>' . esc_html( $chrome ) . '</header><main><h1>Page</h1></main></body></html>';
+		};
+
+		$out = $this->tpi_cli( 'verify', $ids );
+		$this->assertSame( 0, $this->run_exit, 'Head fields alone still pass without the flag. ' . $out );
+
+		$out = $this->tpi_cli( 'verify', $ids + array( 'compare-text' => true ) );
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'text: visible text differs:', $out );
+		$this->assertStringContainsString( 'Boutique', $out );
+		$this->assertStringContainsString( 'Shop', $out );
+
+		TpImportFakes::$render = static fn(): string => '<!doctype html><html lang="fr-FR"><head><title>Page</title><meta name="description" content="Text"></head><body><header>Shop</header><main><h1>Page</h1></main></body></html>';
+		$out                   = $this->tpi_cli( 'verify', $ids + array( 'compare-text' => true ) );
+		$this->assertSame( 0, $this->run_exit, 'Identical visible text passes. ' . $out );
+	}
+
+	/**
 	 * French dictionary rows in both the in-process translator and the dictionary table.
 	 *
 	 * @param array<int, array<string, mixed>> $rows Rows: original, translated, status (default 2).

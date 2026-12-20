@@ -312,6 +312,21 @@ final class Renderer {
 	}
 
 	/**
+	 * Visible page text for `verify --compare-text`: head, script, style, template and comment contents
+	 * are removed, tags stripped, entities decoded and whitespace collapsed (TPI-20).
+	 *
+	 * @param string $html Page HTML.
+	 */
+	public static function visible_text( string $html ): string {
+		$html = (string) preg_replace( '#<!--.*?-->#s', ' ', $html );
+		$html = (string) preg_replace( '#<(?:script|style|noscript|template)\b[^>]*>.*?</(?:script|style|noscript|template)>#is', ' ', $html );
+		$html = (string) preg_replace( '#<head\b[^>]*>.*?</head>#is', ' ', $html );
+		$html = (string) preg_replace( '#<[^>]+>#', ' ', $html );
+		$text = html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return trim( (string) preg_replace( '/[\s\x{00A0}]+/u', ' ', $text ) );
+	}
+
+	/**
 	 * Text as printed: entities decoded, whitespace collapsed.
 	 *
 	 * @param string $text Text.

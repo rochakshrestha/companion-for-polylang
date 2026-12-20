@@ -56,6 +56,16 @@ Not every site has the budget for a premium licence. Personal sites, small shops
 
 Page builder support and more are planned in the [roadmap](docs/ROADMAP.md).
 
+## TranslatePress migration
+
+Moving from TranslatePress to Polylang? The TranslatePress import module has a production cutover checklist in Languages → Companion → TranslatePress import and a read-only readiness command:
+
+```bash
+wp cfpll tp-import readiness --baseline=baseline.json
+```
+
+The checklist covers a fresh `snapshot --taxonomies`, `verify --baseline --content-only --compare-text`, term-archive spot checks, browser checks for page chrome, language switcher and forms, cache/noindex checks (including `--skip-cache-purge`), backup/restore and `undo` rehearsal, and the production database cutover method. See the [WordPress.org readme](readme.txt) for the full steps.
+
 ## Privacy and external services
 
 Companion for Polylang collects no telemetry or usage data and loads no external assets. The optional Machine translation module sends a selected post's title, content and excerpt to Google Cloud Translation or Gemini only when you configure your own API key and run its bulk action. The health check and the TranslatePress baseline snapshot only request pages from your own site (or the `--base` host you provide). See the [WordPress.org readme](readme.txt) for the full external-services and privacy details.

@@ -193,6 +193,67 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `snapshot --taxonomies` includes translated category, tag and custom taxonomy archive URLs and
+	 * reports how many of each type it fetched.
+	 *
+	 * @spec TPI-53
+	 * @group seo
+	 */
+	public function test_snapshot_can_include_translated_taxonomy_archive_urls(): void {
+		$fr = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'Matières',
+				'slug'     => 'matieres',
+			)
+		);
+		pll_set_term_language( $fr, 'fr' );
+		$fr_link = get_term_link( $fr );
+		$this->assertIsString( $fr_link );
+
+		$answers = array();
+		foreach ( get_taxonomies( array( 'public' => true ) ) as $taxonomy ) {
+			if ( ! pll_is_translated_taxonomy( $taxonomy ) ) {
+				continue;
+			}
+			$terms = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'lang'       => '',
+				)
+			);
+			foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+				if ( ! $term instanceof \WP_Term ) {
+					continue;
+				}
+				$link = get_term_link( $term );
+				if ( is_string( $link ) ) {
+					$answers[ $link ] = array( 'html' => $this->html( $term->name, '', $link ) );
+				}
+			}
+		}
+		$this->assertArrayHasKey( $fr_link, $answers, 'fixture: the French category archive URL is built.' );
+		$this->fake_http( $answers );
+		$file = get_temp_dir() . 'cfpll-baseline-taxonomies.json';
+		$out  = $this->tpi_cli(
+			'snapshot',
+			array(
+				'file'       => $file,
+				'urls'       => $this->temp_file( 'tax-urls.txt', '' ),
+				'taxonomies' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, $out );
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+		$this->assertContains( $fr_link, array_column( $data['pages'], 'url' ) );
+		$this->assertStringContainsString( 'URLs by type: taxonomy archives: ' . count( $answers ), $out );
+		$taxonomy_page = current( wp_list_filter( $data['pages'], array( 'url' => $fr_link ) ) );
+		$this->assertSame( 'Matières', $taxonomy_page['title'] );
+		$this->assertArrayHasKey( 'text_hash', $taxonomy_page, 'Snapshot stores a visible-text hash for --compare-text.' );
+	}
+
+	/**
 	 * A baseline built from the current Polylang site gives no difference and renders every entry
 	 * in-process, never in the TranslatePress context; a baseline with another title is a difference.
 	 *
@@ -264,6 +325,53 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 1, $this->run_exit, 'A content difference fails with --content-only too. ' . $out );
+	}
+
+	/**
+	 * `verify --baseline --compare-text` checks the stored visible-text hash: identical text passes,
+	 * different chrome is a content difference, and an older baseline without a hash asks for a fresh
+	 * snapshot (TPI-54).
+	 *
+	 * @spec TPI-54
+	 * @group seo
+	 */
+	public function test_verify_baseline_compare_text_checks_visible_text_hash(): void {
+		$url  = (string) get_permalink( $this->run_ids['about'] );
+		$file = $this->baseline( array( $this->page_entry( $url, array( 'text_hash' => hash( 'sha256', 'Page' ) ) ) ) );
+		$this->pages_answer();
+
+		$out = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'compare-text' => true,
+			)
+		);
+		$this->assertSame( 0, $this->run_exit, 'Identical visible text passes. ' . $out );
+
+		$file = $this->baseline( array( $this->page_entry( $url, array( 'text_hash' => hash( 'sha256', 'Boutique' ) ) ) ) );
+		$out  = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+				'compare-text' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'text: visible text differs from baseline', $out );
+
+		$file = $this->baseline( array( $this->page_entry( $url ) ) );
+		$out  = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+				'compare-text' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $out );
+		$this->assertStringContainsString( 'baseline has no text hash', $out );
 	}
 
 	/**
@@ -422,11 +530,24 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		);
 		$file  = $this->baseline( $pages, '' );
 
+		$grouped = $this->tpi_cli(
+			'verify',
+			array(
+				'baseline'     => $file,
+				'content-only' => true,
+			)
+		);
+		$this->assertSame( 1, $this->run_exit, $grouped );
+		$this->assertStringContainsString( 'Staging environment noise: 1 canonical and 1 robots differences', $grouped );
+		$this->assertStringNotContainsString( '/company/ canonical: staging noindex suppresses the canonical', $grouped, 'Staging noise is grouped by default.' );
+		$this->assertStringNotContainsString( '/company/ robots: staging noindex:', $grouped );
+
 		$out = $this->tpi_cli(
 			'verify',
 			array(
 				'baseline'     => $file,
 				'content-only' => true,
+				'verbose'      => true,
 			)
 		);
 		$this->assertSame( 1, $this->run_exit, $out );

@@ -91,9 +91,16 @@ final class Writer {
 	/**
 	 * Misses of the translations written, for the miss file (TPI-35).
 	 *
-	 * @var list<array{source: int, lang: string, path: string, text: string}>
+	 * @var list<array{source: int, lang: string, path: string, text: string, reason: string}>
 	 */
 	public array $missed = array();
+
+	/**
+	 * Whether a final cache purge ran after `--skip-cache-purge`.
+	 *
+	 * @var bool
+	 */
+	public bool $cache_purged = false;
 
 	/**
 	 * Constructor.
@@ -114,10 +121,24 @@ final class Writer {
 	 * Writes everything, terms first.
 	 */
 	public function write(): void {
-		$this->start();
-		$this->terms();
-		$this->posts( 0, count( $this->sources() ) );
-		$this->finish();
+		$suspend = ! $this->dry() && ! empty( $this->options['skip-cache-purge'] );
+		if ( $suspend ) {
+			Cache::suspend();
+		}
+		try {
+			$this->start();
+			$this->terms();
+			$this->posts( 0, count( $this->sources() ) );
+			$this->finish();
+		} finally {
+			if ( $suspend ) {
+				Cache::restore();
+			}
+		}
+		if ( $suspend && array() === $this->report['errors'] ) {
+			Cache::purge();
+			$this->cache_purged = true;
+		}
 	}
 
 	/**
@@ -152,7 +173,9 @@ final class Writer {
 			}
 			$meta = isset( $term['meta'] ) && is_array( $term['meta'] ) ? $term['meta'] : array();
 			foreach ( (array) ( $term['translations'] ?? array() ) as $lang => $translation ) {
-				$this->term( $live, (string) $lang, (array) $translation, $meta );
+				$translation = (array) $translation;
+				$overrides   = isset( $translation['meta'] ) && is_array( $translation['meta'] ) ? $translation['meta'] : array();
+				$this->term( $live, (string) $lang, $translation, array_merge( $meta, $overrides ) );
 			}
 		}
 	}
@@ -289,10 +312,11 @@ final class Writer {
 	 * @param array<string, mixed> $meta        Term meta key => values.
 	 */
 	private function term( \WP_Term $term, string $lang, array $translation, array $meta = array() ): void {
-		$term_id = (int) $term->term_id;
-		$name    = (string) ( $translation['name'] ?? $term->name );
-		$slug    = (string) ( $translation['slug'] ?? $term->slug );
-		$parent  = $term->parent > 0 ? (int) $this->plan->polylang_term( $term->parent, $lang ) : 0;
+		$term_id     = (int) $term->term_id;
+		$name        = (string) ( $translation['name'] ?? $term->name );
+		$slug        = (string) ( $translation['slug'] ?? $term->slug );
+		$description = (string) ( $translation['description'] ?? $term->description );
+		$parent      = $term->parent > 0 ? (int) $this->plan->polylang_term( $term->parent, $lang ) : 0;
 
 		$existing = $this->plan->polylang_term( $term_id, $lang );
 		if ( $this->dry() ) {
@@ -301,8 +325,9 @@ final class Writer {
 		}
 		if ( null !== $existing ) {
 			$args = array(
-				'name'   => $name,
-				'parent' => $parent,
+				'name'        => $name,
+				'description' => $description,
+				'parent'      => $parent,
 			);
 			if ( $slug !== $term->slug || '' !== (string) get_term_meta( $existing, self::RUN_META, true ) ) {
 				$args['slug'] = $slug;
@@ -331,8 +356,9 @@ final class Writer {
 			$term->taxonomy,
 			$lang,
 			array(
-				'slug'   => $slug,
-				'parent' => $parent,
+				'slug'        => $slug,
+				'description' => $description,
+				'parent'      => $parent,
 			)
 		);
 		if ( is_wp_error( $created ) && 'term_exists' === $created->get_error_code() ) {
@@ -343,8 +369,9 @@ final class Writer {
 				$term->taxonomy,
 				$lang,
 				array(
-					'slug'   => sanitize_title( $slug ) . '-' . $lang . '-' . wp_generate_password( 6, false, false ),
-					'parent' => $parent,
+					'slug'        => sanitize_title( $slug ) . '-' . $lang . '-' . wp_generate_password( 6, false, false ),
+					'description' => $description,
+					'parent'      => $parent,
 				)
 			);
 			if ( is_array( $created ) ) {
@@ -495,6 +522,7 @@ final class Writer {
 				'lang'   => $lang,
 				'path'   => $path,
 				'text'   => (string) ( $miss['text'] ?? '' ),
+				'reason' => (string) ( $miss['reason'] ?? '' ),
 			);
 		}
 		if ( array() !== $names ) {

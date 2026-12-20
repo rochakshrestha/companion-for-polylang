@@ -28,6 +28,29 @@ namespace CompanionForPolylang\Tests\Fixtures {
 	}
 
 	/**
+	 * A stand-in for a cache plugin callback (its class name matches the LiteSpeed pattern).
+	 */
+	final class LiteSpeed_Cache_Probe {
+
+		/**
+		 * Calls seen.
+		 *
+		 * @var int
+		 */
+		public int $count = 0;
+
+		/**
+		 * Purge hook.
+		 *
+		 * @param mixed ...$args Hook arguments.
+		 */
+		public function purge( ...$args ): void {
+			unset( $args );
+			++$this->count;
+		}
+	}
+
+	/**
 	 * State of the fakes.
 	 */
 	final class TpImportFakes {

@@ -413,19 +413,30 @@ class TpImportBundleRunTest extends WP_UnitTestCase {
 	 */
 	public function test_misses_lists_every_untranslated_field_as_csv(): void {
 		$this->dictionary();
-		$csv  = $this->dir . '/misses.csv';
-		$file = $this->export( array( 'misses' => $csv ) );
+		$csv     = $this->dir . '/misses.csv';
+		$summary = $this->dir . '/misses-summary.txt';
+		$file    = $this->export(
+			array(
+				'misses'         => $csv,
+				'misses-summary' => $summary,
+			)
+		);
 
 		$text = (string) file_get_contents( $csv ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertStringStartsWith( "source,language,field,text\n", $text );
 		$this->assertMatchesRegularExpression( '/^' . $this->run_ids['about'] . ',fr,post_content[^,\n]*,"?Who we are\."?$/m', $text, 'the untranslated paragraph' );
 		$this->assertMatchesRegularExpression( '/^' . $this->run_ids['about'] . ',ne,post_title,"?About us"?$/m', $text, 'every field of a language without dictionary rows' );
 		$this->assertDoesNotMatchRegularExpression( '/^' . $this->run_ids['about'] . ',fr,post_title,/m', $text, 'a translated field is no miss' );
+		$summary_text = (string) file_get_contents( $summary ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertStringContainsString( 'By field:', $summary_text );
+		$this->assertStringContainsString( 'post_content', $summary_text );
+		$this->assertStringContainsString( '"Who we are."', $summary_text, 'The most frequent missing string is named.' );
 
 		$applied = $this->dir . '/applied.csv';
 		$out     = $this->tpi_cli( 'apply', array( 'misses' => $applied ), array( $file ) );
 		$this->assertSame( 0, $this->run_exit, $out );
 		$this->assertMatchesRegularExpression( '/^' . $this->run_ids['about'] . ',fr,post_content[^,\n]*,"?Who we are\."?$/m', (string) file_get_contents( $applied ), 'apply writes the misses too' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertStringContainsString( 'Misses summary:', $out );
 	}
 
 	/**

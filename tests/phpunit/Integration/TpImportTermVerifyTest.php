@@ -131,6 +131,8 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 	public function test_plan_lists_term_url_changes(): void {
 		$fr = $this->term_translation( $this->run_ids['raw'], 'matiere' );
 		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
+		$this->tpi_slug( 'term', 'wool', 'ne_NP', 'laine-ne' );
 		$this->assertNotSame( get_term_link( $fr ), home_url( '/fr/category/matieres-premieres/' ), 'Fixture: the two addresses differ.' );
 
 		$out = $this->tpi_cli( 'plan', array() );
@@ -142,8 +144,69 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 			'The term URL change is listed with the taxonomy, the term ID and the TranslatePress address.'
 		);
 
-		// Control: the wool tag has no translation, so no URL change is listed for it.
+		// Control: the wool tag has a translated slug row whose predicted URL equals its TranslatePress URL.
 		$this->assertStringNotContainsString( 'wool', $out );
+	}
+
+	/**
+	 * Shared-slug term URL changes are listed for every language, including predicted URLs before
+	 * the first run creates the translations.
+	 *
+	 * @spec TPI-51
+	 * @group seo
+	 */
+	public function test_plan_lists_every_locale_for_shared_slug_terms_and_predicts_fresh_import(): void {
+		$event = $this->tpi_term( 'post_tag', 'Event', 'event' );
+
+		$fresh = $this->tpi_cli( 'plan', array() );
+		$this->assertSame( 0, $this->run_exit, $fresh );
+		$this->assertStringContainsString( '/fr/tag/event/ shares the source term\'s slug', $fresh );
+		$this->assertStringContainsString( '/ne/tag/event/ shares the source term\'s slug', $fresh );
+
+		$fr = self::factory()->term->create(
+			array(
+				'taxonomy' => 'post_tag',
+				'name'     => 'Événement',
+				'slug'     => 'event',
+			)
+		);
+		pll_set_term_language( $fr, 'fr' );
+		$ne = self::factory()->term->create(
+			array(
+				'taxonomy' => 'post_tag',
+				'name'     => 'कार्यक्रम',
+				'slug'     => 'event',
+			)
+		);
+		pll_set_term_language( $ne, 'ne' );
+		global $wpdb;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		$wpdb->update( $wpdb->terms, array( 'slug' => 'event' ), array( 'term_id' => $fr ) );
+		$wpdb->update( $wpdb->terms, array( 'slug' => 'event' ), array( 'term_id' => $ne ) );
+		// phpcs:enable
+		clean_term_cache( $fr, 'post_tag' );
+		clean_term_cache( $ne, 'post_tag' );
+		pll_save_term_translations(
+			array(
+				'en' => $event,
+				'fr' => $fr,
+				'ne' => $ne,
+			)
+		);
+
+		$out = $this->tpi_cli( 'plan', array() );
+		$this->assertStringContainsString( '/fr/tag/event/ shares the source term\'s slug', $out );
+		$this->assertStringContainsString( '/ne/tag/event/ shares the source term\'s slug', $out );
+
+		$plugin = new \CompanionForPolylang\Plugin();
+		$plan   = new \CompanionForPolylang\Modules\Tpi\Plan( $plugin->adapter(), array() );
+		$source = get_term_link( $event );
+		$this->assertIsString( $source );
+		foreach ( array( $fr, $ne ) as $translation ) {
+			$target = get_term_link( $translation );
+			$this->assertIsString( $target );
+			$this->assertTrue( $plan->lists_url_change( $source, $target ) );
+		}
 	}
 
 	/**
@@ -208,6 +271,60 @@ class TpImportTermVerifyTest extends WP_UnitTestCase {
 
 	/**
 	 * The translated pagination word of a term archive is requested under Polylang; a 301 to the
+	/**
+	 * Expected term-archive differences — a translated term name that TranslatePress printed in the
+	 * source language and a language-pack archive label — are classified and not counted as failures.
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 */
+	public function test_expected_term_archive_title_and_label_differences_are_classified(): void {
+		$fr = $this->term_translation( $this->run_ids['wool'], 'laine' );
+		wp_update_term( $fr, 'post_tag', array( 'name' => 'Laine' ) );
+		$this->tpi_slug( 'term', 'wool', 'fr_FR', 'laine' );
+		$this->assertSame( 'Laine', get_term( $fr )->name, 'Fixture: the French term has a translated name.' );
+		TpImportFakes::$render = static function ( string $context, string $url ) {
+			$title = 'Page';
+			$h1    = 'Page';
+			if ( str_contains( $url, '/tag/laine/' ) ) {
+				$title = 'tp' === $context ? 'Wool Archives' : 'Laine Archives';
+				$h1    = 'tp' === $context ? 'Tag: Wool' : 'Schlagwort: Laine';
+			}
+			return '<!doctype html><html lang="fr-FR"><head><title>' . esc_html( $title ) . '</title><meta name="description" content=""></head><body><h1>' . esc_html( $h1 ) . '</h1></body></html>';
+		};
+
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Expected term-archive differences (not counted):', $out );
+		$this->assertStringContainsString( 'translated term name', $out );
+		$this->assertStringContainsString( 'archive label wording', $out );
+	}
+
+	/**
+	 * An empty term archive's missing Polylang hreflang links are classified as expected; a
+	 * non-empty archive missing them is still a difference.
+	 *
+	 * @spec TPI-50
+	 * @group seo
+	 */
+	public function test_empty_term_archive_hreflang_difference_is_expected(): void {
+		$empty = $this->tpi_term( 'post_tag', 'Empty', 'empty-tag' );
+		$fr    = $this->term_translation( $empty, 'vide' );
+		$this->tpi_slug( 'term', 'empty-tag', 'fr_FR', 'vide' );
+		$this->assertSame( 0, (int) get_term( $fr )->count );
+		TpImportFakes::$render = static function ( string $context, string $url ) {
+			$links = '';
+			if ( str_contains( $url, '/tag/vide/' ) && 'tp' === $context ) {
+				$links = '<link rel="alternate" hreflang="en" href="' . esc_url( home_url( '/tag/empty-tag/' ) ) . '"><link rel="alternate" hreflang="fr" href="' . esc_url( home_url( '/fr/tag/vide/' ) ) . '">';
+			}
+			return '<!doctype html><html lang="fr-FR"><head><title>Empty</title><meta name="description" content="">' . $links . '</head><body><h1>Empty</h1></body></html>';
+		};
+
+		$out = $this->tpi_cli( 'verify', array() );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'empty term archive prints no Polylang hreflang links', $out );
+	}
+
 	/**
 	 * The translated pagination word of a term archive is requested under Polylang; a 301 to the
 	 * Polylang address is no difference, a 404 is a status difference.

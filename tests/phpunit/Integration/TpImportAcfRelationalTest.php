@@ -123,6 +123,8 @@ class TpImportAcfRelationalTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'Misses summary:', $out );
+		$this->assertMatchesRegularExpression( '/Expected: \d+ relational ACF values? kept because the ACF module is off\./', $out );
 
 		$text = (string) file_get_contents( $csv ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the misses file.
 		$this->assertMatchesRegularExpression( '/^' . $id . ',fr,acf:featured,' . $this->ids['R'] . '$/m', $text );

@@ -195,6 +195,25 @@ class TpImportRunTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `readiness` prints the cutover checklist status, known manual gates and open issues, and writes
+	 * nothing.
+	 *
+	 * @spec TPI-01
+	 */
+	public function test_readiness_is_read_only_and_lists_cutover_gates(): void {
+		$before = $this->tpi_counts();
+		$out    = $this->tpi_cli( 'readiness', array( 'ids' => (string) $this->run_ids['story'] ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringContainsString( 'TranslatePress migration readiness (read-only):', $out );
+		$this->assertStringContainsString( 'PASS: plan finds no blocking problem', $out );
+		$this->assertStringContainsString( 'no import run is recorded yet', $out );
+		$this->assertStringContainsString( 'Manual cutover checklist', $out );
+		$this->assertStringContainsString( 'Fluent Forms', $out );
+		$this->assertStringContainsString( 'issues?q=is%3Aissue+is%3Aopen+TPI', $out );
+		$this->assertSame( $before, $this->tpi_counts(), 'readiness writes nothing' );
+	}
+
+	/**
 	 * A field without a translation keeps the English value; the translation is still created and the
 	 * summary counts the misses.
 	 *
@@ -282,6 +301,66 @@ class TpImportRunTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A term translation gets the translated description and SEO title/description; an untranslated
+	 * description and other technical term meta stay the source's.
+	 *
+	 * @spec TPI-11
+	 * @group seo
+	 */
+	public function test_term_descriptions_and_seo_meta_are_translated_or_fall_back(): void {
+		$raw  = $this->run_ids['raw'];
+		$wool = $this->run_ids['wool'];
+		wp_update_term(
+			$raw,
+			'category',
+			array(
+				'description' => 'Wool from Nepal',
+			)
+		);
+		wp_update_term(
+			$wool,
+			'post_tag',
+			array(
+				'description' => 'Soft wool',
+			)
+		);
+		update_term_meta( $raw, 'rank_math_title', 'Raw materials | Shop' );
+		update_term_meta( $raw, 'rank_math_description', 'Wool from Nepal' );
+		update_term_meta( $raw, '_technical', 'keep-me' );
+		TpImportFakes::dict(
+			'fr_FR',
+			array(
+				array(
+					'original'   => 'Raw materials',
+					'translated' => 'Matières premières',
+				),
+				array(
+					'original'   => 'Wool from Nepal',
+					'translated' => 'Laine du Népal',
+				),
+				array(
+					'original'   => 'Raw materials | Shop',
+					'translated' => 'Matières premières | Boutique',
+				),
+			)
+		);
+
+		$out = $this->tpi_cli( 'run', array( 'ids' => (string) $this->run_ids['story'] ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+
+		$fr_raw = (int) pll_get_term( $raw, 'fr' );
+		$this->assertGreaterThan( 0, $fr_raw, 'Control: the French category is created.' );
+		$this->assertSame( 'Laine du Népal', get_term( $fr_raw )->description, 'The translated description is stored.' );
+		$this->assertSame( 'Matières premières | Boutique', get_term_meta( $fr_raw, 'rank_math_title', true ) );
+		$this->assertSame( 'Laine du Népal', get_term_meta( $fr_raw, 'rank_math_description', true ) );
+		$this->assertSame( 'keep-me', get_term_meta( $fr_raw, '_technical', true ), 'Non-SEO term meta is copied unchanged.' );
+
+		$fr_wool = (int) pll_get_term( $wool, 'fr' );
+		$this->assertGreaterThan( 0, $fr_wool, 'Control: the French tag is created.' );
+		$this->assertSame( 'Soft wool', get_term( $fr_wool )->description, 'A description without a translation falls back to the source.' );
+	}
+
+	/**
 	 * A TranslatePress slug over 200 bytes is not cut: the translation keeps the source's slug and
 	 * the old slug is stored for the redirect.
 	 *
@@ -296,12 +375,100 @@ class TpImportRunTest extends WP_UnitTestCase {
 		$plan = $this->tpi_cli( 'plan', array( 'ids' => (string) $this->run_ids['story'] ) );
 		$this->assertStringContainsString( 'URL changes:', $plan );
 		$this->assertStringContainsString( (string) $this->run_ids['story'], $plan, 'plan lists the URL change' );
+		$this->assertStringContainsString( '/fr/' . $long . '/', $plan, 'the old address path is listed' );
+		$this->assertStringContainsString( '/fr/our-story/', $plan, 'the kept address path is listed' );
+
+		$plugin = new \CompanionForPolylang\Plugin();
+		$p      = new \CompanionForPolylang\Modules\Tpi\Plan( $plugin->adapter(), array( 'ids' => (string) $this->run_ids['story'] ) );
+		$this->assertTrue( $p->lists_url_change( home_url( '/fr/' . $long . '/' ), home_url( '/fr/our-story/' ) ), 'both decoded paths match the plan line' );
+		$this->assertTrue( $p->matches_url_change( home_url( '/fr/' . $long . '/' ), home_url( '/fr/our-story/' ) ) );
 
 		$out = $this->tpi_cli( 'run', array( 'ids' => (string) $this->run_ids['story'] ) );
 		$this->assertSame( 0, $this->run_exit, $out );
 		$fr = $this->tpi_translation( $this->run_ids['story'] );
 		$this->assertSame( 'our-story', get_post_field( 'post_name', $fr ) );
 		$this->assertSame( $long, get_post_meta( $fr, '_cfpll_tpi_legacy_slug', true ) );
+	}
+
+	/**
+	 * Normal `verify` ignores a planned overlong-slug 301: the status difference is matched by the
+	 * shared URL-change helper, while an unplanned redirect to the wrong object is still a difference.
+	 *
+	 * @spec TPI-20
+	 * @spec TPI-44
+	 * @group seo
+	 */
+	public function test_verify_accepts_a_planned_overlong_slug_status_change(): void {
+		$long = str_repeat( '%c3%a9t%c3%a9-', 20 ) . 'fin';
+		$this->tpi_slug( 'post', 'our-story', 'fr_FR', $long );
+		$out = $this->tpi_cli( 'run', array( 'ids' => (string) $this->run_ids['story'] ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$fr_url                = home_url( '/fr/our-story/' );
+		$html                  = '<!doctype html><html lang="fr-FR"><head><title>Our story</title><meta name="description" content="Text"></head><body><h1>Our story</h1></body></html>';
+		TpImportFakes::$render = static function ( string $context, string $url ) use ( $fr_url, $html ) {
+			if ( 'pll' === $context ) {
+				if ( untrailingslashit( $url ) === untrailingslashit( $fr_url ) || str_contains( $url, 'fin/' ) ) {
+					return array(
+						'status'   => 301,
+						'location' => $fr_url,
+						'html'     => '',
+					);
+				}
+			}
+			return $html;
+		};
+
+		$out = $this->tpi_cli( 'verify', array( 'ids' => (string) $this->run_ids['story'] ) );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertStringNotContainsString( 'status: TranslatePress', $out );
+	}
+
+	/**
+	 * `--skip-cache-purge` suspends known cache-plugin per-object callbacks, restores them, and calls
+	 * one final purge; without it the cache callback runs on every save.
+	 *
+	 * @spec TPI-26
+	 */
+	public function test_skip_cache_purge_suspends_per_object_purges_and_purges_once(): void {
+		$probe   = new \CompanionForPolylang\Tests\Fixtures\LiteSpeed_Cache_Probe();
+		$purges  = 0;
+		$trigger = static function () use ( &$purges ): void {
+			++$purges;
+		};
+		add_action( 'save_post', array( $probe, 'purge' ) );
+		add_action( 'created_term', array( $probe, 'purge' ) );
+		add_action( 'cfpll_tpi_purge_cache', $trigger );
+		try {
+			$out = $this->tpi_cli(
+				'run',
+				array(
+					'ids'              => (string) $this->run_ids['story'],
+					'skip-cache-purge' => true,
+				)
+			);
+			$this->assertSame( 0, $this->run_exit, $out );
+			$this->assertSame( 0, $probe->count, 'Per-object purges were suspended.' );
+			$this->assertSame( 1, $purges, 'One final purge ran.' );
+			$this->assertStringContainsString( 'Cache purged once after the import.', $out );
+
+			$out = $this->tpi_cli( 'run', array( 'ids' => (string) $this->run_ids['story'] ) );
+			$this->assertSame( 0, $this->run_exit, $out );
+			$this->assertGreaterThan( 0, $probe->count, 'Control: without the flag the cache callback runs.' );
+			$this->assertStringContainsString(
+				'Cache purged once',
+				$this->tpi_cli(
+					'run',
+					array(
+						'ids'              => (string) $this->run_ids['story'],
+						'skip-cache-purge' => true,
+					)
+				)
+			);
+		} finally {
+			remove_action( 'save_post', array( $probe, 'purge' ) );
+			remove_action( 'created_term', array( $probe, 'purge' ) );
+			remove_action( 'cfpll_tpi_purge_cache', $trigger );
+		}
 	}
 
 	/**

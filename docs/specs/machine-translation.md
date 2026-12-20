@@ -62,6 +62,8 @@ Stored under `cfpll_settings[mt]` (`HasSettings`):
 |---|---|---|---|
 | `provider` | `google` \| `gemini` | `google` | The provider called by the action. Anything else falls back to `google`. |
 | `model` | string | `gemini-2.5-flash` | Gemini model name, sanitized to `[a-z0-9.-]`; ignored for Google. |
+| `max_requests` | int, 1 to 1000 | `100` | Maximum provider requests one bulk action may make; extra translations are stopped and reported (issue #258). |
+| `cache` | bool | `true` | Reuse cached translations for unchanged provider, model, language and fields so no duplicate paid request is made (issue #258). |
 
 The API key is **not** stored in `cfpll_settings`. It is a write-only field on the module's tab,
 stored in the existing non-autoloaded secrets option `cfpll_secrets` under the key `mt` (`Options::SECRETS_NAME`).
@@ -71,11 +73,16 @@ when no secret remains). The saved key is never printed back into the settings s
 
 ## Data stored
 
-- `cfpll_settings[mt]`: `provider`, `model` (autoloaded with the other settings).
+- `cfpll_settings[mt]`: `provider`, `model`, `max_requests`, `cache` (autoloaded with the other settings).
 - `cfpll_secrets` (existing option): the MT entry `mt` holds the site's provider API key, one string, **not autoloaded**; deleted by uninstall together with the option.
+- `cfpll_mt_cache` (not autoloaded): response cache keyed by a hash of provider, Gemini model, source
+  and target language and exact source fields, holding translated title/content/excerpt strings, at
+  most 200 entries; cleared when the API key is removed and by uninstall (issue #258).
+- `cfpll_mt_last_run` (not autoloaded): local last-run counts (time, provider, requests, characters
+  sent, cache hits, created, skipped, capped, rate-limited) shown on the settings tab (issue #258).
 - Ordinary posts for created translations. The action's counts travel in the redirect query args
-  `cfpll_mt_created` and `cfpll_mt_skipped` and are never stored. No translation cache, transient or
-  provider response is stored.
+  `cfpll_mt_created`, `cfpll_mt_skipped`, `cfpll_mt_capped` and `cfpll_mt_rate_limited` and are never
+  stored in the redirect args.
 
 ## Acceptance criteria
 
@@ -90,11 +97,11 @@ BULK-17, and Polylang's normal copy of terms, metas, page template, featured ima
 **Settings and key**
 
 - **MT-01** [security] Given an administrator saves the MT tab with provider `gemini`, model
-  `gemini-test`, and API key `test-key`, then `cfpll_settings[mt]` holds exactly
-  `provider => gemini`, `model => gemini-test`; `cfpll_secrets['mt']` holds `test-key`, other secret keys are kept, and the option is not
+  `gemini-test`, maximum requests `25`, cached translations on, and API key `test-key`, then `cfpll_settings[mt]` holds exactly
+  `provider => gemini`, `model => gemini-test`, `max_requests => 25`, `cache => true`; `cfpll_secrets['mt']` holds `test-key`, other secret keys are kept, and the option is not
   autoloaded. Given the tab is saved again with an empty key field, the saved key stays; given the
-  "Remove saved API key" checkbox is checked, the `mt` key is deleted and the option is deleted when no other secret remains. Given an invalid provider or
-  model, they are sanitized to `google` and `gemini-2.5-flash`. Unknown keys are dropped. A save
+  "Remove saved API key" checkbox is checked, the `mt` key is deleted, the cached translations are cleared, and the option is deleted when no other secret remains. Given an invalid provider or
+  model, they are sanitized to `google` and `gemini-2.5-flash`; max requests is clamped to 1..1000. Unknown keys are dropped. A save
   without the `cfpll-options` nonce or by a user without `manage_options` changes nothing (CORE-12).
   Control: a valid save persists the values and the settings screen never contains the saved key.
 - **MT-02** [security] Given the module is on, the MT tab is rendered, then the HTML contains a
@@ -161,7 +168,13 @@ BULK-17, and Polylang's normal copy of terms, metas, page template, featured ima
   sends them) are processed; the rest count as skipped and the notice says so, with the same
   escaping, removable query args and singular/plural rules as BULK-03. A post counts as skipped
   when it is refused (MT-09) or when at least one of its missing translations could not be created
-  (MT-06 to MT-08).
+  (MT-06 to MT-08). Given `max_requests`, no more than that many provider requests are made in one
+  action; translations stopped by the cap are counted as capped and named in the notice. Cached
+  translations make no provider request and do not consume the cap; an unchanged content hash is
+  served from cache and counted as a cache hit (issue #258). The post list shows a pre-run estimate
+  of selected posts' requests and characters up to the cap, and the settings tab shows the last
+  run's local counts. A 429/503 response is retried once with a short backoff; a persistent rate
+  limit is counted and named in the notice without printing the response body or key.
 
 **Coexistence, hook and cost**
 
@@ -212,6 +225,8 @@ API or needs a real API key.
 - Automatic translation on save, duplicate, page load, cron, or any background/retry queue.
 - Overwriting, merging or updating an existing translation; selecting target languages or a different
   status; a UI for editing provider text before it is saved.
-- Translation memory, caching provider responses, glossary management or cost estimates.
+- Glossary management, a user-editable translation memory UI, or exact Google Cloud billing/cost
+  figures (the module shows request/character counts, a per-run cap and local last-run counts, and
+  links to Google Cloud usage pages).
 - DeepL or any provider other than Google Cloud Translation and Gemini; fallback between providers.
 - Real provider calls in CI or requiring an API key for the existing test suite.
