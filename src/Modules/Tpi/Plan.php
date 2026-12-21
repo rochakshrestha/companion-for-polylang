@@ -894,13 +894,14 @@ final class Plan {
 		}
 		$trimmed = trim( rawurldecode( $source_path ), '/' );
 		if ( '' !== $trimmed ) {
-			$page = get_page_by_path( $trimmed );
-			if ( $page instanceof \WP_Post ) {
+			// Look up the path directly instead of through url_to_postid(): that builds and stores the
+			// rewrite_rules option when it is missing, and plan must write nothing (TPI-01).
+			$post_types   = array_values( get_post_types( array( 'public' => true ) ) );
+			$post_types[] = 'attachment';
+			$conflict     = get_page_by_path( $trimmed, OBJECT, array_values( array_unique( $post_types ) ) );
+			if ( $conflict instanceof \WP_Post ) {
 				return $source_path;
 			}
-		}
-		if ( url_to_postid( home_url( $source_path ) ) > 0 ) {
-			return $source_path;
 		}
 		return '';
 	}
