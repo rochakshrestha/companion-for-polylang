@@ -61,6 +61,34 @@ final class Adapter {
 	}
 
 	/**
+	 * TranslatePress's "Do not translate certain paths" advanced setting: whether paths in the list
+	 * are excluded from translation (`exclude`) or only those paths are translated (`include`), and
+	 * the raw newline-separated path patterns (issue #275). Null when the setting is inactive.
+	 *
+	 * @return array{mode: string, paths: string}|null
+	 */
+	public static function translation_paths(): ?array {
+		$advanced = get_option( 'trp_advanced_settings' );
+		if ( ! is_array( $advanced ) ) {
+			return null;
+		}
+		$config = $advanced['translateable_content'] ?? null;
+		if ( ! is_array( $config ) ) {
+			return null;
+		}
+		$mode  = isset( $config['option'] ) && is_string( $config['option'] ) ? $config['option'] : '';
+		$paths = $config['paths'] ?? '';
+		$paths = is_array( $paths ) ? implode( "\n", array_map( 'strval', $paths ) ) : ( is_string( $paths ) ? $paths : '' );
+		if ( ! in_array( $mode, array( 'exclude', 'include' ), true ) || '' === trim( $paths ) ) {
+			return null;
+		}
+		return array(
+			'mode'  => $mode,
+			'paths' => $paths,
+		);
+	}
+
+	/**
 	 * Whether the SEO Pack slug tables exist.
 	 */
 	public static function has_slug_tables(): bool {

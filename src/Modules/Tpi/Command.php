@@ -641,7 +641,7 @@ final class Command {
 	 * : With --baseline, list every staging canonical and robots difference instead of a summary.
 	 *
 	 * [--jobs=<n|auto>]
-	 * : Child processes to run at once while rendering URLs. `auto` uses detected CPUs, capped at 4. Default: 1.
+	 * : Child processes to run at once while rendering URLs. `auto` uses detected CPUs, capped at 4. Default: auto.
 	 *
 	 * [--cache-renders[=<dir>]]
 	 * : Reuse rendered pages from a persistent cache across verify runs (normal and baseline share it).
@@ -655,8 +655,8 @@ final class Command {
 	 * [--http-jobs=<n>]
 	 * : Most concurrent HTTP requests with --http-render. Default: 8.
 	 *
-	 * [--workers]
-	 * : With --jobs above 1, use persistent forked Polylang render workers (requires the pcntl extension).
+	 * [--[no-]workers]
+	 * : With --jobs above 1, use persistent forked Polylang render workers (default: on; --no-workers uses one child process per URL; requires the pcntl extension, otherwise the bounded child pool is used).
 	 *
 	 * [--compare-text]
 	 * : Also compare the full visible body text (header, footer, menus and content), not only head fields.
@@ -679,7 +679,7 @@ final class Command {
 			\WP_CLI::error( __( '--http-render requires the PHP curl extension.', 'companion-for-polylang' ) );
 		}
 		$http_jobs = isset( $assoc['http-jobs'] ) && is_numeric( $assoc['http-jobs'] ) ? max( 1, min( 32, (int) $assoc['http-jobs'] ) ) : 8;
-		$workers   = ! empty( $assoc['workers'] );
+		$workers   = ! array_key_exists( 'workers', $assoc ) || ! empty( $assoc['workers'] );
 		$plan      = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
 		if ( isset( $assoc['baseline'] ) && is_string( $assoc['baseline'] ) && '' !== $assoc['baseline'] ) {
 			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ), ! empty( $assoc['verbose'] ), ! empty( $assoc['compare-text'] ), $cache, $http, $http_jobs, $workers );
@@ -843,6 +843,9 @@ final class Command {
 	 * [--taxonomies]
 	 * : Also include translated category, tag and other public taxonomy archive URLs.
 	 *
+	 * [--http-jobs=<n>]
+	 * : Most concurrent HTTP requests when fetching snapshot URLs. Default: 8. Use 1 for sequential WordPress HTTP API fetching (also used when curl is unavailable).
+	 *
 	 * @param string[]             $args  Arguments.
 	 * @param array<string, mixed> $assoc Options.
 	 */
@@ -854,9 +857,13 @@ final class Command {
 		}
 		$base          = isset( $assoc['base'] ) && is_string( $assoc['base'] ) ? $assoc['base'] : home_url();
 		$limit         = isset( $assoc['limit'] ) && is_numeric( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 2000;
+		$http_jobs     = isset( $assoc['http-jobs'] ) && is_numeric( $assoc['http-jobs'] ) ? max( 1, min( 32, (int) $assoc['http-jobs'] ) ) : 8;
 		$host          = (string) wp_parse_url( $base, PHP_URL_HOST );
 		$taxonomy_urls = ! empty( $assoc['taxonomies'] ) ? $this->taxonomy_urls( $base ) : array();
-		$taxonomy_set  = array_fill_keys( $taxonomy_urls, true );
+		$taxonomy_set  = array();
+		foreach ( $taxonomy_urls as $taxonomy_url ) {
+			$taxonomy_set[ self::snapshot_url_key( $taxonomy_url ) ] = true;
+		}
 
 		$kept = array();
 		$seen = array();
@@ -867,10 +874,11 @@ final class Command {
 				$skip[] = $url;
 				continue;
 			}
-			if ( isset( $seen[ $url ] ) ) {
+			$key = self::snapshot_url_key( $url );
+			if ( isset( $seen[ $key ] ) ) {
 				continue;
 			}
-			$seen[ $url ] = true;
+			$seen[ $key ] = true;
 			if ( count( $kept ) >= $limit ) {
 				$over[] = $url;
 				continue;
@@ -878,70 +886,71 @@ final class Command {
 			$kept[] = $url;
 		}
 
-		$pages = array();
-		$index = 0;
-		$total = count( $kept );
-		while ( $index < $total ) {
-			$url      = $kept[ $index++ ];
-			$response = wp_remote_get(
-				$url,
-				array(
-					'timeout'     => 20,
-					'redirection' => 0,
-				)
-			);
-			if ( is_wp_error( $response ) ) {
-				\WP_CLI::error( $response->get_error_message() );
-			}
-			$body     = (string) wp_remote_retrieve_body( $response );
-			$head     = Renderer::head( $body );
-			$robots   = $head['robots'];
-			$x_robots = wp_remote_retrieve_header( $response, 'x-robots-tag' );
-			if ( is_string( $x_robots ) && '' !== $x_robots ) {
-				$robots = '' === $robots ? $x_robots : $robots . ', ' . $x_robots;
-			}
-			$location = wp_remote_retrieve_header( $response, 'location' );
-			$location = is_array( $location ) ? implode( ', ', array_map( 'strval', $location ) ) : (string) $location;
-			$pages[]  = array(
-				'url'         => $url,
-				'status'      => (int) wp_remote_retrieve_response_code( $response ),
-				'location'    => $location,
-				'lang'        => $head['lang'],
-				'title'       => $head['title'],
-				'description' => $head['description'],
-				'h1'          => $head['h1'],
-				'canonical'   => $head['canonical'],
-				'robots'      => $robots,
-				'hreflang'    => (object) $head['hreflang'],
-				'text_hash'   => hash( 'sha256', Renderer::visible_text( $body ) ),
-			);
-			if ( ! empty( $assoc['taxonomies'] ) ) {
-				foreach ( $head['hreflang'] as $href ) {
-					$href = trim( (string) $href );
-					if ( '' === $href ) {
-						continue;
-					}
-					if ( ! self::snapshot_url_allowed( $href, $host ) ) {
-						if ( ! isset( $seen[ $href ] ) ) {
-							$seen[ $href ] = true;
-							$skip[]        = $href;
+		$pages  = array();
+		$cursor = 0;
+		$total  = count( $kept );
+		while ( $cursor < $total ) {
+			$batch   = array_slice( $kept, $cursor );
+			$fetched = $this->snapshot_fetch_batch( $batch, $base, $http_jobs, 20 );
+			foreach ( $batch as $url ) {
+				$result = $fetched[ $url ] ?? null;
+				if ( $result instanceof \WP_Error ) {
+					\WP_CLI::error( $result->get_error_message() );
+				}
+				if ( ! is_array( $result ) ) {
+					/* translators: %s: URL. */
+					\WP_CLI::error( sprintf( __( 'The request to %s failed.', 'companion-for-polylang' ), $url ) );
+				}
+				$body     = (string) ( $result['html'] ?? '' );
+				$head     = Renderer::head( $body );
+				$robots   = $head['robots'];
+				$x_robots = (string) ( $result['x_robots_tag'] ?? '' );
+				if ( '' !== $x_robots ) {
+					$robots = '' === $robots ? $x_robots : $robots . ', ' . $x_robots;
+				}
+				$pages[] = array(
+					'url'         => $url,
+					'status'      => (int) ( $result['status'] ?? 0 ),
+					'location'    => (string) ( $result['location'] ?? '' ),
+					'lang'        => $head['lang'],
+					'title'       => $head['title'],
+					'description' => $head['description'],
+					'h1'          => $head['h1'],
+					'canonical'   => $head['canonical'],
+					'robots'      => $robots,
+					'hreflang'    => (object) $head['hreflang'],
+					'text_hash'   => hash( 'sha256', Renderer::visible_text( $body ) ),
+				);
+				if ( ! empty( $assoc['taxonomies'] ) ) {
+					foreach ( $head['hreflang'] as $href ) {
+						$href = trim( (string) $href );
+						if ( '' === $href ) {
+							continue;
 						}
-						continue;
+						$key = self::snapshot_url_key( $href );
+						if ( ! self::snapshot_url_allowed( $href, $host ) ) {
+							if ( ! isset( $seen[ $key ] ) ) {
+								$seen[ $key ] = true;
+								$skip[]       = $href;
+							}
+							continue;
+						}
+						if ( isset( $seen[ $key ] ) ) {
+							continue;
+						}
+						$seen[ $key ] = true;
+						if ( count( $kept ) >= $limit ) {
+							$over[] = $href;
+							continue;
+						}
+						$kept[] = $href;
 					}
-					if ( isset( $seen[ $href ] ) ) {
-						continue;
-					}
-					$seen[ $href ] = true;
-					if ( count( $kept ) >= $limit ) {
-						$over[] = $href;
-						continue;
-					}
-					$kept[] = $href;
-					++$total;
 				}
 			}
+			$cursor += count( $batch );
+			$total   = count( $kept );
 		}
-		$taxonomy_count = count( array_filter( $kept, static fn( string $url ): bool => isset( $taxonomy_set[ $url ] ) ) );
+		$taxonomy_count = count( array_filter( $kept, static fn( string $url ): bool => isset( $taxonomy_set[ self::snapshot_url_key( $url ) ] ) ) );
 		$other_count    = count( $kept ) - $taxonomy_count;
 
 		$error = Bundle::write_private(
@@ -1000,6 +1009,105 @@ final class Command {
 	private static function snapshot_url_allowed( string $url, string $host ): bool {
 		$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
 		return in_array( $scheme, array( 'http', 'https' ), true ) && wp_parse_url( $url, PHP_URL_HOST ) === $host;
+	}
+
+	/**
+	 * Fetches one snapshot batch. Uses `curl_multi` concurrency unless disabled by `--http-jobs=1` or
+	 * curl is unavailable, in which case it falls back to the WordPress HTTP API sequentially. A URL
+	 * that fails during the concurrent batch is retried sequentially once after the batch.
+	 *
+	 * @param string[] $urls      URLs.
+	 * @param string   $base      Base URL/origin.
+	 * @param int      $http_jobs Most concurrent requests.
+	 * @param int      $timeout   Per-request timeout in seconds.
+	 * @return array<string, array{status: int, location: string, html: string, x_robots_tag?: string}|\WP_Error>
+	 */
+	private function snapshot_fetch_batch( array $urls, string $base, int $http_jobs, int $timeout ): array {
+		$out = array();
+		if ( $http_jobs > 1 && HttpFetcher::available() ) {
+			$fetched = HttpFetcher::run( $urls, $http_jobs, $base, $timeout );
+			$retry   = array();
+			foreach ( $urls as $url ) {
+				$result = $fetched[ $url ] ?? null;
+				if ( is_array( $result ) ) {
+					$out[ $url ] = $result;
+				} elseif ( $result instanceof \WP_Error ) {
+					$out[ $url ] = $result;
+				} else {
+					$retry[] = $url;
+				}
+			}
+			foreach ( $retry as $url ) {
+				$out[ $url ] = $this->snapshot_fetch_url( $url, $timeout );
+			}
+			return $out;
+		}
+		foreach ( $urls as $url ) {
+			$out[ $url ] = $this->snapshot_fetch_url( $url, $timeout );
+		}
+		return $out;
+	}
+
+	/**
+	 * Fetches one URL through the WordPress HTTP API (sequential fallback and retry).
+	 *
+	 * @param string $url     URL.
+	 * @param int    $timeout Per-request timeout in seconds.
+	 * @return array{status: int, location: string, html: string, x_robots_tag: string}|\WP_Error
+	 */
+	private function snapshot_fetch_url( string $url, int $timeout ): array|\WP_Error {
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout'     => $timeout,
+				'redirection' => 0,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		return array(
+			'status'       => (int) wp_remote_retrieve_response_code( $response ),
+			'location'     => self::snapshot_response_header( $response, 'location' ),
+			'html'         => (string) wp_remote_retrieve_body( $response ),
+			'x_robots_tag' => self::snapshot_response_header( $response, 'x-robots-tag' ),
+		);
+	}
+
+	/**
+	 * A response header as a string (multiple headers joined with a comma).
+	 *
+	 * @param array<string, mixed> $response WP HTTP response.
+	 * @param string               $name     Header name.
+	 */
+	private static function snapshot_response_header( array $response, string $name ): string {
+		$value = wp_remote_retrieve_header( $response, $name );
+		return is_array( $value ) ? implode( ', ', array_map( 'strval', $value ) ) : (string) $value;
+	}
+
+	/**
+	 * Canonical dedupe key for a snapshot URL: lower-case scheme/host, percent-decoded path and no
+	 * trailing slash, so percent-encoded taxonomy URLs and raw-Unicode hreflang targets collapse to
+	 * one baseline entry (issue #276). The original URL format is kept for fetching and storing.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function snapshot_url_key( string $url ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) ) {
+			return $url;
+		}
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
+		$host   = strtolower( (string) ( $parts['host'] ?? '' ) );
+		$port   = isset( $parts['port'] ) && '' !== (string) $parts['port'] ? ':' . (int) $parts['port'] : '';
+		$path   = rawurldecode( (string) ( $parts['path'] ?? '/' ) );
+		$path   = '/' . ltrim( $path, '/' );
+		if ( '/' !== $path ) {
+			$path = untrailingslashit( $path );
+		}
+		$query    = isset( $parts['query'] ) && '' !== (string) $parts['query'] ? '?' . (string) $parts['query'] : '';
+		$fragment = isset( $parts['fragment'] ) && '' !== (string) $parts['fragment'] ? '#' . (string) $parts['fragment'] : '';
+		return $scheme . '://' . $host . $port . $path . $query . $fragment;
 	}
 
 	/**
@@ -1184,10 +1292,7 @@ final class Command {
 		if ( isset( $assoc['jobs'] ) && is_numeric( $assoc['jobs'] ) ) {
 			return max( 1, min( 32, (int) $assoc['jobs'] ) );
 		}
-		if ( isset( $assoc['jobs'] ) && 'auto' === $assoc['jobs'] ) {
-			return self::auto_job_count();
-		}
-		return 1;
+		return self::auto_job_count();
 	}
 
 	/**

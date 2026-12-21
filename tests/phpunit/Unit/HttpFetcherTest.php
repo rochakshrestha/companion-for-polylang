@@ -66,6 +66,12 @@ class HttpFetcherTest extends WP_UnitTestCase {
 				header( "Location: /fr/target/" );
 				return;
 			}
+			if ( "/robots" === $path ) {
+				header( "Content-Type: text/html; charset=utf-8" );
+				header( "X-Robots-Tag: noindex, nofollow" );
+				echo "<html>robots</html>";
+				return;
+			}
 			header( "Content-Type: text/html; charset=utf-8" );
 			echo "<html>ok</html>";
 			'
@@ -92,6 +98,7 @@ class HttpFetcherTest extends WP_UnitTestCase {
 				array(
 					$origin . '/ok',
 					$origin . '/redirect',
+					$origin . '/robots',
 					$origin . '/ok',
 					'',
 					'https://example.com/fr/about/',
@@ -114,6 +121,16 @@ class HttpFetcherTest extends WP_UnitTestCase {
 					'html'     => '',
 				),
 				$out[ $origin . '/redirect' ]
+			);
+			$this->assertSame(
+				array(
+					'status'       => 200,
+					'location'     => '',
+					'html'         => '<html>robots</html>',
+					'x_robots_tag' => 'noindex, nofollow',
+				),
+				$out[ $origin . '/robots' ],
+				'The X-Robots-Tag header is returned when present.'
 			);
 			$this->assertNull( $out['https://example.com/fr/about/'], 'Another origin is refused in the same batch.' );
 		} finally {

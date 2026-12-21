@@ -123,6 +123,20 @@ final class Plan {
 	private ?array $scope_texts = null;
 
 	/**
+	 * Normalized TranslatePress translated/excluded path rules, or null when unset (issue #275).
+	 *
+	 * @var array{mode: string, paths: list<string>}|null
+	 */
+	private ?array $translation_path_rules = null;
+
+	/**
+	 * Whether translation path rules were read.
+	 *
+	 * @var bool
+	 */
+	private bool $translation_paths_read = false;
+
+	/**
 	 * Translated bases to write to SLUG: `taxonomy:category` => language slug => base.
 	 *
 	 * @var array<string, array<string, string>>
@@ -558,10 +572,33 @@ final class Plan {
 			if ( ! $term instanceof \WP_Term ) {
 				continue;
 			}
-			$source_link = get_term_link( $term );
-			$source_path = is_string( $source_link ) ? (string) wp_parse_url( $source_link, PHP_URL_PATH ) : '';
+			// TranslatePress's source archive uses its original slug from the slug tables, even when the
+			// source term's slug was renamed locally (issue #272).
+			$source_tp   = $this->tp_term_path( $term, $this->default );
+			$source_path = (string) wp_parse_url( $source_tp, PHP_URL_PATH );
 			if ( '' === $source_path ) {
 				continue;
+			}
+			$source_slug     = $this->source_term_slug( $term );
+			$conflict        = $this->source_archive_conflict( $term, $source_path );
+			$source_excluded = $this->is_translation_excluded( $source_path );
+			if ( $source_excluded ) {
+				$this->url_changes[] = sprintf(
+					/* translators: 1: taxonomy, 2: term ID, 3: source archive path. */
+					__( '%1$s %2$d: the source term archive %3$s is excluded from translation in TranslatePress; TranslatePress served it without hreflang while Polylang serves the archive with hreflang.', 'companion-for-polylang' ),
+					$term->taxonomy,
+					$id,
+					$source_path
+				);
+			} elseif ( '' !== $conflict ) {
+				$this->url_changes[] = sprintf(
+					/* translators: 1: taxonomy, 2: term ID, 3: source archive path, 4: conflicting page path. */
+					__( '%1$s %2$d: the source term archive %3$s conflicts with the page at %4$s; TranslatePress served it without hreflang while Polylang serves the archive with hreflang.', 'companion-for-polylang' ),
+					$term->taxonomy,
+					$id,
+					$source_path,
+					$conflict
+				);
 			}
 			foreach ( $this->locales as $locale => $lang ) {
 				$translation = $this->polylang_term( $id, $lang );
@@ -577,7 +614,29 @@ final class Plan {
 					continue;
 				}
 				$link_path = (string) wp_parse_url( $link, PHP_URL_PATH );
-				if ( $slug === $term->slug ) {
+				if ( $source_excluded ) {
+					$this->url_changes[] = sprintf(
+						/* translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive. */
+						__( '%1$s %2$d: the term archive %3$s is excluded from translation in TranslatePress; TranslatePress redirected it to %4$s while Polylang serves %3$s.', 'companion-for-polylang' ),
+						$term->taxonomy,
+						$id,
+						$link_path,
+						$source_path
+					);
+					continue;
+				}
+				if ( '' !== $conflict ) {
+					$this->url_changes[] = sprintf(
+						/* translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive. */
+						__( '%1$s %2$d: the term archive %3$s conflicts with the page at its source path; TranslatePress redirected it to %4$s while Polylang serves %3$s.', 'companion-for-polylang' ),
+						$term->taxonomy,
+						$id,
+						$link_path,
+						$source_path
+					);
+					continue;
+				}
+				if ( $slug === $source_slug ) {
 					$this->url_changes[] = sprintf(
 						/* translators: 1: taxonomy, 2: term ID, 3: archive in its language, 4: source archive. */
 						__( '%1$s %2$d: the term archive %3$s shares the source term\'s slug; TranslatePress redirected it to %4$s while Polylang serves %3$s.', 'companion-for-polylang' ),
@@ -616,6 +675,14 @@ final class Plan {
 		}
 		foreach ( $this->url_changes as $line ) {
 			$line = rawurldecode( $line );
+			if ( $from_path === $to_path ) {
+				// Lines naming a term archive only as the redirect target of another archive do not make
+				// that archive itself a planned change (issue #272).
+				if ( preg_match( '/(?:the\s+(?:[\p{L}\p{N}_-]+\s+)*)?term archive\s+' . preg_quote( $from_path, '/' ) . '(?:[\s.,;]|$)/u', $line ) ) {
+					return true;
+				}
+				continue;
+			}
 			if ( str_contains( $line, $from_path ) && str_contains( $line, $to_path ) ) {
 				return true;
 			}
@@ -653,9 +720,13 @@ final class Plan {
 		if ( $this->lists_url_change( $from, $to ) ) {
 			return true;
 		}
-		$to_path = self::decoded_path( $to );
-		$to_slug = basename( untrailingslashit( $to_path ) );
+		$from_path = self::decoded_path( $from );
+		$to_path   = self::decoded_path( $to );
+		$to_slug   = basename( untrailingslashit( $to_path ) );
 		if ( '' === $to_path ) {
+			return false;
+		}
+		if ( '' !== $from_path && $from_path === $to_path ) {
 			return false;
 		}
 		foreach ( $this->url_changes as $line ) {
@@ -663,11 +734,175 @@ final class Plan {
 			if ( str_contains( $line, $to_path ) ) {
 				return true;
 			}
-			if ( '' !== $to_slug && str_contains( $line, $to_slug ) && ( str_contains( $line, '301' ) || false !== stripos( $line, 'redirect' ) ) ) {
+			if ( '' !== $to_slug && preg_match( '/(?<![\p{L}\p{N}_-])' . preg_quote( $to_slug, '/' ) . '(?![\p{L}\p{N}_-])/u', $line ) && ( str_contains( $line, '301' ) || false !== stripos( $line, 'redirect' ) ) ) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether `plan` lists an hreflang expectation for an address (for example a source term archive
+	 * that conflicts with a page, issue #275).
+	 *
+	 * @param string $url Address.
+	 */
+	public function lists_hreflang_change( string $url ): bool {
+		$path = self::decoded_path( $url );
+		if ( '' === $path ) {
+			return false;
+		}
+		foreach ( $this->url_changes as $line ) {
+			$line = rawurldecode( $line );
+			if ( str_contains( $line, $path ) && false !== stripos( $line, 'hreflang' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether TranslatePress excludes a source-language path from translation through its "Do not
+	 * translate certain paths" advanced setting, in either exclude mode or include mode (issue #275).
+	 * On an excluded path TranslatePress prints no hreflang and redirects translated URLs to the
+	 * default-language source path.
+	 *
+	 * @param string $path Source-language URL path.
+	 */
+	public function is_translation_excluded( string $path ): bool {
+		$rules = $this->translation_path_rules();
+		if ( null === $rules ) {
+			return false;
+		}
+		$matched = self::excluded_path_matches( $rules['paths'], $path );
+		return 'exclude' === $rules['mode'] ? $matched : ! $matched;
+	}
+
+	/**
+	 * Normalized TranslatePress path-rule configuration, read once (issue #275).
+	 *
+	 * @return array{mode: string, paths: list<string>}|null
+	 */
+	private function translation_path_rules(): ?array {
+		if ( $this->translation_paths_read ) {
+			return $this->translation_path_rules;
+		}
+		$this->translation_paths_read = true;
+		$config                       = TranslatePress::translation_paths();
+		if ( null === $config ) {
+			return null;
+		}
+		$home     = untrailingslashit( (string) home_url() );
+		$prefixes = array();
+		if ( $this->default_subdirectory && isset( $this->tp_slugs[ $this->default ] ) && '' !== $this->tp_slugs[ $this->default ] ) {
+			$prefixes[] = $home . '/' . $this->tp_slugs[ $this->default ];
+		}
+		$prefixes[] = $home;
+		$paths      = array();
+		foreach ( explode( "\n", str_replace( "\r", '', $config['paths'] ) ) as $rule ) {
+			$rule = trim( $rule );
+			if ( '' === $rule ) {
+				continue;
+			}
+			foreach ( $prefixes as $prefix ) {
+				if ( 0 === stripos( $rule, $prefix ) ) {
+					$rule = substr( $rule, strlen( $prefix ) );
+					break;
+				}
+			}
+			$rule = trim( rawurldecode( $rule ), '/' );
+			if ( '' === $rule ) {
+				$rule = '{{home}}';
+			}
+			$paths[] = $rule;
+		}
+		if ( array() === $paths ) {
+			return null;
+		}
+		$this->translation_path_rules = array(
+			'mode'  => $config['mode'],
+			'paths' => array_values( array_unique( $paths ) ),
+		);
+		return $this->translation_path_rules;
+	}
+
+	/**
+	 * TranslatePress's path matching: an exact path or a trailing `/*` matching a deeper path below
+	 * the prefix (does not match the prefix itself).
+	 *
+	 * @param string[] $rules Normalized rules.
+	 * @param string   $path  Source-language URL path.
+	 */
+	private static function excluded_path_matches( array $rules, string $path ): bool {
+		$path = rawurldecode( $path );
+		$cut  = strpos( $path, '?' );
+		if ( false !== $cut ) {
+			$path = substr( $path, 0, $cut );
+		}
+		$current = trim( $path, '/' );
+		if ( '' === $current ) {
+			$current = '{{home}}';
+		}
+		$parts = explode( '/', $current );
+		foreach ( $rules as $rule ) {
+			if ( ! str_contains( $rule, '*' ) ) {
+				if ( untrailingslashit( $current ) === untrailingslashit( $rule ) || $current === $rule ) {
+					return true;
+				}
+				continue;
+			}
+			$prefix = str_replace( '/*', '', $rule );
+			$base   = explode( '/', trim( $prefix, '/' ) );
+			if ( count( $parts ) <= count( $base ) ) {
+				continue;
+			}
+			$same = true;
+			foreach ( $base as $index => $segment ) {
+				if ( 0 !== strcmp( $parts[ $index ] ?? '', $segment ) ) {
+					$same = false;
+					break;
+				}
+			}
+			if ( $same ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The path of a source post/page that conflicts with a term archive's source path, or '' (issue
+	 * #275: a term archive whose source path is also a page, as the real Training category).
+	 *
+	 * @param \WP_Term $term        Source term.
+	 * @param string   $source_path TranslatePress source archive path.
+	 */
+	private function source_archive_conflict( \WP_Term $term, string $source_path ): string {
+		unset( $term );
+		if ( '' === $source_path ) {
+			return '';
+		}
+		foreach ( $this->posts as $id ) {
+			$permalink = get_permalink( (int) $id );
+			if ( ! is_string( $permalink ) || '' === $permalink ) {
+				continue;
+			}
+			$path = (string) wp_parse_url( $permalink, PHP_URL_PATH );
+			if ( '' !== $path && self::same_path( $source_path, $path ) ) {
+				return $path;
+			}
+		}
+		$trimmed = trim( rawurldecode( $source_path ), '/' );
+		if ( '' !== $trimmed ) {
+			$page = get_page_by_path( $trimmed );
+			if ( $page instanceof \WP_Post ) {
+				return $source_path;
+			}
+		}
+		if ( url_to_postid( home_url( $source_path ) ) > 0 ) {
+			return $source_path;
+		}
+		return '';
 	}
 
 	/**
@@ -843,7 +1078,9 @@ final class Plan {
 			$path = substr( $path, strlen( $this->default ) + 1 );
 		}
 		$path = '' === $path ? '/' : $path;
-		if ( ! $source && $locale !== $this->default ) {
+		if ( $source || $locale === $this->default ) {
+			$path = $this->source_term_path( $term, $path );
+		} else {
 			$path = $this->translated_term_path( $term, $path, $locale );
 		}
 		return $locale === $this->default && ! $this->default_subdirectory
@@ -962,6 +1199,37 @@ final class Plan {
 	}
 
 	/**
+	 * A term archive path with each term and ancestor segment replaced by the source term's
+	 * TranslatePress original slug (issue #272).
+	 *
+	 * @param \WP_Term $term Source term.
+	 * @param string   $path Archive path.
+	 */
+	private function source_term_path( \WP_Term $term, string $path ): string {
+		$segments = explode( '/', $path );
+		$slugs    = array();
+		foreach ( array_merge( array( $term->term_id ), get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' ) ) as $id ) {
+			$related = get_term( (int) $id );
+			if ( $related instanceof \WP_Term ) {
+				$source                                  = $this->source_term_slug( $related );
+				$slugs[ $related->slug ]                 = $source;
+				$slugs[ rawurldecode( $related->slug ) ] = $source;
+				$slugs[ $source ]                        = $source;
+			}
+		}
+		foreach ( $segments as $i => $segment ) {
+			if ( '' === $segment ) {
+				continue;
+			}
+			$source = $slugs[ $segment ] ?? $slugs[ rawurldecode( $segment ) ] ?? '';
+			if ( '' !== $source ) {
+				$segments[ $i ] = $source;
+			}
+		}
+		return implode( '/', $segments );
+	}
+
+	/**
 	 * A term archive path with each segment translated from the slug tables: the slugs of the term
 	 * and its ancestors from `term`, the taxonomy base from `taxonomy`.
 	 *
@@ -975,8 +1243,10 @@ final class Plan {
 		foreach ( array_merge( array( $term->term_id ), get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' ) ) as $id ) {
 			$related = get_term( (int) $id );
 			if ( $related instanceof \WP_Term ) {
+				$source                                  = $this->source_term_slug( $related );
 				$slugs[ $related->slug ]                 = $related;
 				$slugs[ rawurldecode( $related->slug ) ] = $related;
+				$slugs[ $source ]                        = $related;
 			}
 		}
 		$lang = $this->locales[ $locale ] ?? '';
@@ -1018,7 +1288,36 @@ final class Plan {
 	 */
 	public function term_slug( \WP_Term $term, string $locale ): string {
 		$translated = $this->translated_term_slug( $term, $locale );
-		return '' !== $translated ? $translated : $term->slug;
+		return '' !== $translated ? $translated : $this->source_term_slug( $term );
+	}
+
+	/**
+	 * TranslatePress's original source slug for a term: the slug-table original that matches the
+	 * term's current slug, name or default-language suffix alias, else the current slug (issue #272).
+	 *
+	 * @param \WP_Term $term Source term.
+	 */
+	public function source_term_slug( \WP_Term $term ): string {
+		$current = (string) $term->slug;
+		foreach ( array( $current, rawurldecode( $current ) ) as $slug ) {
+			foreach ( array( 'term', 'other' ) as $type ) {
+				foreach ( array_keys( $this->slugs[ $type ] ?? array() ) as $original ) {
+					if ( 0 === strcasecmp( (string) $original, $slug ) ) {
+						return (string) $original;
+					}
+				}
+			}
+		}
+		foreach ( $this->term_slug_keys( $term ) as $candidate ) {
+			foreach ( array( 'term', 'other' ) as $type ) {
+				foreach ( array_keys( $this->slugs[ $type ] ?? array() ) as $original ) {
+					if ( 0 === strcasecmp( (string) $original, $candidate ) ) {
+						return (string) $original;
+					}
+				}
+			}
+		}
+		return $current;
 	}
 
 	/**

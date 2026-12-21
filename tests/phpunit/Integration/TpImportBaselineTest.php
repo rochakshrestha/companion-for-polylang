@@ -7,6 +7,7 @@
 
 namespace CompanionForPolylang\Tests\Integration;
 
+use CompanionForPolylang\Modules\Tpi\HttpFetcher;
 use CompanionForPolylang\Tests\Fixtures\TpImportFakes;
 use CompanionForPolylang\Tests\Fixtures\TpImportRunSite;
 use WP_UnitTestCase;
@@ -64,9 +65,10 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->tpi_run_set_up();
 		TpImportFakes::$child_only = true;
-		$this->fetched             = array();
-		$this->http_args           = array();
-		$this->requested           = array(
+		HttpFetcher::use_runner( null );
+		$this->fetched   = array();
+		$this->http_args = array();
+		$this->requested = array(
 			'pll' => array(),
 			'tp'  => array(),
 		);
@@ -76,6 +78,7 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 	 * Restores Polylang.
 	 */
 	public function tear_down(): void {
+		HttpFetcher::use_runner( null );
 		$this->tpi_run_tear_down();
 		parent::tear_down();
 	}
@@ -537,6 +540,99 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 		$this->assertSame( 301, $data['pages'][0]['status'] );
 		$this->assertSame( $new, $data['pages'][0]['location'] );
 		$this->assertSame( 0, (int) ( $this->http_args[0]['redirection'] ?? -1 ), 'Redirects are not followed.' );
+	}
+
+	/**
+	 * Without a pre_http_request filter, snapshot uses the concurrent HttpFetcher path, keeps input
+	 * order, redirects and X-Robots-Tag headers.
+	 *
+	 * @spec TPI-53
+	 * @group seo
+	 */
+	public function test_snapshot_parallel_http_fetches_preserve_headers_and_order(): void {
+		remove_all_filters( 'pre_http_request' );
+		$dir   = trailingslashit( get_temp_dir() ) . 'cfpll-snapshot-parallel-' . wp_generate_password( 8, false );
+		$port  = $this->snapshot_free_port();
+		$log   = $dir . '/server.log';
+		$proc  = false;
+		$pipes = array();
+		wp_mkdir_p( $dir );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+		file_put_contents(
+			$dir . '/router.php',
+			'<?php
+			$path = (string) parse_url( $_SERVER["REQUEST_URI"], PHP_URL_PATH );
+			if ( "/redirect/" === $path ) {
+				http_response_code( 302 );
+				header( "Location: /two/" );
+				return;
+			}
+			header( "Content-Type: text/html; charset=utf-8" );
+			if ( "/one/" === $path ) {
+				header( "X-Robots-Tag: noindex" );
+				echo "<!doctype html><html lang=\"en-US\"><head><title>One</title></head><body><h1>One</h1></body></html>";
+				return;
+			}
+			echo "<!doctype html><html lang=\"en-US\"><head><title>Two</title></head><body><h1>Two</h1></body></html>";
+			'
+		);
+		try {
+			$proc = proc_open( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Local test HTTP server.
+				array( PHP_BINARY, '-S', '127.0.0.1:' . $port, $dir . '/router.php' ),
+				array(
+					0 => array( 'pipe', 'r' ),
+					1 => array( 'file', $log, 'a' ),
+					2 => array( 'file', $log, 'a' ),
+				),
+				$pipes
+			);
+			$this->assertIsResource( $proc, 'The local test HTTP server starts.' );
+			foreach ( $pipes as $pipe ) {
+				if ( is_resource( $pipe ) ) {
+					fclose( $pipe ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Test process pipe.
+				}
+			}
+			$this->snapshot_wait_for_port( $port );
+			$origin = 'http://127.0.0.1:' . $port;
+			$list   = $this->temp_file( 'parallel-urls.txt', $origin . "/one/\n" . $origin . "/redirect/\n" . $origin . "/two/\n" );
+			$file   = get_temp_dir() . 'cfpll-baseline-parallel.json';
+			$out    = $this->tpi_cli(
+				'snapshot',
+				array(
+					'file'      => $file,
+					'urls'      => $list,
+					'base'      => $origin,
+					'http-jobs' => 3,
+				)
+			);
+			$this->assertSame( 0, $this->run_exit, $out );
+			$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the baseline.
+			$this->assertSame(
+				array( $origin . '/one/', $origin . '/redirect/', $origin . '/two/' ),
+				array_column( $data['pages'], 'url' ),
+				'Input order is preserved.'
+			);
+			$this->assertSame( 200, $data['pages'][0]['status'] );
+			$this->assertSame( 'One', $data['pages'][0]['title'] );
+			$this->assertSame( 'noindex', $data['pages'][0]['robots'], 'X-Robots-Tag is recorded.' );
+			$this->assertSame( 302, $data['pages'][1]['status'] );
+			$this->assertSame( '/two/', $data['pages'][1]['location'], 'Redirects are not followed and Location is kept.' );
+			$this->assertSame( 200, $data['pages'][2]['status'] );
+			$this->assertSame( 'Two', $data['pages'][2]['title'] );
+		} finally {
+			if ( is_resource( $proc ) ) {
+				proc_terminate( $proc );
+				proc_close( $proc );
+			}
+			foreach ( (array) glob( $dir . '/*' ) as $path ) {
+				if ( is_string( $path ) && is_file( $path ) ) {
+					unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
+				}
+			}
+			if ( is_dir( $dir ) ) {
+				rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+			}
+		}
 	}
 
 	/**
@@ -1432,6 +1528,41 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 			10,
 			3
 		);
+		HttpFetcher::use_runner(
+			function ( array $urls, int $jobs_limit, string $origin, int $timeout ) use ( $answers ): array {
+				unset( $jobs_limit, $origin );
+				$out = array();
+				foreach ( $urls as $url ) {
+					$this->http_args[] = array(
+						'timeout'     => $timeout,
+						'redirection' => 0,
+					);
+					$this->fetched[]   = (string) $url;
+					if ( ! isset( $answers[ $url ] ) ) {
+						$out[ $url ] = new \WP_Error( 'unreachable', 'No answer for ' . $url );
+						continue;
+					}
+					$answer  = $answers[ $url ];
+					$headers = isset( $answer['headers'] ) && is_array( $answer['headers'] ) ? $answer['headers'] : array();
+					$x       = '';
+					foreach ( $headers as $name => $value ) {
+						if ( 0 === strcasecmp( (string) $name, 'x-robots-tag' ) ) {
+							$x = is_array( $value ) ? implode( ', ', array_map( 'strval', $value ) ) : (string) $value;
+						}
+					}
+					$result = array(
+						'status'   => (int) ( $answer['status'] ?? 200 ),
+						'location' => isset( $answer['location'] ) ? (string) $answer['location'] : '',
+						'html'     => (string) ( $answer['body'] ?? $answer['html'] ?? '' ),
+					);
+					if ( '' !== $x ) {
+						$result['x_robots_tag'] = $x;
+					}
+					$out[ $url ] = $result;
+				}
+				return $out;
+			}
+		);
 	}
 
 	/**
@@ -1452,6 +1583,36 @@ class TpImportBaselineTest extends WP_UnitTestCase {
 			}
 			return $this->html( 'Page', 'Text', $url );
 		};
+	}
+
+	/**
+	 * An unused local TCP port.
+	 */
+	private function snapshot_free_port(): int {
+		$server = stream_socket_server( 'tcp://127.0.0.1:0', $errno, $errstr );
+		$this->assertIsResource( $server, 'A local test port is available: ' . $errstr );
+		$name = (string) stream_socket_get_name( $server, false );
+		fclose( $server ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Test socket.
+		unset( $errno );
+		return (int) substr( $name, strrpos( $name, ':' ) + 1 );
+	}
+
+	/**
+	 * Waits until a local test HTTP server accepts connections.
+	 *
+	 * @param int $port Port.
+	 */
+	private function snapshot_wait_for_port( int $port ): void {
+		for ( $i = 0; $i < 60; $i++ ) {
+			$connection = @fsockopen( '127.0.0.1', $port, $errno, $errstr, 0.1 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_fsockopen -- Polling the test server.
+			if ( is_resource( $connection ) ) {
+				fclose( $connection ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Test socket.
+				return;
+			}
+			unset( $errno, $errstr );
+			usleep( 50000 );
+		}
+		$this->fail( 'The local test HTTP server did not start.' );
 	}
 
 	/**

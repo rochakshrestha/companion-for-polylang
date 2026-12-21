@@ -70,6 +70,7 @@ final class Bundle {
 				'id'           => (int) $term->term_id,
 				'taxonomy'     => $term->taxonomy,
 				'slug'         => $term->slug,
+				'source_slug'  => $plan->source_term_slug( $term ),
 				'parent'       => (int) $term->parent,
 				'meta'         => $meta,
 				'translations' => $translations,

@@ -336,6 +336,10 @@ final class Verifier {
 					$this->expected[] = sprintf( '%s %s: %s: TranslatePress "%s", Polylang "%s"', $path, $name, $term_note, $a[ $name ], $b[ $name ] );
 					continue;
 				}
+				if ( isset( $pair['term'] ) && $this->is_chrome_translation( $a[ $name ], $b[ $name ], (string) $pair['locale'] ) ) {
+					$this->expected[] = sprintf( '%s %s: page chrome not imported: TranslatePress "%s", Polylang "%s"', $path, $name, $a[ $name ], $b[ $name ] );
+					continue;
+				}
 				if ( null !== $printed_translation && $b[ $name ] === $a[ $name ] ) {
 					// Both print the source value: name the translation the dictionary expected (TPI-58).
 					$lines[] = sprintf(
@@ -378,7 +382,7 @@ final class Verifier {
 			$have = self::languages( $b['hreflang'], array() );
 			if ( self::hreflang_difference( $a['hreflang'], $want, $have, $map ) ) {
 				if ( isset( $pair['term'] ) && array() === $have && array() !== $want ) {
-					$term = get_term( (int) $pair['source'] );
+					$term = get_term( (int) $pair['translation'] );
 					if ( $term instanceof \WP_Term && 0 === (int) $term->count ) {
 						$this->expected[] = sprintf(
 							'%s hreflang: empty term archive prints no Polylang hreflang links (TranslatePress %s)',
@@ -477,12 +481,18 @@ final class Verifier {
 		$match   = array();
 		$entries = array();
 		$planned = array();
+		$seen    = array();
 		foreach ( $baseline['pages'] as $page ) {
 			$url = (string) ( $page['url'] ?? '' );
 			if ( '' === $url ) {
 				continue;
 			}
-			$pll = $resolve( $url );
+			$key = self::origin_of( $url ) . '|' . self::path_key( $url );
+			if ( isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			$pll          = $resolve( $url );
 			if ( ! self::is_absolute_url( $pll ) ) {
 				$path = (string) wp_parse_url( $url, PHP_URL_PATH );
 				$pll  = $home . ( '' === $path ? '/' : $path );
@@ -629,7 +639,25 @@ final class Verifier {
 			ksort( $want );
 			$have = self::languages( $head['hreflang'], array() );
 			if ( ! self::hreflang_same( $want, $have ) ) {
-				$out['content'][] = sprintf( '%s hreflang: baseline %s, Polylang %s', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
+				$classified = false;
+				if ( null !== $ctx && array() === $have && array() !== $want ) {
+					$empty_term = get_term( (int) ( $ctx['translation'] ?? $ctx['source'] ) );
+					if ( $empty_term instanceof \WP_Term && 0 === (int) $empty_term->count ) {
+						$out['expected'][] = sprintf(
+							'%s hreflang: empty term archive prints no Polylang hreflang links (baseline %s)',
+							$path,
+							(string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES )
+						);
+						$classified        = true;
+					}
+				}
+				if ( ! $classified && ( $this->plan->lists_hreflang_change( $url ) || $this->plan->lists_hreflang_change( $pll ) ) ) {
+					$out['planned'][] = sprintf( '%s hreflang: baseline %s, Polylang %s (a planned URL change)', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
+					$classified       = true;
+				}
+				if ( ! $classified ) {
+					$out['content'][] = sprintf( '%s hreflang: baseline %s, Polylang %s', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
+				}
 			}
 			if ( $this->compare_text ) {
 				$expected_hash = (string) ( $page['text_hash'] ?? '' );
@@ -1506,7 +1534,15 @@ final class Verifier {
 			}
 			$source_link = get_term_link( $term );
 			if ( is_string( $source_link ) ) {
-				$map[ $this->plan->tp_term_path( $term, $this->plan->default ) ] = $source_link;
+				$tp_source = $this->plan->tp_term_path( $term, $this->plan->default );
+				if ( self::path_key( $tp_source ) !== self::path_key( $source_link ) ) {
+					// A source term whose local slug was renamed still has to answer at TranslatePress's
+					// original archive path; do not map that production URL to the renamed staging link,
+					// which would hide a 404 as a planned change (issue #272).
+					$map[ $tp_source ] = $tp_source;
+				} else {
+					$map[ $tp_source ] = $source_link;
+				}
 			}
 			foreach ( $this->plan->locales as $locale => $lang ) {
 				$translation = $this->plan->polylang_term( $term_id, $lang );
@@ -1585,23 +1621,24 @@ final class Verifier {
 	 *
 	 * @param string $expected Baseline value.
 	 * @param string $have     Polylang value.
+	 * @param string $locale   Optional locale to limit the lookup to.
 	 */
-	private function is_chrome( string $expected, string $have ): bool {
-		$key = "is_chrome\\0" . $expected . "\\0" . $have;
+	private function is_chrome( string $expected, string $have, string $locale = '' ): bool {
+		$key = "is_chrome\\0" . $locale . "\\0" . $expected . "\\0" . $have;
 		if ( isset( $this->chrome_pairs[ $key ] ) ) {
 			return $this->chrome_pairs[ $key ];
 		}
 		$original_candidates   = self::dictionary_value_candidates( $have );
 		$translated_candidates = self::dictionary_value_candidates( $expected );
-		foreach ( array_keys( $this->plan->locales ) as $locale ) {
-			$locale = (string) $locale;
-			foreach ( TranslatePress::dictionary_exact( $this->plan->default, $locale, $original_candidates, $translated_candidates, 300 ) as $row ) {
+		$locales               = '' !== $locale ? array( $locale ) : array_map( 'strval', array_keys( $this->plan->locales ) );
+		foreach ( $locales as $current ) {
+			foreach ( TranslatePress::dictionary_exact( $this->plan->default, $current, $original_candidates, $translated_candidates, 300 ) as $row ) {
 				if ( $expected === $row['translated'] && $have === $row['original'] && ! $this->plan->is_content_text( $row['original'] ) ) {
 					$this->chrome_pairs[ $key ] = true;
 					return true;
 				}
 			}
-			foreach ( TranslatePress::gettext_exact( $locale, $original_candidates, $translated_candidates, 300 ) as $row ) {
+			foreach ( TranslatePress::gettext_exact( $current, $original_candidates, $translated_candidates, 300 ) as $row ) {
 				if ( $expected === $row['translated'] && $have === $row['original'] ) {
 					$this->chrome_pairs[ $key ] = true;
 					return true;
@@ -1610,6 +1647,18 @@ final class Verifier {
 		}
 		$this->chrome_pairs[ $key ] = false;
 		return false;
+	}
+
+	/**
+	 * Whether a term-archive field is a dictionary translation of the source value (normal verify
+	 * aligns with baseline verify, issue #274).
+	 *
+	 * @param string $expected TranslatePress value.
+	 * @param string $have     Polylang value.
+	 * @param string $locale   Locale.
+	 */
+	private function is_chrome_translation( string $expected, string $have, string $locale ): bool {
+		return $this->is_chrome( $expected, $have, $locale );
 	}
 
 	/**
