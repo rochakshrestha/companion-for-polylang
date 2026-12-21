@@ -85,10 +85,10 @@ class MachineTranslationTest extends WP_UnitTestCase {
 	 * @param string|null          $key      API key; null deletes cfpll_secrets.
 	 */
 	private function boot_mt( bool $enabled = true, array $settings = array(), ?string $key = 'test-key' ): Plugin {
-		$option = array( 'modules' => array( 'mt' => $enabled ) );
-		if ( array() !== $settings ) {
-			$option['mt'] = $settings;
-		}
+		$option = array(
+			'modules' => array( 'mt' => $enabled ),
+			'mt'      => array_merge( $settings, array( 'auto_translate' => $settings['auto_translate'] ?? false ) ),
+		);
 		update_option( Options::OPTION_NAME, $option );
 		$this->mt_plugin = new Plugin();
 		$this->mt_plugin->boot();
@@ -96,9 +96,10 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		if ( null !== $key && isset( $modules['mt'] ) && $modules['mt'] instanceof HasSettings ) {
 			$modules['mt']->sanitize_settings(
 				array(
-					'provider' => $settings['provider'] ?? 'google',
-					'model'    => $settings['model'] ?? 'gemini-2.5-flash',
-					'api_key'  => $key,
+					'provider'       => $settings['provider'] ?? 'google',
+					'model'          => $settings['model'] ?? 'gemini-4-helium',
+					'auto_translate' => $settings['auto_translate'] ?? false,
+					'api_key'        => $key,
 				)
 			);
 		}
@@ -283,24 +284,27 @@ class MachineTranslationTest extends WP_UnitTestCase {
 			array(
 				'_tab' => 'mt',
 				'mt'   => array(
-					'provider'     => 'gemini',
-					'model'        => 'gemini-test',
-					'max_requests' => '25',
-					'cache'        => '1',
-					'api_key'      => 'test-key',
+					'provider'       => 'gemini',
+					'model'          => 'gemini-test',
+					'max_requests'   => '25',
+					'cache'          => '1',
+					'auto_translate' => '1',
+					'api_key'        => 'test-key',
 				),
 			)
 		);
 		$stored = (array) get_option( Options::OPTION_NAME );
 		$this->assertSame(
 			array(
-				'provider'     => 'gemini',
-				'model'        => 'gemini-test',
-				'max_requests' => 25,
-				'cache'        => true,
+				'provider'       => 'gemini',
+				'model'          => 'gemini-test',
+				'max_requests'   => 25,
+				'cache'          => true,
+				'auto_translate' => true,
 			),
 			$stored['mt'] ?? null
 		);
+		$this->assertTrue( $module->default_settings()['auto_translate'] ?? false, 'Automatic translation is on by default.' );
 		$this->assertSame(
 			array(
 				'keep' => 'other',
@@ -325,7 +329,8 @@ class MachineTranslationTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 'google', ( (array) get_option( Options::OPTION_NAME ) )['mt']['provider'] ?? null );
-		$this->assertSame( 'gemini-2.5-flash', ( (array) get_option( Options::OPTION_NAME ) )['mt']['model'] ?? null );
+		$this->assertSame( 'gemini-4-helium', ( (array) get_option( Options::OPTION_NAME ) )['mt']['model'] ?? null );
+		$this->assertFalse( ( (array) get_option( Options::OPTION_NAME ) )['mt']['auto_translate'] ?? null, 'An unchecked auto translate box saves false.' );
 		$this->assertSame( 'test-key', ( (array) get_option( Options::SECRETS_NAME ) )['mt'] ?? null );
 		update_option(
 			'cfpll_mt_cache',
@@ -344,7 +349,7 @@ class MachineTranslationTest extends WP_UnitTestCase {
 				'_tab' => 'mt',
 				'mt'   => array(
 					'provider'       => 'google',
-					'model'          => 'gemini-2.5-flash',
+					'model'          => 'gemini-4-helium',
 					'remove_api_key' => '1',
 				),
 			)
@@ -392,7 +397,7 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->mt_module()->sanitize_settings(
 			array(
 				'provider'       => 'google',
-				'model'          => 'gemini-2.5-flash',
+				'model'          => 'gemini-4-helium',
 				'remove_api_key' => '1',
 			)
 		);
@@ -729,7 +734,7 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->mt_module()->sanitize_settings(
 			array(
 				'provider'       => 'google',
-				'model'          => 'gemini-2.5-flash',
+				'model'          => 'gemini-4-helium',
 				'remove_api_key' => '1',
 			)
 		);
@@ -982,6 +987,215 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '"' . $p . '"', $script );
 		$this->assertStringContainsString( '"cap":5', $script );
 		$this->assertStringContainsString( 'cfpll-mt-estimate', $script );
+	}
+
+	/**
+	 * Automatic translation on save creates linked drafts once per target; turning it off makes no request.
+	 *
+	 * @spec MT-15
+	 */
+	public function test_mt_auto_translate_creates_drafts_on_save_and_can_be_turned_off(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider'       => 'google',
+				'auto_translate' => true,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url );
+				$body = json_decode( (string) ( $args['body'] ?? '' ), true );
+				if ( 'fr' === ( $body['target'] ?? '' ) ) {
+					return $this->google_response( array( 'Laine', '<p>Laine chaude.</p>', 'Douce.' ) );
+				}
+				return $this->google_response( array( 'ऊन', '<p>नरम ऊन।</p>', 'मुलायम।' ) );
+			}
+		);
+		$p = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => '<p>Warm wool.</p>',
+				'post_excerpt' => 'Soft.',
+			)
+		);
+		$this->assertCount( 2, $this->http, 'One request per missing language, and the created drafts do not trigger more.' );
+		$group = $this->group_of( $p );
+		$this->assertSame( array( 'en', 'fr', 'ne' ), array_keys( $group ) );
+		foreach (
+			array(
+				'fr' => array( 'Laine', '<p>Laine chaude.</p>', 'Douce.' ),
+				'ne' => array( 'ऊन', '<p>नरम ऊन।</p>', 'मुलायम।' ),
+			) as $lang => $fields
+		) {
+			$new = $this->fresh( $group[ $lang ] );
+			$this->assertSame( 'draft', $new->post_status );
+			$this->assertSame( $fields[0], $new->post_title );
+			$this->assertSame( $fields[1], $new->post_content );
+			$this->assertSame( $fields[2], $new->post_excerpt );
+			$this->assertNotSame( '', (string) get_post_meta( $new->ID, '_cfpll_mt_auto', true ), 'An automatic translation carries the auto marker.' );
+		}
+		$this->assertSame( '', (string) get_post_meta( $p, '_cfpll_mt_auto', true ), 'The source post is not marked as an automatic translation.' );
+		$this->assertCount( 2, $this->mt_calls, 'The created-translation hook fires once per automatic draft.' );
+
+		$this->login( 'subscriber' );
+		$this->http = array();
+		$this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Private',
+				'post_content' => '<p>Not for translation.</p>',
+				'post_excerpt' => 'No.',
+			)
+		);
+		$this->assertSame( array(), $this->http, 'A user who cannot create posts makes no provider request.' );
+
+		$this->login();
+		$this->http = array();
+		$memo       = self::factory()->post->create(
+			array(
+				'post_type'    => self::$memo,
+				'post_title'   => 'Memo',
+				'post_content' => 'Untranslated type',
+				'post_status'  => 'publish',
+			)
+		);
+		$this->assertGreaterThan( 0, $memo );
+		$this->assertSame( array(), $this->http, 'An untranslated post type makes no provider request.' );
+
+		$option                         = (array) get_option( Options::OPTION_NAME );
+		$option['mt']['auto_translate'] = false;
+		update_option( Options::OPTION_NAME, $option );
+		$this->http = array();
+		$p2         = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Cotton',
+				'post_content' => '<p>Cool.</p>',
+				'post_excerpt' => 'Light.',
+			)
+		);
+		$this->assertSame( array(), $this->http, 'With automatic translation off, saving makes no request.' );
+		$this->assertSame( array( 'en' ), array_keys( $this->group_of( $p2 ) ) );
+	}
+
+	/**
+	 * Editing a source updates only untouched auto-created translations and never touches manual ones.
+	 *
+	 * @spec MT-16
+	 */
+	public function test_mt_auto_translate_on_edit_updates_only_auto_created_translations(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider'       => 'google',
+				'auto_translate' => true,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$edition = 1;
+		$this->mock_http(
+			function ( $url, $args ) use ( &$edition ) {
+				unset( $url );
+				$body = json_decode( (string) ( $args['body'] ?? '' ), true );
+				if ( 'fr' === ( $body['target'] ?? '' ) ) {
+					return $this->google_response( array( 'Laine ' . $edition, '<p>Laine chaude ' . $edition . '.</p>', 'Douce ' . $edition . '.' ) );
+				}
+				return $this->google_response( array( 'ऊन ' . $edition, '<p>नरम ऊन ' . $edition . '।</p>', 'मुलायम ' . $edition . '।' ) );
+			}
+		);
+		$p     = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => '<p>Warm wool.</p>',
+				'post_excerpt' => 'Soft.',
+			)
+		);
+		$group = $this->group_of( $p );
+		$fr    = $group['fr'];
+		$ne    = $group['ne'];
+		$this->assertCount( 2, $this->http );
+
+		wp_update_post(
+			array(
+				'ID'          => $fr,
+				'post_status' => 'publish',
+			)
+		);
+		$this->assertCount( 2, $this->http, 'Changing only the translation status makes no request.' );
+
+		$edition = 2;
+		wp_update_post(
+			array(
+				'ID'           => $p,
+				'post_title'   => 'Wool 2',
+				'post_content' => '<p>Warm wool 2.</p>',
+			)
+		);
+		$this->assertCount( 4, $this->http, 'Both auto-created translations are refreshed on edit.' );
+		$fr_post = $this->fresh( $fr );
+		$ne_post = $this->fresh( $ne );
+		$this->assertSame( 'Laine 2', $fr_post->post_title );
+		$this->assertSame( 'ऊन 2', $ne_post->post_title );
+		$this->assertSame( 'publish', $fr_post->post_status, 'Updating keeps the translation status.' );
+		$this->assertCount( 2, $this->mt_calls, 'Updating a translation does not fire the created-translation hook.' );
+
+		wp_update_post(
+			array(
+				'ID'         => $fr,
+				'post_title' => 'Laine manuelle',
+			)
+		);
+		$this->assertCount( 4, $this->http, 'Manually editing an auto-created translation makes no request.' );
+		$edition = 3;
+		wp_update_post(
+			array(
+				'ID'           => $p,
+				'post_title'   => 'Wool 3',
+				'post_content' => '<p>Warm wool 3.</p>',
+			)
+		);
+		$this->assertCount( 5, $this->http, 'Only the auto-created translation without manual edits is refreshed.' );
+		$this->assertSame( 'Laine manuelle', $this->fresh( $fr )->post_title );
+		$this->assertSame( 'ऊन 3', $this->fresh( $ne )->post_title );
+
+		$option                         = (array) get_option( Options::OPTION_NAME );
+		$option['mt']['auto_translate'] = false;
+		update_option( Options::OPTION_NAME, $option );
+		$manual                         = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Cotton',
+				'post_content' => '<p>Cool.</p>',
+				'post_excerpt' => 'Light.',
+			)
+		);
+		$manual_fr                      = $this->translate_post( $manual, 'fr' );
+		$option['mt']['auto_translate'] = true;
+		update_option( Options::OPTION_NAME, $option );
+		$this->http = array();
+		$edition    = 4;
+		wp_update_post(
+			array(
+				'ID'           => $manual,
+				'post_title'   => 'Cotton 2',
+				'post_content' => '<p>Cool 2.</p>',
+			)
+		);
+		$this->assertCount( 1, $this->http, 'Only the missing language gets a provider request.' );
+		$manual_group = $this->group_of( $manual );
+		$this->assertSame( array( 'en', 'fr', 'ne' ), array_keys( $manual_group ) );
+		$this->assertSame( 'Cotton', $this->fresh( $manual_fr )->post_title, 'An existing manually created translation is left alone.' );
+		$this->assertSame( '', (string) get_post_meta( $manual_fr, '_cfpll_mt_auto', true ) );
+		$this->assertSame( 'ऊन 4', $this->fresh( $manual_group['ne'] )->post_title );
+		$this->assertNotSame( '', (string) get_post_meta( $manual_group['ne'], '_cfpll_mt_auto', true ) );
 	}
 
 	/**

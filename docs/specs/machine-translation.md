@@ -10,19 +10,24 @@ proposed decisions. -->
 Delta over free Polylang: free Polylang translates posts through the editor or a separate AI add-on
 and has no built-in machine translation. Companion's DUP and BULK copy the source text and leave
 translation to add-ons (`cfpll_duplicate_field` / `cfpll_after_bulk_translation`), and XLIFF exchanges
-text with a CAT tool. This module is an optional explicit action for sites that want Companion
+text with a CAT tool. This module is an optional workflow for sites that want Companion
 itself to call a machine-translation provider with the site's own API key. It adds the post-list
 bulk action "Create machine translations": for each selected source post and each missing language
 it sends the post's non-empty title, content and excerpt to Google Cloud Translation or Gemini and
 creates a **draft** translation filled with the returned text, linked into the post's translation
 group with Polylang's normal copy of terms, metas, page template, featured image and sticky state.
-It never runs on save, duplicate, page view or cron, never overwrites an existing translation, and
-does not translate terms, menus, page chrome, ACF fields or page-builder data.
+The module also has an opt-out automatic translation setting (on by default), so while the module is
+on and an API key is saved, saving a post creates its missing draft translations and refreshes the
+title, content and excerpt of translations that automatic translation itself created and that have
+not been edited by hand since. It never edits translations created by the bulk action or by hand,
+never overwrites them, never runs on duplicate, page view or cron, and does not translate terms,
+menus, page chrome, ACF fields or page-builder data.
 
 ## Third-party APIs used
 
 Both providers are optional choices under the module's `provider` setting; the module calls the one
-selected and never falls back automatically to the other.
+selected for the bulk action and for automatic save translation, and never falls back automatically
+to the other.
 
 | Provider | Fixed request | Authentication |
 |---|---|---|
@@ -50,9 +55,10 @@ Every Polylang entry is in `docs/polylang-api.md`; those marked **to add** are a
 
 WordPress core: `bulk_actions-edit-{$post_type}`, `handle_bulk_actions-edit-{$post_type}`,
 `check_admin_referer( 'bulk-posts' )`, `removable_query_args`, `admin_notices`,
-`current_user_can()`, `get_current_screen()`, `wp_remote_post()`, `get_option()`/`update_option()`/
-`delete_option()`, settings nonce and capability checks (`CORE-12`), and escaping/translatable
-strings.
+`wp_after_insert_post`, `wp_is_post_revision()`, `wp_is_post_autosave()`, `DOING_AUTOSAVE`,
+`wp_update_post()`, `get_post_meta()`/`update_post_meta()`, `current_user_can()`,
+`get_current_screen()`, `wp_remote_post()`, `get_option()`/`update_option()`/`delete_option()`,
+settings nonce and capability checks (`CORE-12`), and escaping/translatable strings.
 
 ## Settings
 
@@ -61,9 +67,10 @@ Stored under `cfpll_settings[mt]` (`HasSettings`):
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `provider` | `google` \| `gemini` | `google` | The provider called by the action. Anything else falls back to `google`. |
-| `model` | string | `gemini-2.5-flash` | Gemini model name, sanitized to `[a-z0-9.-]`; ignored for Google. |
-| `max_requests` | int, 1 to 1000 | `100` | Maximum provider requests one bulk action may make; extra translations are stopped and reported (issue #258). |
+| `model` | string | `gemini-4-helium` | Gemini model name, sanitized to `[a-z0-9.-]`; ignored for Google. |
+| `max_requests` | int, 1 to 1000 | `100` | Maximum provider requests one bulk action or one automatic save run may make; extra translations are stopped and reported (issue #258). |
 | `cache` | bool | `true` | Reuse cached translations for unchanged provider, model, language and fields so no duplicate paid request is made (issue #258). |
+| `auto_translate` | bool | `true` | When the module is on and a key is saved, saving a post creates missing draft translations and refreshes untouched auto-created translations. Unchecking it stops save-time translation. |
 
 The API key is **not** stored in `cfpll_settings`. It is a write-only field on the module's tab,
 stored in the existing non-autoloaded secrets option `cfpll_secrets` under the key `mt` (`Options::SECRETS_NAME`).
@@ -80,6 +87,10 @@ when no secret remains). The saved key is never printed back into the settings s
   most 200 entries; cleared when the API key is removed and by uninstall (issue #258).
 - `cfpll_mt_last_run` (not autoloaded): local last-run counts (time, provider, requests, characters
   sent, cache hits, created, skipped, capped, rate-limited) shown on the settings tab (issue #258).
+- `_cfpll_mt_auto` (post meta on translations created automatically on save): a hash of the title,
+  content and excerpt automatic translation wrote. It is absent on translations created by hand or
+  by the bulk action; a changed hash means the translation was edited by hand and must not be
+  overwritten automatically. Uninstall removes all `_cfpll_*` post meta.
 - Ordinary posts for created translations. The action's counts travel in the redirect query args
   `cfpll_mt_created`, `cfpll_mt_skipped`, `cfpll_mt_capped` and `cfpll_mt_rate_limited` and are never
   stored in the redirect args.
@@ -97,11 +108,11 @@ BULK-17, and Polylang's normal copy of terms, metas, page template, featured ima
 **Settings and key**
 
 - **MT-01** [security] Given an administrator saves the MT tab with provider `gemini`, model
-  `gemini-test`, maximum requests `25`, cached translations on, and API key `test-key`, then `cfpll_settings[mt]` holds exactly
-  `provider => gemini`, `model => gemini-test`, `max_requests => 25`, `cache => true`; `cfpll_secrets['mt']` holds `test-key`, other secret keys are kept, and the option is not
-  autoloaded. Given the tab is saved again with an empty key field, the saved key stays; given the
+  `gemini-test`, maximum requests `25`, cached translations on, automatic translation on, and API key `test-key`, then `cfpll_settings[mt]` holds exactly
+  `provider => gemini`, `model => gemini-test`, `max_requests => 25`, `cache => true`, `auto_translate => true`; the default for `auto_translate` is true; `cfpll_secrets['mt']` holds `test-key`, other secret keys are kept, and the option is not
+  autoloaded. Given the tab is saved again with an empty key field and automatic translation unchecked, the saved key stays and `auto_translate` becomes false; given the
   "Remove saved API key" checkbox is checked, the `mt` key is deleted, the cached translations are cleared, and the option is deleted when no other secret remains. Given an invalid provider or
-  model, they are sanitized to `google` and `gemini-2.5-flash`; max requests is clamped to 1..1000. Unknown keys are dropped. A save
+  model, they are sanitized to `google` and `gemini-4-helium`; max requests is clamped to 1..1000. Unknown keys are dropped. A save
   without the `cfpll-options` nonce or by a user without `manage_options` changes nothing (CORE-12).
   Control: a valid save persists the values and the settings screen never contains the saved key.
 - **MT-02** [security] Given the module is on, the MT tab is rendered, then the HTML contains a
@@ -181,19 +192,45 @@ BULK-17, and Polylang's normal copy of terms, metas, page template, featured ima
 - **MT-12** [coexistence] The module is off by default and `overlaps_pro()` is true, so it does not
   boot while `POLYLANG_PRO` is defined. With it off or while Pro is defined, the post list has no
   machine-translation entry, no provider request is made and no other behavior changes. With it on,
-  BULK's action, DUP, COMPAT and AI add-ons' hooks are unchanged; an existing translation is never
-  overwritten, and the module does not hook `cfpll_duplicate_field` or `cfpll_after_bulk_translation`.
-  Control: with it on and a key, the entry exists and MT-04 creates translations.
+  BULK's action, DUP, COMPAT and AI add-ons' hooks are unchanged; an existing translation created by
+  hand or by BULK is never overwritten, and the module does not hook `cfpll_duplicate_field` or
+  `cfpll_after_bulk_translation`. Control: with it on and a key, the entry exists and MT-04 creates
+  translations.
 - **MT-13** The action
   `cfpll_after_machine_translation( int $source_id, int $target_id, string $lang, string $provider )`
-  fires exactly once per created translation, after the post, its language, its translation group
-  and Polylang's copy exist, and never for a skipped or failed one. `$provider` is the setting used
-  (`google` or `gemini`). It does not fire `cfpll_after_bulk_translation`.
+  fires exactly once per created translation (bulk action or automatic save), after the post, its
+  language, its translation group and Polylang's copy exist, and never for a skipped, failed or
+  updated one. `$provider` is the setting used (`google` or `gemini`). It does not fire
+  `cfpll_after_bulk_translation`.
 - **MT-14** [performance] Given the module is on, then a front-end request, an admin request that is
   not a post list, and a post-list request that does not apply the action make no HTTP request and
   run no database query from the module; `cfpll_secrets` is not autoloaded. Applying the action
   makes exactly one HTTP request per target language per processed post and no more than 10 posts'
-  requests; it does not cron, schedule or retry in the background.
+  requests; a save with automatic translation on makes at most one request per missing or
+  auto-created target language and never requests from the drafts it creates or updates; the module
+  does not cron, schedule or retry in the background.
+
+**Automatic translation on save**
+
+- **MT-15** Given the module is on, a key is configured, `auto_translate` is on, and an administrator
+  with the needed capabilities saves a new post in a translated post type, then the provider is
+  called once per missing target language and missing draft translations are created and linked as
+  in MT-04/MT-05, each marked `_cfpll_mt_auto`; saving the drafts the module created makes no further
+  provider request. Saving a post with automatic translation off, the module off, no key, an
+  untranslated post type, an `auto-draft`, revision, autosave or trashed post, or as a user who cannot
+  create posts or read the source makes no provider request and creates no translation. Control:
+  with automatic translation on, creating an English post yields fr and ne drafts and the
+  created-translation hook fires for each.
+- **MT-16** Given automatic translation is on and a source post with an auto-created translation is
+  saved with a changed title, content or excerpt, then that translation's title, content and excerpt
+  are translated and updated, its status and slug are kept, its `_cfpll_mt_auto` marker is refreshed,
+  and no created-translation hook fires; saving without a change to those three fields makes no
+  provider request. A translation created by hand or by the bulk action (no marker), or an
+  auto-created translation whose current fields no longer match its marker because it was edited by
+  hand, is left unchanged and makes no provider request; editing such an auto-created translation
+  itself does not trigger automatic translation into other languages. A missing target language is
+  still created and marked during the same save. Control: the untouched auto-created translation is
+  updated on a source edit.
 
 ## Fixtures
 
@@ -216,15 +253,20 @@ API or needs a real API key.
 | Post content has block comments, shortcodes, quotes or multibyte text | The source string is sent as stored; the returned value is stored byte for byte as returned, and markup is not rebuilt by the module. |
 | API key is blank on save | Existing saved key stays; if none was saved, the action remains unavailable. |
 | Both providers are configured? | Only one `provider` value exists; the selected one is called, with no fallback. |
+| Source edited while automatic translation is on and a translation was created by the bulk action or by hand | The existing translation is left unchanged; only missing languages are created. |
+| Source edited after someone edited an auto-created translation by hand | The edited translation is left unchanged; other untouched auto-created translations are refreshed. |
+| Saving a post only to change its slug, featured image or a meta value | Title, content and excerpt are unchanged, so no provider request is made. |
+| Status changes from `auto-draft` to `draft`/`publish` on first save | Treated as a save: missing translations are created once. |
 
 ## Non-goals
 
 - Translating terms, taxonomies, menus, widgets, page chrome, site strings, ACF fields or page-builder
   data. ACF and page-builder compatibility are separate Phase 2 items.
 - Translating comments, media captions, user profiles or WooCommerce data.
-- Automatic translation on save, duplicate, page load, cron, or any background/retry queue.
-- Overwriting, merging or updating an existing translation; selecting target languages or a different
-  status; a UI for editing provider text before it is saved.
+- Automatic translation on duplicate, page load, cron, or any background/retry queue.
+- Overwriting translations created by hand or by the bulk action, or overwriting a manually edited
+  auto-created translation; selecting target languages or a different status on save; a UI for
+  editing provider text before it is saved.
 - Glossary management, a user-editable translation memory UI, or exact Google Cloud billing/cost
   figures (the module shows request/character counts, a per-run cap and local last-run counts, and
   links to Google Cloud usage pages).

@@ -27,7 +27,7 @@ final class MtProvider {
 	public function translate( array $fields, string $source_code, string $target_code, array $settings, string $key ): array|\WP_Error {
 		$provider = isset( $settings['provider'] ) && is_string( $settings['provider'] ) ? $settings['provider'] : 'google';
 		if ( 'gemini' === $provider ) {
-			$model = isset( $settings['model'] ) && is_string( $settings['model'] ) && '' !== $settings['model'] ? $settings['model'] : 'gemini-2.5-flash';
+			$model = isset( $settings['model'] ) && is_string( $settings['model'] ) && '' !== $settings['model'] ? $settings['model'] : 'gemini-4-helium';
 			return $this->gemini( $fields, $source_code, $target_code, $model, $key );
 		}
 		return $this->google( $fields, $source_code, $target_code, $key );
