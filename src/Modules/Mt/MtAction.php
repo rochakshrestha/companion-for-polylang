@@ -544,54 +544,83 @@ final class MtAction {
 		if ( $target <= 0 ) {
 			return 0;
 		}
-		$fields = array(
-			'post_title'   => (string) ( $translated['title'] ?? '' ),
-			'post_content' => (string) ( $translated['content'] ?? '' ),
-			'post_excerpt' => (string) ( $translated['excerpt'] ?? '' ),
-		);
-		if ( '' === $fields['post_title'] && '' === $fields['post_content'] && '' === $fields['post_excerpt'] ) {
-			wp_delete_post( $target, true );
-			return 0;
-		}
-		$args    = array_merge(
-			array(
-				'ID'          => $target,
-				'post_status' => 'draft',
-			),
-			$fields,
-			$this->synced_fields( $source, $lang )
-		);
-		$updated = wp_update_post( wp_slash( $args ), true );
-		if ( is_wp_error( $updated ) || 0 === $updated ) {
-			wp_delete_post( $target, true );
-			return 0;
-		}
-		$this->polylang->link_translation( $source->ID, $target, $lang );
-		$this->polylang->copy_to_translation( $source->ID, $target, $lang );
-		if ( $auto ) {
-			update_post_meta(
-				$target,
-				self::AUTO_META,
-				$this->fields_hash(
-					array(
-						'title'   => (string) ( $translated['title'] ?? '' ),
-						'content' => (string) ( $translated['content'] ?? '' ),
-						'excerpt' => (string) ( $translated['excerpt'] ?? '' ),
-					)
-				)
+		$linked = false;
+		try {
+			$fields = array(
+				'post_title'   => (string) ( $translated['title'] ?? '' ),
+				'post_content' => (string) ( $translated['content'] ?? '' ),
+				'post_excerpt' => (string) ( $translated['excerpt'] ?? '' ),
 			);
-		}
+			if ( '' === $fields['post_title'] && '' === $fields['post_content'] && '' === $fields['post_excerpt'] ) {
+				return 0;
+			}
+			$args    = array_merge(
+				array(
+					'ID'          => $target,
+					'post_status' => 'draft',
+				),
+				$fields,
+				$this->synced_fields( $source, $lang )
+			);
+			$updated = wp_update_post( wp_slash( $args ), true );
+			if ( is_wp_error( $updated ) || 0 === $updated ) {
+				return 0;
+			}
+			$this->polylang->link_translation( $source->ID, $target, $lang );
+			$source_group = $this->polylang->post_translations( $source->ID );
+			$target_group = $this->polylang->post_translations( $target );
+			if ( ! $this->is_linked( $source_group, $source->ID, $target, $lang ) || ! $this->is_linked( $target_group, $source->ID, $target, $lang ) ) {
+				return 0;
+			}
+			$linked = true;
+			$this->polylang->copy_to_translation( $source->ID, $target, $lang );
+			if ( $auto ) {
+				update_post_meta(
+					$target,
+					self::AUTO_META,
+					$this->fields_hash(
+						array(
+							'title'   => (string) ( $translated['title'] ?? '' ),
+							'content' => (string) ( $translated['content'] ?? '' ),
+							'excerpt' => (string) ( $translated['excerpt'] ?? '' ),
+						)
+					)
+				);
+			}
 
-		/**
-		 * Fires once for each translation the machine translation action created.
-		 *
-		 * @param int    $source_id Source post ID.
-		 * @param int    $target_id New translation ID.
-		 * @param string $lang      Target language slug.
-		 * @param string $provider  Provider used (`google` or `gemini`).
-		 */
-		do_action( 'cfpll_after_machine_translation', $source->ID, $target, $lang, $provider );
-		return $target;
+			/**
+			 * Fires once for each translation the machine translation action created.
+			 *
+			 * @param int    $source_id Source post ID.
+			 * @param int    $target_id New translation ID.
+			 * @param string $lang      Target language slug.
+			 * @param string $provider  Provider used (`google` or `gemini`).
+			 */
+			do_action( 'cfpll_after_machine_translation', $source->ID, $target, $lang, $provider );
+			return $target;
+		} finally {
+			if ( ! $linked ) {
+				wp_delete_post( $target, true );
+			}
+		}
+	}
+
+	/**
+	 * Whether a translation group contains the source and the new target in their languages.
+	 *
+	 * @param array<string, int> $group   Translation group keyed by language slug.
+	 * @param int                $source  Source post ID.
+	 * @param int                $target  New translation ID.
+	 * @param string             $lang    Target language slug.
+	 */
+	private function is_linked( array $group, int $source, int $target, string $lang ): bool {
+		$source_lang = $this->polylang->post_language( $source );
+		if ( null === $source_lang ) {
+			return false;
+		}
+		return isset( $group[ $source_lang ], $group[ $lang ] )
+			&& (int) $group[ $source_lang ] === $source
+			&& (int) $group[ $lang ] === $target;
 	}
 
 	/**

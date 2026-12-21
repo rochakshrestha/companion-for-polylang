@@ -410,9 +410,10 @@ class Adapter {
 		}
 		$group = $this->post_translations( $source );
 		$src   = $this->post_language( $source );
-		if ( null !== $src ) {
-			$group[ $src ] = $source;
+		if ( null === $src ) {
+			return;
 		}
+		$group[ $src ]  = $source;
 		$group[ $lang ] = $target;
 		pll_save_post_translations( $group );
 	}

@@ -459,6 +459,7 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$targets = array();
 		foreach ( $this->http as list( $url, $args ) ) {
 			$this->assertSame( 'https://translation.googleapis.com/language/translate/v2', $url );
+			$this->assertSame( 60, $args['timeout'] ?? null, 'Provider requests allow up to 60 seconds.' );
 			$this->assertStringNotContainsString( 'test-key', $url );
 			$body = json_decode( (string) $args['body'], true );
 			$this->assertSame( 'test-key', $body['key'] );
@@ -521,6 +522,7 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->assertCount( 2, $this->http );
 		foreach ( $this->http as list( $url, $args ) ) {
 			$this->assertSame( 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent', $url );
+			$this->assertSame( 60, $args['timeout'] ?? null, 'Provider requests allow up to 60 seconds.' );
 			$this->assertStringNotContainsString( 'test-key', $url );
 			$headers = array_change_key_case( (array) ( $args['headers'] ?? array() ), CASE_LOWER );
 			$this->assertSame( 'test-key', $headers['x-goog-api-key'] ?? null );
@@ -766,6 +768,7 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->assertCount( 2, $this->http );
 		foreach ( $this->http as list( $url, $args ) ) {
 			$this->assertSame( 'https://translation.googleapis.com/language/translate/v2', $url );
+			$this->assertSame( 60, $args['timeout'] ?? null, 'Provider requests allow up to 60 seconds.' );
 			$this->assertStringNotContainsString( 'test-key', $url );
 			$this->assertStringContainsString( 'test-key', (string) $args['body'], 'The key travels in the body of the fixed endpoint.' );
 		}
@@ -1196,6 +1199,65 @@ class MachineTranslationTest extends WP_UnitTestCase {
 		$this->assertSame( '', (string) get_post_meta( $manual_fr, '_cfpll_mt_auto', true ) );
 		$this->assertSame( 'ऊन 4', $this->fresh( $manual_group['ne'] )->post_title );
 		$this->assertNotSame( '', (string) get_post_meta( $manual_group['ne'], '_cfpll_mt_auto', true ) );
+	}
+
+	/**
+	 * A translation draft that cannot be linked into the source's group is deleted instead of left orphaned.
+	 *
+	 * @spec MT-15
+	 */
+	public function test_mt_auto_translate_cleans_up_an_unlinked_translation_draft(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider'       => 'google',
+				'auto_translate' => true,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url );
+				$body = json_decode( (string) ( $args['body'] ?? '' ), true );
+				if ( 'fr' === ( $body['target'] ?? '' ) ) {
+					return $this->google_response( array( 'Laine', '<p>Laine chaude.</p>', 'Douce.' ) );
+				}
+				return $this->google_response( array( 'ऊन', '<p>नरम ऊन।</p>', 'मुलायम।' ) );
+			}
+		);
+		$source_id = 0;
+		$remember  = static function ( $post_id, $post ) use ( &$source_id ): void {
+			if ( $post instanceof \WP_Post && 'post' === $post->post_type && 'Wool' === $post->post_title ) {
+				$source_id = (int) $post_id;
+			}
+		};
+		$unlink    = static function ( $post_id, $post_after, $post_before ) use ( &$source_id ): void {
+			unset( $post_id, $post_before );
+			if ( $source_id > 0 && $post_after instanceof \WP_Post && 'post' === $post_after->post_type && 'draft' === $post_after->post_status && in_array( $post_after->post_title, array( 'Laine', 'ऊन' ), true ) ) {
+				PLL()->model->post->delete_language( $source_id );
+			}
+		};
+		add_action( 'save_post', $remember, 20, 2 );
+		add_action( 'post_updated', $unlink, 10, 3 );
+		try {
+			$before = $this->count_posts_of( 'post' );
+			$p      = $this->make_post(
+				'en',
+				array(
+					'post_title'   => 'Wool',
+					'post_content' => '<p>Warm wool.</p>',
+					'post_excerpt' => 'Soft.',
+				)
+			);
+			$this->assertSame( $before + 1, $this->count_posts_of( 'post' ), 'Unlinked translation drafts are deleted, leaving only the source post.' );
+			$this->assertSame( array(), $this->mt_calls, 'No created-translation hook fires for a deleted draft.' );
+			clean_post_cache( $p );
+		} finally {
+			remove_action( 'save_post', $remember, 20 );
+			remove_action( 'post_updated', $unlink, 10 );
+		}
 	}
 
 	/**

@@ -36,7 +36,7 @@ to the other.
 
 Language codes sent to either provider are the WordPress locale in lower case with the region
 removed: `fr_FR` → `fr`, `ne_NP` → `ne`, `en_US` → `en`. Responses are read through WordPress's HTTP
-API (`wp_remote_post()`), with a finite timeout (20 seconds); tests mock HTTP with
+API (`wp_remote_post()`), with a finite timeout (60 seconds); tests mock HTTP with
 `pre_http_request` and never call a real provider. A Google response is JSON
 `data.translations[]` with one `translatedText` per sent field in the same order; a Gemini response
 is JSON `candidates[0].content.parts[0].text` holding a JSON object with string keys `title`,
@@ -257,6 +257,7 @@ API or needs a real API key.
 | Source edited after someone edited an auto-created translation by hand | The edited translation is left unchanged; other untouched auto-created translations are refreshed. |
 | Saving a post only to change its slug, featured image or a meta value | Title, content and excerpt are unchanged, so no provider request is made. |
 | Status changes from `auto-draft` to `draft`/`publish` on first save | Treated as a save: missing translations are created once. |
+| A new automatic translation draft cannot be linked into the source's translation group | The partial draft is deleted; no unlinked draft remains. |
 
 ## Non-goals
 
