@@ -15,6 +15,12 @@ defined( 'ABSPATH' ) || exit;
 final class MtProvider {
 
 	/**
+	 * HTTP timeout in seconds per provider request. Long enough for slower Gemini models to answer
+	 * without timing out a save-time translation.
+	 */
+	private const TIMEOUT = 60;
+
+	/**
 	 * Translates the non-empty fields into the target language.
 	 *
 	 * @param array{title: string, content: string, excerpt: string} $fields      Source fields.
@@ -27,7 +33,7 @@ final class MtProvider {
 	public function translate( array $fields, string $source_code, string $target_code, array $settings, string $key ): array|\WP_Error {
 		$provider = isset( $settings['provider'] ) && is_string( $settings['provider'] ) ? $settings['provider'] : 'google';
 		if ( 'gemini' === $provider ) {
-			$model = isset( $settings['model'] ) && is_string( $settings['model'] ) && '' !== $settings['model'] ? $settings['model'] : 'gemini-2.5-flash';
+			$model = isset( $settings['model'] ) && is_string( $settings['model'] ) && '' !== $settings['model'] ? $settings['model'] : 'gemini-4-helium';
 			return $this->gemini( $fields, $source_code, $target_code, $model, $key );
 		}
 		return $this->google( $fields, $source_code, $target_code, $key );
@@ -63,7 +69,7 @@ final class MtProvider {
 		$response = $this->post(
 			'https://translation.googleapis.com/language/translate/v2',
 			array(
-				'timeout'     => 20,
+				'timeout'     => self::TIMEOUT,
 				'redirection' => 0,
 				'headers'     => array( 'Content-Type' => 'application/json' ),
 				'body'        => (string) $body,
@@ -142,7 +148,7 @@ final class MtProvider {
 		$response = $this->post(
 			'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $model ) . ':generateContent', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- WordPress AI Client requires WP 7.0; this plugin supports WP 6.8 and the spec uses the site's own key.
 			array(
-				'timeout'     => 20,
+				'timeout'     => self::TIMEOUT,
 				'redirection' => 0,
 				'headers'     => array(
 					'Content-Type'   => 'application/json',

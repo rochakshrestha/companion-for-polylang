@@ -14,7 +14,7 @@ use CompanionForPolylang\Polylang\Adapter;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Google Cloud Translation and Gemini drafts from the post list. Off by default; explicit action only.
+ * Google Cloud Translation and Gemini drafts from the post list and on post save. Off by default.
  */
 final class MtModule implements HasSettings {
 
@@ -55,7 +55,7 @@ final class MtModule implements HasSettings {
 	 * Description.
 	 */
 	public function description(): string {
-		return __( 'Adds a post-list bulk action that creates draft translations with Google Cloud Translation or Gemini using the site\'s own API key. It translates only the title, content and excerpt, and never runs on save or page views.', 'companion-for-polylang' );
+		return __( 'Adds a post-list bulk action that creates draft translations with Google Cloud Translation or Gemini using the site\'s own API key, plus optional automatic translation when a post is saved. It translates only the title, content and excerpt.', 'companion-for-polylang' );
 	}
 
 	/**
@@ -68,14 +68,15 @@ final class MtModule implements HasSettings {
 	/**
 	 * Default settings.
 	 *
-	 * @return array{provider: string, model: string, max_requests: int, cache: bool}
+	 * @return array{provider: string, model: string, max_requests: int, cache: bool, auto_translate: bool}
 	 */
 	public function default_settings(): array {
 		return array(
-			'provider'     => 'google',
-			'model'        => 'gemini-2.5-flash',
-			'max_requests' => 100,
-			'cache'        => true,
+			'provider'       => 'google',
+			'model'          => 'gemini-4-helium',
+			'max_requests'   => 100,
+			'cache'          => true,
+			'auto_translate' => true,
 		);
 	}
 
@@ -92,16 +93,17 @@ final class MtModule implements HasSettings {
 	 * Sanitizes settings and stores a new key in the existing non-autoloaded secrets option.
 	 *
 	 * @param mixed $input Raw input.
-	 * @return array{provider: string, model: string, max_requests: int, cache: bool}
+	 * @return array{provider: string, model: string, max_requests: int, cache: bool, auto_translate: bool}
 	 */
 	public function sanitize_settings( mixed $input ): array {
 		$input        = is_array( $input ) ? $input : array();
 		$provider     = isset( $input['provider'] ) && is_string( $input['provider'] ) && in_array( $input['provider'], array( 'google', 'gemini' ), true ) ? $input['provider'] : 'google';
 		$model        = isset( $input['model'] ) && is_string( $input['model'] ) ? preg_replace( '/[^a-z0-9.-]/i', '', trim( $input['model'] ) ) : '';
-		$model        = is_string( $model ) && '' !== $model ? $model : 'gemini-2.5-flash';
+		$model        = is_string( $model ) && '' !== $model ? $model : 'gemini-4-helium';
 		$max_requests = isset( $input['max_requests'] ) && is_numeric( $input['max_requests'] ) ? (int) $input['max_requests'] : 100;
 		$max_requests = max( 1, min( 1000, $max_requests ) );
 		$cache        = ! empty( $input['cache'] );
+		$auto         = ! empty( $input['auto_translate'] );
 
 		$secrets = get_option( Options::SECRETS_NAME );
 		$secrets = is_array( $secrets ) ? $secrets : array();
@@ -127,10 +129,11 @@ final class MtModule implements HasSettings {
 		}
 
 		return array(
-			'provider'     => $provider,
-			'model'        => $model,
-			'max_requests' => $max_requests,
-			'cache'        => $cache,
+			'provider'       => $provider,
+			'model'          => $model,
+			'max_requests'   => $max_requests,
+			'cache'          => $cache,
+			'auto_translate' => $auto,
 		);
 	}
 
@@ -141,7 +144,7 @@ final class MtModule implements HasSettings {
 	 */
 	private function gemini_models(): array {
 		return array(
-			'gemini-2.5-flash',
+			'gemini-4-helium',
 			'gemini-2.5-pro',
 			'gemini-2.5-flash-lite',
 			'gemini-3.1-flash-lite',
@@ -163,7 +166,7 @@ final class MtModule implements HasSettings {
 	public function render_settings( array $values, string $name_prefix ): void {
 		$provider         = isset( $values['provider'] ) && is_string( $values['provider'] ) ? $values['provider'] : 'google';
 		$current_provider = 'gemini' === $provider ? 'gemini' : 'google';
-		$model            = isset( $values['model'] ) && is_string( $values['model'] ) ? $values['model'] : 'gemini-2.5-flash';
+		$model            = isset( $values['model'] ) && is_string( $values['model'] ) ? $values['model'] : 'gemini-4-helium';
 		$secrets          = get_option( Options::SECRETS_NAME );
 		$has_key          = is_array( $secrets ) && isset( $secrets['mt'] ) && is_string( $secrets['mt'] ) && '' !== $secrets['mt'];
 		$links            = array(
@@ -208,6 +211,16 @@ final class MtModule implements HasSettings {
 					<td>
 						<input type="number" class="small-text" min="1" max="1000" step="1" id="cfpll-mt-max-requests" name="<?php echo esc_attr( $name_prefix . '[max_requests]' ); ?>" value="<?php echo esc_attr( (string) (int) ( $values['max_requests'] ?? 100 ) ); ?>" aria-describedby="cfpll-mt-max-requests-description" />
 						<p class="description" id="cfpll-mt-max-requests-description"><?php esc_html_e( 'The bulk action stops before making more provider requests than this. Cached translations do not count. Each selected post sends one request per missing language, for up to 10 posts.', 'companion-for-polylang' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Automatic translation', 'companion-for-polylang' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="<?php echo esc_attr( $name_prefix . '[auto_translate]' ); ?>" value="1" <?php checked( ! empty( $values['auto_translate'] ) ); ?> />
+							<?php esc_html_e( 'Create missing draft translations and update auto-created translations when a post is saved', 'companion-for-polylang' ); ?>
+						</label>
+						<p class="description"><?php esc_html_e( 'Uses the selected provider on save and sends the post\'s title, content and excerpt. Existing translations that were not created automatically and translations you edited by hand are never overwritten. Provider charges apply.', 'companion-for-polylang' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -284,7 +297,8 @@ final class MtModule implements HasSettings {
 	}
 
 	/**
-	 * Adds the hooks. Work is limited to the post list; front-end requests add nothing.
+	 * Adds the hooks. Bulk action work is limited to the post list; the automatic save hook checks
+	 * the module settings only when a post is actually saved.
 	 *
 	 * @param Adapter $polylang Polylang adapter.
 	 */
@@ -295,6 +309,7 @@ final class MtModule implements HasSettings {
 		add_filter( 'removable_query_args', array( $action, 'removable_query_args' ) );
 		add_action( 'admin_notices', array( $action, 'admin_notices' ) );
 		add_action( 'admin_footer-edit.php', array( $action, 'estimate_script' ) );
+		add_action( 'wp_after_insert_post', array( $action, 'on_save' ), 20, 4 );
 	}
 
 	/**

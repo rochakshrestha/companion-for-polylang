@@ -52,6 +52,19 @@ final class MtAction {
 	public const LAST_OPTION = 'cfpll_mt_last_run';
 
 	/**
+	 * Post meta marker on translations created automatically on save: a hash of the fields written,
+	 * so a manual edit makes the translation stop being updated automatically.
+	 */
+	public const AUTO_META = '_cfpll_mt_auto';
+
+	/**
+	 * Post meta on translations created automatically on save: the source post ID, allowing their
+	 * group links to be restored if a later save (such as the block editor's legacy metabox save)
+	 * overwrites the source's translation group with stale fields.
+	 */
+	public const SOURCE_META = '_cfpll_mt_source';
+
+	/**
 	 * Posts per action.
 	 */
 	public const LIMIT = 10;
@@ -123,6 +136,13 @@ final class MtAction {
 	 * @var bool
 	 */
 	private bool $cache_loaded = false;
+
+	/**
+	 * Whether automatic save translation is currently creating or updating a translation.
+	 *
+	 * @var bool
+	 */
+	private bool $auto_running = false;
 
 	/**
 	 * Polylang adapter.
@@ -199,6 +219,200 @@ final class MtAction {
 	}
 
 	/**
+	 * Resets the per-run counters, cap and cache for a bulk action or a save.
+	 *
+	 * @param array<string, mixed> $settings Module settings.
+	 */
+	private function begin_run( array $settings ): void {
+		$this->cap          = max( 1, min( 1000, (int) ( $settings['max_requests'] ?? 100 ) ) );
+		$this->use_cache    = ! empty( $settings['cache'] );
+		$this->requests     = 0;
+		$this->characters   = 0;
+		$this->cache_hits   = 0;
+		$this->capped       = 0;
+		$this->rate_limited = 0;
+		$this->cache        = array();
+		$this->cache_loaded = false;
+	}
+
+	/**
+	 * Automatically creates missing translations and updates auto-created ones after a post is saved.
+	 *
+	 * @param mixed $post_id     Post ID.
+	 * @param mixed $post        Saved post.
+	 * @param mixed $update      Whether this is an update.
+	 * @param mixed $post_before Post before the update, or null on creation.
+	 */
+	public function on_save( $post_id, $post, $update, $post_before ): void {
+		unset( $post_id, $update );
+		if ( $this->auto_running || ! $post instanceof \WP_Post ) {
+			return;
+		}
+		if ( wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) ) {
+			return;
+		}
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( in_array( $post->post_status, array( 'auto-draft', 'trash', 'inherit', 'revision' ), true ) ) {
+			return;
+		}
+		$settings = $this->module->settings();
+		if ( empty( $settings['auto_translate'] ) || ! $this->has_key() || ! $this->allowed( $post->post_type ) || ! current_user_can( 'read_post', $post->ID ) ) {
+			return;
+		}
+		if ( '' !== get_post_meta( $post->ID, self::AUTO_META, true ) ) {
+			return;
+		}
+		$this->auto_running = true;
+		try {
+			$this->begin_run( $settings );
+			$this->link_auto_targets( $post );
+			if ( ! ( $post_before instanceof \WP_Post && 'auto-draft' !== $post_before->post_status && $this->same_source_fields( $post_before, $post ) ) ) {
+				$this->translate( (int) $post->ID, $post->post_type, $settings, true );
+			}
+		} finally {
+			$this->auto_running = false;
+		}
+	}
+
+	/**
+	 * Restores the translation group links of auto-created translations of a source post.
+	 *
+	 * The block editor saves its legacy metabox form in a second post.php request with translation
+	 * fields captured before auto-translation ran. Polylang then saves those stale empty fields and
+	 * replaces the source's group with only the source. Re-linking the target posts by their source
+	 * marker repairs that overwrite without creating new posts or calling the provider.
+	 *
+	 * @param \WP_Post $source Source post.
+	 */
+	private function link_auto_targets( \WP_Post $source ): void {
+		$source_lang = $this->polylang->post_language( $source->ID );
+		if ( null === $source_lang ) {
+			return;
+		}
+		$targets = get_posts(
+			array(
+				'post_type'   => $source->post_type,
+				'post_status' => array( 'draft', 'publish', 'pending', 'private', 'future' ),
+				'numberposts' => -1,
+				'fields'      => 'ids',
+				'meta_key'    => self::SOURCE_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Lookup by the auto-translation source marker.
+				'meta_value'  => (string) $source->ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Lookup by the auto-translation source marker.
+				'lang'        => '',
+			)
+		);
+		if ( ! is_array( $targets ) || array() === $targets ) {
+			return;
+		}
+		$group = $this->polylang->post_translations( $source->ID );
+		foreach ( $targets as $target_id ) {
+			$target_id = (int) $target_id;
+			$target    = get_post( $target_id );
+			if ( ! $target instanceof \WP_Post || $target->post_type !== $source->post_type || in_array( $target->post_status, array( 'trash', 'auto-draft' ), true ) ) {
+				continue;
+			}
+			$lang = $this->polylang->post_language( $target_id );
+			if ( null === $lang || $lang === $source_lang ) {
+				continue;
+			}
+			if ( isset( $group[ $lang ] ) && (int) $group[ $lang ] === $target_id ) {
+				continue;
+			}
+			if ( isset( $group[ $lang ] ) && get_post( (int) $group[ $lang ] ) instanceof \WP_Post ) {
+				continue;
+			}
+			$this->polylang->link_translation( $source->ID, $target_id, $lang );
+			$group = $this->polylang->post_translations( $source->ID );
+		}
+	}
+
+	/**
+	 * Whether two posts have the same translated source fields.
+	 *
+	 * @param \WP_Post $before Post before the update.
+	 * @param \WP_Post $after  Post after the update.
+	 */
+	private function same_source_fields( \WP_Post $before, \WP_Post $after ): bool {
+		return (string) $before->post_title === (string) $after->post_title
+			&& (string) $before->post_content === (string) $after->post_content
+			&& (string) $before->post_excerpt === (string) $after->post_excerpt;
+	}
+
+	/**
+	 * Hash of the title, content and excerpt fields.
+	 *
+	 * @param array<string, string> $fields Fields keyed title, content, excerpt.
+	 */
+	private function fields_hash( array $fields ): string {
+		return hash(
+			'sha256',
+			(string) wp_json_encode(
+				array(
+					'title'   => (string) ( $fields['title'] ?? '' ),
+					'content' => (string) ( $fields['content'] ?? '' ),
+					'excerpt' => (string) ( $fields['excerpt'] ?? '' ),
+				),
+				JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+			)
+		);
+	}
+
+	/**
+	 * Whether an existing translation was created automatically and has not been edited by hand since.
+	 *
+	 * @param \WP_Post $target Translation post.
+	 */
+	private function is_auto_editable( \WP_Post $target ): bool {
+		$marker = get_post_meta( $target->ID, self::AUTO_META, true );
+		if ( ! is_string( $marker ) || '' === $marker ) {
+			return false;
+		}
+		return hash_equals(
+			$marker,
+			$this->fields_hash(
+				array(
+					'title'   => (string) $target->post_title,
+					'content' => (string) $target->post_content,
+					'excerpt' => (string) $target->post_excerpt,
+				)
+			)
+		);
+	}
+
+	/**
+	 * Updates the translated fields of an auto-created translation, keeping its status and slug.
+	 *
+	 * @param \WP_Post                                               $target     Translation post.
+	 * @param array{title: string, content: string, excerpt: string} $translated Translated fields.
+	 * @param int                                                    $source_id  Source post ID.
+	 */
+	private function update_auto( \WP_Post $target, array $translated, int $source_id ): bool {
+		$fields  = array(
+			'title'   => (string) ( $translated['title'] ?? '' ),
+			'content' => (string) ( $translated['content'] ?? '' ),
+			'excerpt' => (string) ( $translated['excerpt'] ?? '' ),
+		);
+		$updated = wp_update_post(
+			wp_slash(
+				array(
+					'ID'           => $target->ID,
+					'post_title'   => $fields['title'],
+					'post_content' => $fields['content'],
+					'post_excerpt' => $fields['excerpt'],
+				)
+			),
+			true
+		);
+		if ( is_wp_error( $updated ) || 0 === $updated ) {
+			return false;
+		}
+		update_post_meta( $target->ID, self::AUTO_META, $this->fields_hash( $fields ) );
+		update_post_meta( $target->ID, self::SOURCE_META, (string) $source_id );
+		return true;
+	}
+
+	/**
 	 * Runs the action.
 	 *
 	 * @param mixed  $redirect_to Redirect URL.
@@ -217,16 +431,8 @@ final class MtAction {
 			return $redirect_to;
 		}
 
-		$settings           = $this->module->settings();
-		$this->cap          = max( 1, min( 1000, (int) ( $settings['max_requests'] ?? 100 ) ) );
-		$this->use_cache    = ! empty( $settings['cache'] );
-		$this->requests     = 0;
-		$this->characters   = 0;
-		$this->cache_hits   = 0;
-		$this->capped       = 0;
-		$this->rate_limited = 0;
-		$this->cache        = array();
-		$this->cache_loaded = false;
+		$settings = $this->module->settings();
+		$this->begin_run( $settings );
 
 		$ids     = array_values( array_unique( array_map( 'intval', array_filter( (array) $post_ids, 'is_numeric' ) ) ) );
 		$skipped = max( 0, count( $ids ) - self::LIMIT );
@@ -276,9 +482,10 @@ final class MtAction {
 	 * @param int                  $post_id   Post ID.
 	 * @param string               $post_type Post type.
 	 * @param array<string, mixed> $settings  Module settings.
+	 * @param bool                 $auto      Whether this is an automatic save translation.
 	 * @return array{created: int, failed: bool}|null
 	 */
-	private function translate( int $post_id, string $post_type, array $settings ): ?array {
+	private function translate( int $post_id, string $post_type, array $settings, bool $auto = false ): ?array {
 		$post = $post_id > 0 ? get_post( $post_id ) : null;
 		if (
 			! $post instanceof \WP_Post
@@ -309,8 +516,13 @@ final class MtAction {
 			if ( $target_lang === $lang ) {
 				continue;
 			}
-			if ( isset( $existing[ $target_lang ] ) && get_post( (int) $existing[ $target_lang ] ) instanceof \WP_Post ) {
-				continue;
+			$target_post = isset( $existing[ $target_lang ] ) ? get_post( (int) $existing[ $target_lang ] ) : null;
+			$update_auto = false;
+			if ( $target_post instanceof \WP_Post ) {
+				if ( ! $auto || ! $this->is_auto_editable( $target_post ) ) {
+					continue;
+				}
+				$update_auto = true;
 			}
 			if ( ! $this->polylang->can_translate( $target_lang ) ) {
 				$failed = true;
@@ -342,7 +554,11 @@ final class MtAction {
 				}
 				$this->remember( $fields, $source, $target, $provider, $settings, $translated );
 			}
-			if ( $this->create( $post, $translated, $target_lang, $provider ) > 0 ) {
+			if ( $update_auto ) {
+				if ( ! $this->update_auto( $target_post, $translated, (int) $post->ID ) ) {
+					$failed = true;
+				}
+			} elseif ( $this->create( $post, $translated, $target_lang, $provider, $auto ) > 0 ) {
 				++$created;
 			} else {
 				$failed = true;
@@ -374,8 +590,9 @@ final class MtAction {
 	 * @param array{title: string, content: string, excerpt: string} $translated Translated fields.
 	 * @param string                                                 $lang       Target language.
 	 * @param string                                                 $provider   Provider slug.
+	 * @param bool                                                   $auto       Whether to mark the translation as auto-created.
 	 */
-	private function create( \WP_Post $source, array $translated, string $lang, string $provider ): int {
+	private function create( \WP_Post $source, array $translated, string $lang, string $provider, bool $auto = false ): int {
 		$target = $this->polylang->insert_post(
 			array(
 				'post_type'   => $source->post_type,
@@ -387,41 +604,86 @@ final class MtAction {
 		if ( $target <= 0 ) {
 			return 0;
 		}
-		$fields = array(
-			'post_title'   => (string) ( $translated['title'] ?? '' ),
-			'post_content' => (string) ( $translated['content'] ?? '' ),
-			'post_excerpt' => (string) ( $translated['excerpt'] ?? '' ),
-		);
-		if ( '' === $fields['post_title'] && '' === $fields['post_content'] && '' === $fields['post_excerpt'] ) {
-			wp_delete_post( $target, true );
-			return 0;
+		if ( $auto ) {
+			update_post_meta( $target, self::SOURCE_META, (string) $source->ID );
 		}
-		$args    = array_merge(
-			array(
-				'ID'          => $target,
-				'post_status' => 'draft',
-			),
-			$fields,
-			$this->synced_fields( $source, $lang )
-		);
-		$updated = wp_update_post( wp_slash( $args ), true );
-		if ( is_wp_error( $updated ) || 0 === $updated ) {
-			wp_delete_post( $target, true );
-			return 0;
-		}
-		$this->polylang->link_translation( $source->ID, $target, $lang );
-		$this->polylang->copy_to_translation( $source->ID, $target, $lang );
+		$linked = false;
+		try {
+			$fields = array(
+				'post_title'   => (string) ( $translated['title'] ?? '' ),
+				'post_content' => (string) ( $translated['content'] ?? '' ),
+				'post_excerpt' => (string) ( $translated['excerpt'] ?? '' ),
+			);
+			if ( '' === $fields['post_title'] && '' === $fields['post_content'] && '' === $fields['post_excerpt'] ) {
+				return 0;
+			}
+			$args    = array_merge(
+				array(
+					'ID'          => $target,
+					'post_status' => 'draft',
+				),
+				$fields,
+				$this->synced_fields( $source, $lang )
+			);
+			$updated = wp_update_post( wp_slash( $args ), true );
+			if ( is_wp_error( $updated ) || 0 === $updated ) {
+				return 0;
+			}
+			$this->polylang->link_translation( $source->ID, $target, $lang );
+			$source_group = $this->polylang->post_translations( $source->ID );
+			$target_group = $this->polylang->post_translations( $target );
+			if ( ! $this->is_linked( $source_group, $source->ID, $target, $lang ) || ! $this->is_linked( $target_group, $source->ID, $target, $lang ) ) {
+				return 0;
+			}
+			$linked = true;
+			$this->polylang->copy_to_translation( $source->ID, $target, $lang );
+			if ( $auto ) {
+				update_post_meta(
+					$target,
+					self::AUTO_META,
+					$this->fields_hash(
+						array(
+							'title'   => (string) ( $translated['title'] ?? '' ),
+							'content' => (string) ( $translated['content'] ?? '' ),
+							'excerpt' => (string) ( $translated['excerpt'] ?? '' ),
+						)
+					)
+				);
+			}
 
-		/**
-		 * Fires once for each translation the machine translation action created.
-		 *
-		 * @param int    $source_id Source post ID.
-		 * @param int    $target_id New translation ID.
-		 * @param string $lang      Target language slug.
-		 * @param string $provider  Provider used (`google` or `gemini`).
-		 */
-		do_action( 'cfpll_after_machine_translation', $source->ID, $target, $lang, $provider );
-		return $target;
+			/**
+			 * Fires once for each translation the machine translation action created.
+			 *
+			 * @param int    $source_id Source post ID.
+			 * @param int    $target_id New translation ID.
+			 * @param string $lang      Target language slug.
+			 * @param string $provider  Provider used (`google` or `gemini`).
+			 */
+			do_action( 'cfpll_after_machine_translation', $source->ID, $target, $lang, $provider );
+			return $target;
+		} finally {
+			if ( ! $linked ) {
+				wp_delete_post( $target, true );
+			}
+		}
+	}
+
+	/**
+	 * Whether a translation group contains the source and the new target in their languages.
+	 *
+	 * @param array<string, int> $group   Translation group keyed by language slug.
+	 * @param int                $source  Source post ID.
+	 * @param int                $target  New translation ID.
+	 * @param string             $lang    Target language slug.
+	 */
+	private function is_linked( array $group, int $source, int $target, string $lang ): bool {
+		$source_lang = $this->polylang->post_language( $source );
+		if ( null === $source_lang ) {
+			return false;
+		}
+		return isset( $group[ $source_lang ], $group[ $lang ] )
+			&& (int) $group[ $source_lang ] === $source
+			&& (int) $group[ $lang ] === $target;
 	}
 
 	/**

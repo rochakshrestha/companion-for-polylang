@@ -340,7 +340,7 @@ final class Command {
 		self::stop_on_problems( $plan );
 		$no_meta   = array_key_exists( 'meta', $assoc ) && false === $assoc['meta'];
 		$seo       = self::seo_plugin();
-		$extracted = $this->extract( $plan, $seo, $no_meta );
+		$extracted = Extractor::run( $plan, $this->jobs, $seo, $no_meta );
 		if ( null === $extracted ) {
 			\WP_CLI::error( __( 'The TranslatePress context failed: nothing was written.', 'companion-for-polylang' ) );
 		}
@@ -590,8 +590,16 @@ final class Command {
 			}
 		}
 
+		$chrome_status = ChromeSetup::status();
+		if ( $chrome_status['configured'] ) {
+			$lines[] = __( 'PASS: page chrome is configured for every language.', 'companion-for-polylang' );
+		} else {
+			$lines[] = 'WARN: ' . ChromeSetup::warning();
+		}
+
 		$manual  = array(
 			__( 'Term-archive spot checks for translated category/tag titles, H1 labels and empty-term hreflang.', 'companion-for-polylang' ),
+			__( 'Configure the Chrome module and language switcher before cutover: export and import chrome strings for every non-default language, add the `cfpll/language-switcher` block or `[cfpll_language_switcher]` shortcode to the header, and re-run verify --compare-text until no page-chrome-only differences remain.', 'companion-for-polylang' ),
 			__( 'Browser checks in every language: header/footer/menu page chrome, the language switcher, and form submission/validation (for example Fluent Forms).', 'companion-for-polylang' ),
 			__( 'Cache and noindex checks: a clean production cache, no staging noindex left on, and one final purge after the import.', 'companion-for-polylang' ),
 			__( 'Backup and restore rehearsal plus `wp cfpll tp-import undo` on a copy before touching production.', 'companion-for-polylang' ),
@@ -640,8 +648,23 @@ final class Command {
 	 * [--verbose]
 	 * : With --baseline, list every staging canonical and robots difference instead of a summary.
 	 *
-	 * [--jobs=<n>]
-	 * : Child WP-CLI processes to run at once while rendering URLs. Default: 1.
+	 * [--jobs=<n|auto>]
+	 * : Child processes to run at once while rendering URLs. `auto` uses detected CPUs, capped at 4. Default: auto.
+	 *
+	 * [--cache-renders[=<dir>]]
+	 * : Reuse rendered pages from a persistent cache across verify runs (normal and baseline share it).
+	 *
+	 * [--cache-ttl=<seconds>]
+	 * : Maximum age of cached renders. Default: 900.
+	 *
+	 * [--http-render]
+	 * : With --baseline, fetch Polylang pages over HTTP in parallel instead of WP-CLI renders.
+	 *
+	 * [--http-jobs=<n>]
+	 * : Most concurrent HTTP requests with --http-render. Default: 8.
+	 *
+	 * [--[no-]workers]
+	 * : With --jobs above 1, use persistent forked Polylang render workers (default: on; --no-workers uses one child process per URL; requires the pcntl extension, otherwise the bounded child pool is used).
 	 *
 	 * [--compare-text]
 	 * : Also compare the full visible body text (header, footer, menus and content), not only head fields.
@@ -652,17 +675,38 @@ final class Command {
 	public function verify( array $args, array $assoc ): void {
 		unset( $args );
 		$this->jobs = self::job_count( $assoc );
-		$plan       = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
+		$cache      = RenderCache::from_options( $assoc );
+		if ( null !== $cache && ! $cache->ready() ) {
+			\WP_CLI::error( __( 'The render cache directory is not writable.', 'companion-for-polylang' ) );
+		}
+		$http = ! empty( $assoc['http-render'] );
+		if ( $http && ( ! isset( $assoc['baseline'] ) || ! is_string( $assoc['baseline'] ) || '' === $assoc['baseline'] ) ) {
+			\WP_CLI::error( __( '--http-render works only with --baseline.', 'companion-for-polylang' ) );
+		}
+		if ( $http && ! HttpFetcher::available() ) {
+			\WP_CLI::error( __( '--http-render requires the PHP curl extension.', 'companion-for-polylang' ) );
+		}
+		$http_jobs    = isset( $assoc['http-jobs'] ) && is_numeric( $assoc['http-jobs'] ) ? max( 1, min( 32, (int) $assoc['http-jobs'] ) ) : 8;
+		$workers      = ! array_key_exists( 'workers', $assoc ) || ! empty( $assoc['workers'] );
+		$compare_text = ! empty( $assoc['compare-text'] );
+		$plan         = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
+		if ( $compare_text ) {
+			$chrome_warning = ChromeSetup::warning();
+			if ( '' !== $chrome_warning ) {
+				\WP_CLI::line( 'WARN: ' . $chrome_warning );
+			}
+		}
 		if ( isset( $assoc['baseline'] ) && is_string( $assoc['baseline'] ) && '' !== $assoc['baseline'] ) {
-			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ), ! empty( $assoc['verbose'] ), ! empty( $assoc['compare-text'] ) );
+			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ), ! empty( $assoc['verbose'] ), $compare_text, $cache, $http, $http_jobs, $workers );
 			return;
 		}
 		if ( TranslatePress::loaded() ) {
 			\WP_CLI::error( __( 'TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first.', 'companion-for-polylang' ) );
 		}
-		$verifier = new Verifier( $plan, $this, $this->jobs, ! empty( $assoc['compare-text'] ) );
+		$verifier = new Verifier( $plan, $this->jobs, $compare_text, $cache, false, 8, $workers );
 		$lines    = $verifier->run();
-		$strict   = ! empty( $assoc['strict'] );
+		self::print_cache_stats( $cache );
+		$strict = ! empty( $assoc['strict'] );
 		self::section(
 			$strict
 				? __( 'Differences in typography only (counted with --strict):', 'companion-for-polylang' )
@@ -670,6 +714,7 @@ final class Command {
 			$verifier->notes
 		);
 		self::section( __( 'Expected term-archive differences (not counted):', 'companion-for-polylang' ), $verifier->expected );
+		self::section( __( 'Visible text summary:', 'companion-for-polylang' ), $verifier->text_summary );
 		self::section( __( 'Differences:', 'companion-for-polylang' ), $lines );
 		$count = count( $lines ) + ( $strict ? count( $verifier->notes ) : 0 );
 		if ( $count > 0 ) {
@@ -694,13 +739,17 @@ final class Command {
 	 * Compares the Polylang site with a baseline written by `snapshot` (TPI-54 to TPI-56): three
 	 * sections, Content differences, Expected non-goals and Planned URL changes.
 	 *
-	 * @param Plan   $plan         Plan.
-	 * @param string $file         Baseline file.
-	 * @param bool   $content_only Whether only content differences fail.
-	 * @param bool   $verbose      List every staging noise line.
-	 * @param bool   $compare_text Compare full visible page text with the baseline.
+	 * @param Plan             $plan         Plan.
+	 * @param string           $file         Baseline file.
+	 * @param bool             $content_only Whether only content differences fail.
+	 * @param bool             $verbose      List every staging noise line.
+	 * @param bool             $compare_text Compare full visible page text with the baseline.
+	 * @param RenderCache|null $cache        Optional render cache.
+	 * @param bool             $http         Fetch Polylang pages over HTTP in parallel.
+	 * @param int              $http_jobs    Most concurrent HTTP requests.
+	 * @param bool             $workers      Use persistent forked Polylang workers.
 	 */
-	private function verify_baseline( Plan $plan, string $file, bool $content_only, bool $verbose = false, bool $compare_text = false ): void {
+	private function verify_baseline( Plan $plan, string $file, bool $content_only, bool $verbose = false, bool $compare_text = false, ?RenderCache $cache = null, bool $http = false, int $http_jobs = 8, bool $workers = false ): void {
 		$baseline = self::read_baseline( $file );
 		if ( null === $baseline ) {
 			/* translators: %s: file. */
@@ -712,7 +761,8 @@ final class Command {
 		}
 		/* translators: %s: current site home URL. */
 		\WP_CLI::line( sprintf( __( 'Current home: %s', 'companion-for-polylang' ), untrailingslashit( home_url() ) ) );
-		$result = ( new Verifier( $plan, $this, $this->jobs, $compare_text ) )->against( $baseline, $verbose );
+		$result = ( new Verifier( $plan, $this->jobs, $compare_text, $cache, $http, $http_jobs, $workers ) )->against( $baseline, $verbose );
+		self::print_cache_stats( $cache );
 		foreach ( array(
 			__( 'Content differences', 'companion-for-polylang' )                     => $result['content'],
 			__( 'Expected term-archive differences (not counted)', 'companion-for-polylang' ) => $result['expected'],
@@ -721,6 +771,12 @@ final class Command {
 		) as $title => $lines ) {
 			\WP_CLI::line( sprintf( '%s (%d):', $title, count( $lines ) ) );
 			foreach ( $lines as $line ) {
+				\WP_CLI::line( '  ' . $line );
+			}
+		}
+		if ( array() !== $result['text_summary'] ) {
+			\WP_CLI::line( __( 'Visible text summary:', 'companion-for-polylang' ) );
+			foreach ( $result['text_summary'] as $line ) {
 				\WP_CLI::line( '  ' . $line );
 			}
 		}
@@ -809,6 +865,9 @@ final class Command {
 	 * [--taxonomies]
 	 * : Also include translated category, tag and other public taxonomy archive URLs.
 	 *
+	 * [--http-jobs=<n>]
+	 * : Most concurrent HTTP requests when fetching snapshot URLs. Default: 8. Use 1 for sequential WordPress HTTP API fetching (also used when curl is unavailable).
+	 *
 	 * @param string[]             $args  Arguments.
 	 * @param array<string, mixed> $assoc Options.
 	 */
@@ -820,56 +879,104 @@ final class Command {
 		}
 		$base          = isset( $assoc['base'] ) && is_string( $assoc['base'] ) ? $assoc['base'] : home_url();
 		$limit         = isset( $assoc['limit'] ) && is_numeric( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 2000;
+		$http_jobs     = isset( $assoc['http-jobs'] ) && is_numeric( $assoc['http-jobs'] ) ? max( 1, min( 32, (int) $assoc['http-jobs'] ) ) : 8;
 		$host          = (string) wp_parse_url( $base, PHP_URL_HOST );
 		$taxonomy_urls = ! empty( $assoc['taxonomies'] ) ? $this->taxonomy_urls( $base ) : array();
-		$taxonomy_set  = array_fill_keys( $taxonomy_urls, true );
+		$taxonomy_set  = array();
+		foreach ( $taxonomy_urls as $taxonomy_url ) {
+			$taxonomy_set[ self::snapshot_url_key( $taxonomy_url ) ] = true;
+		}
 
 		$kept = array();
 		$seen = array();
 		$skip = array();
+		$over = array();
 		foreach ( array_merge( $taxonomy_urls, $this->snapshot_urls( $assoc ) ) as $url ) {
-			$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
-			if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || wp_parse_url( $url, PHP_URL_HOST ) !== $host ) {
+			if ( ! self::snapshot_url_allowed( $url, $host ) ) {
 				$skip[] = $url;
 				continue;
 			}
-			if ( isset( $seen[ $url ] ) ) {
+			$key = self::snapshot_url_key( $url );
+			if ( isset( $seen[ $key ] ) ) {
 				continue;
 			}
-			$seen[ $url ] = true;
-			$kept[]       = $url;
+			$seen[ $key ] = true;
+			if ( count( $kept ) >= $limit ) {
+				$over[] = $url;
+				continue;
+			}
+			$kept[] = $url;
 		}
-		$over           = array_slice( $kept, $limit );
-		$kept           = array_slice( $kept, 0, $limit );
-		$taxonomy_count = count( array_filter( $kept, static fn( string $url ): bool => isset( $taxonomy_set[ $url ] ) ) );
-		$other_count    = count( $kept ) - $taxonomy_count;
 
-		$pages = array();
-		foreach ( $kept as $url ) {
-			$response = wp_remote_get( $url, array( 'timeout' => 20 ) );
-			if ( is_wp_error( $response ) ) {
-				\WP_CLI::error( $response->get_error_message() );
+		$pages  = array();
+		$cursor = 0;
+		$total  = count( $kept );
+		while ( $cursor < $total ) {
+			$batch   = array_slice( $kept, $cursor );
+			$fetched = $this->snapshot_fetch_batch( $batch, $base, $http_jobs, 20 );
+			foreach ( $batch as $url ) {
+				$result = $fetched[ $url ] ?? null;
+				if ( $result instanceof \WP_Error ) {
+					\WP_CLI::error( $result->get_error_message() );
+				}
+				if ( ! is_array( $result ) ) {
+					/* translators: %s: URL. */
+					\WP_CLI::error( sprintf( __( 'The request to %s failed.', 'companion-for-polylang' ), $url ) );
+				}
+				$body     = (string) ( $result['html'] ?? '' );
+				$head     = Renderer::head( $body );
+				$robots   = $head['robots'];
+				$x_robots = (string) ( $result['x_robots_tag'] ?? '' );
+				if ( '' !== $x_robots ) {
+					$robots = '' === $robots ? $x_robots : $robots . ', ' . $x_robots;
+				}
+				$regions = Renderer::visible_regions( $body );
+				$pages[] = array(
+					'url'              => $url,
+					'status'           => (int) ( $result['status'] ?? 0 ),
+					'location'         => (string) ( $result['location'] ?? '' ),
+					'lang'             => $head['lang'],
+					'title'            => $head['title'],
+					'description'      => $head['description'],
+					'h1'               => $head['h1'],
+					'canonical'        => $head['canonical'],
+					'robots'           => $robots,
+					'hreflang'         => (object) $head['hreflang'],
+					'text_hash'        => hash( 'sha256', Renderer::visible_text( $body ) ),
+					'text_main_hash'   => hash( 'sha256', $regions['main'] ),
+					'text_chrome_hash' => hash( 'sha256', $regions['chrome'] ),
+				);
+				if ( ! empty( $assoc['taxonomies'] ) ) {
+					foreach ( $head['hreflang'] as $href ) {
+						$href = trim( (string) $href );
+						if ( '' === $href ) {
+							continue;
+						}
+						$key = self::snapshot_url_key( $href );
+						if ( ! self::snapshot_url_allowed( $href, $host ) ) {
+							if ( ! isset( $seen[ $key ] ) ) {
+								$seen[ $key ] = true;
+								$skip[]       = $href;
+							}
+							continue;
+						}
+						if ( isset( $seen[ $key ] ) ) {
+							continue;
+						}
+						$seen[ $key ] = true;
+						if ( count( $kept ) >= $limit ) {
+							$over[] = $href;
+							continue;
+						}
+						$kept[] = $href;
+					}
+				}
 			}
-			$body     = (string) wp_remote_retrieve_body( $response );
-			$head     = Renderer::head( $body );
-			$robots   = $head['robots'];
-			$x_robots = wp_remote_retrieve_header( $response, 'x-robots-tag' );
-			if ( is_string( $x_robots ) && '' !== $x_robots ) {
-				$robots = '' === $robots ? $x_robots : $robots . ', ' . $x_robots;
-			}
-			$pages[] = array(
-				'url'         => $url,
-				'status'      => (int) wp_remote_retrieve_response_code( $response ),
-				'lang'        => $head['lang'],
-				'title'       => $head['title'],
-				'description' => $head['description'],
-				'h1'          => $head['h1'],
-				'canonical'   => $head['canonical'],
-				'robots'      => $robots,
-				'hreflang'    => (object) $head['hreflang'],
-				'text_hash'   => hash( 'sha256', Renderer::visible_text( $body ) ),
-			);
+			$cursor += count( $batch );
+			$total   = count( $kept );
 		}
+		$taxonomy_count = count( array_filter( $kept, static fn( string $url ): bool => isset( $taxonomy_set[ self::snapshot_url_key( $url ) ] ) ) );
+		$other_count    = count( $kept ) - $taxonomy_count;
 
 		$error = Bundle::write_private(
 			$file,
@@ -919,9 +1026,122 @@ final class Command {
 	}
 
 	/**
-	 * Translated public taxonomy archive URLs for `snapshot --taxonomies` (TPI-53): every term in every
-	 * Polylang language of each translated public taxonomy, rewritten to the `--base` origin so a
-	 * production snapshot taken from staging keeps its taxonomy URLs on the production host.
+	 * Whether a snapshot URL is http(s) on the base host (TPI-56).
+	 *
+	 * @param string $url  URL.
+	 * @param string $host Base host.
+	 */
+	private static function snapshot_url_allowed( string $url, string $host ): bool {
+		$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+		return in_array( $scheme, array( 'http', 'https' ), true ) && wp_parse_url( $url, PHP_URL_HOST ) === $host;
+	}
+
+	/**
+	 * Fetches one snapshot batch. Uses `curl_multi` concurrency unless disabled by `--http-jobs=1` or
+	 * curl is unavailable, in which case it falls back to the WordPress HTTP API sequentially. A URL
+	 * that fails during the concurrent batch is retried sequentially once after the batch.
+	 *
+	 * @param string[] $urls      URLs.
+	 * @param string   $base      Base URL/origin.
+	 * @param int      $http_jobs Most concurrent requests.
+	 * @param int      $timeout   Per-request timeout in seconds.
+	 * @return array<string, array{status: int, location: string, html: string, x_robots_tag?: string}|\WP_Error>
+	 */
+	private function snapshot_fetch_batch( array $urls, string $base, int $http_jobs, int $timeout ): array {
+		$out = array();
+		if ( $http_jobs > 1 && HttpFetcher::available() ) {
+			$fetched = HttpFetcher::run( $urls, $http_jobs, $base, $timeout );
+			$retry   = array();
+			foreach ( $urls as $url ) {
+				$result = $fetched[ $url ] ?? null;
+				if ( is_array( $result ) ) {
+					$out[ $url ] = $result;
+				} elseif ( $result instanceof \WP_Error ) {
+					$out[ $url ] = $result;
+				} else {
+					$retry[] = $url;
+				}
+			}
+			foreach ( $retry as $url ) {
+				$out[ $url ] = $this->snapshot_fetch_url( $url, $timeout );
+			}
+			return $out;
+		}
+		foreach ( $urls as $url ) {
+			$out[ $url ] = $this->snapshot_fetch_url( $url, $timeout );
+		}
+		return $out;
+	}
+
+	/**
+	 * Fetches one URL through the WordPress HTTP API (sequential fallback and retry).
+	 *
+	 * @param string $url     URL.
+	 * @param int    $timeout Per-request timeout in seconds.
+	 * @return array{status: int, location: string, html: string, x_robots_tag: string}|\WP_Error
+	 */
+	private function snapshot_fetch_url( string $url, int $timeout ): array|\WP_Error {
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout'     => $timeout,
+				'redirection' => 0,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		return array(
+			'status'       => (int) wp_remote_retrieve_response_code( $response ),
+			'location'     => self::snapshot_response_header( $response, 'location' ),
+			'html'         => (string) wp_remote_retrieve_body( $response ),
+			'x_robots_tag' => self::snapshot_response_header( $response, 'x-robots-tag' ),
+		);
+	}
+
+	/**
+	 * A response header as a string (multiple headers joined with a comma).
+	 *
+	 * @param array<string, mixed> $response WP HTTP response.
+	 * @param string               $name     Header name.
+	 */
+	private static function snapshot_response_header( array $response, string $name ): string {
+		$value = wp_remote_retrieve_header( $response, $name );
+		return is_array( $value ) ? implode( ', ', array_map( 'strval', $value ) ) : (string) $value;
+	}
+
+	/**
+	 * Canonical dedupe key for a snapshot URL: lower-case scheme/host, percent-decoded path and no
+	 * trailing slash, so percent-encoded taxonomy URLs and raw-Unicode hreflang targets collapse to
+	 * one baseline entry (issue #276). The original URL format is kept for fetching and storing.
+	 *
+	 * @param string $url URL.
+	 */
+	private static function snapshot_url_key( string $url ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) ) {
+			return $url;
+		}
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
+		$host   = strtolower( (string) ( $parts['host'] ?? '' ) );
+		$port   = isset( $parts['port'] ) && '' !== (string) $parts['port'] ? ':' . (int) $parts['port'] : '';
+		$path   = rawurldecode( (string) ( $parts['path'] ?? '/' ) );
+		$path   = '/' . ltrim( $path, '/' );
+		if ( '/' !== $path ) {
+			$path = untrailingslashit( $path );
+		}
+		$query    = isset( $parts['query'] ) && '' !== (string) $parts['query'] ? '?' . (string) $parts['query'] : '';
+		$fragment = isset( $parts['fragment'] ) && '' !== (string) $parts['fragment'] ? '#' . (string) $parts['fragment'] : '';
+		return $scheme . '://' . $host . $port . $path . $query . $fragment;
+	}
+
+	/**
+	 * Translated public taxonomy archive URLs for `snapshot --taxonomies` (TPI-53, issue #272): use
+	 * TranslatePress's slug tables and translated bases when available, so production's translated
+	 * archive URLs are included before the import (not only the staging site's imported terms);
+	 * otherwise fall back to the current translated public taxonomy terms. URLs are rewritten to the
+	 * `--base` origin so a production snapshot taken from staging keeps its taxonomy URLs on the
+	 * production host.
 	 *
 	 * @param string $base Base URL whose scheme and host the URLs use.
 	 * @return list<string>
@@ -931,30 +1151,57 @@ final class Command {
 		if ( '' === $origin ) {
 			$origin = self::origin( home_url() );
 		}
-		$taxonomies = array_values(
-			array_filter(
-				get_taxonomies( array( 'public' => true ) ),
-				static fn( string $taxonomy ): bool => function_exists( 'pll_is_translated_taxonomy' ) ? pll_is_translated_taxonomy( $taxonomy ) : true
-			)
-		);
-		if ( array() === $taxonomies ) {
-			return array();
-		}
-		$terms = get_terms(
-			array(
-				'taxonomy'   => $taxonomies,
-				'hide_empty' => false,
-				'lang'       => '',
-			)
-		);
-		$urls  = array();
-		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
-			if ( ! $term instanceof \WP_Term ) {
-				continue;
+		$urls = array();
+		if ( null !== TranslatePress::settings() ) {
+			$plan = new Plan(
+				$this->polylang,
+				array(
+					'post_type' => '_none_',
+					'meta'      => false,
+				)
+			);
+			if ( array() !== $plan->slugs && array() !== $plan->terms && array() !== $plan->locales ) {
+				foreach ( $plan->terms as $term_id ) {
+					$term = get_term( $term_id );
+					if ( ! $term instanceof \WP_Term || ( function_exists( 'pll_is_translated_taxonomy' ) && ! pll_is_translated_taxonomy( $term->taxonomy ) ) ) {
+						continue;
+					}
+					$candidates = array( $plan->tp_term_path( $term, $plan->default ) );
+					foreach ( array_keys( $plan->locales ) as $locale ) {
+						$candidates[] = $plan->tp_term_path( $term, (string) $locale );
+					}
+					foreach ( $candidates as $link ) {
+						if ( '' !== $link ) {
+							$urls[] = self::replace_origin( $link, $origin );
+						}
+					}
+				}
 			}
-			$link = get_term_link( $term );
-			if ( is_string( $link ) && '' !== $link ) {
-				$urls[] = self::replace_origin( $link, $origin );
+		}
+		if ( array() === $urls ) {
+			$taxonomies = array_values(
+				array_filter(
+					get_taxonomies( array( 'public' => true ) ),
+					static fn( string $taxonomy ): bool => function_exists( 'pll_is_translated_taxonomy' ) ? pll_is_translated_taxonomy( $taxonomy ) : true
+				)
+			);
+			if ( array() !== $taxonomies ) {
+				$terms = get_terms(
+					array(
+						'taxonomy'   => $taxonomies,
+						'hide_empty' => false,
+						'lang'       => '',
+					)
+				);
+				foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+					if ( ! $term instanceof \WP_Term ) {
+						continue;
+					}
+					$link = get_term_link( $term );
+					if ( is_string( $link ) && '' !== $link ) {
+						$urls[] = self::replace_origin( $link, $origin );
+					}
+				}
 			}
 		}
 		return array_values( array_unique( $urls ) );
@@ -1062,65 +1309,53 @@ final class Command {
 	}
 
 	/**
-	 * Runs the TranslatePress context once for every post and term in scope.
-	 *
-	 * @param Plan                                                                     $plan    Plan.
-	 * @param string                                                                   $seo     Active SEO plugin.
-	 * @param bool                                                                     $no_meta Whether custom fields are left out.
-	 * @param bool                                                                     $titles  Only post titles (verify).
-	 * @param array<string, array{locale: string, title: string, description: string}> $printed Head values to
-	 *                        translate too, as `verify` got them from TranslatePress's pages (TPI-46).
-	 * @return array<string, mixed>|null
-	 */
-	public function extract( Plan $plan, string $seo, bool $no_meta, bool $titles = false, array $printed = array() ): ?array {
-		$heads = array();
-		if ( '' !== $seo && ! $no_meta && ! $titles ) {
-			$jobs = array();
-			foreach ( $plan->posts as $id ) {
-				$jobs[ (string) $id ] = self::render_job( 'tp', $this->tp_url( $plan, $id, $plan->default ) );
-			}
-			foreach ( Spawner::run( $jobs, $this->jobs ) as $id => $result ) {
-				if ( is_array( $result ) && 200 === (int) ( $result['status'] ?? 0 ) ) {
-					$head         = Renderer::head( (string) $result['html'] );
-					$heads[ $id ] = array(
-						'title'       => $head['title'],
-						'description' => $head['description'],
-					);
-				}
-			}
-		}
-
-		$result = Spawner::run(
-			array(
-				'extract' => array(
-					'require' => __DIR__ . '/tp-context.php',
-					'url'     => home_url( '/' ),
-					'command' => array( 'cfpll-tpi-child', 'extract', '{in}', '{out}' ),
-					'input'   => array(
-						'default' => $plan->default,
-						'locales' => $plan->locales,
-						'posts'   => $plan->posts,
-						'terms'   => $titles ? array() : $plan->terms,
-						'seo'     => $heads,
-						'meta'    => ! $no_meta && ! $titles,
-						'titles'  => $titles,
-						'printed' => $printed,
-					),
-				),
-			),
-			$this->jobs
-		);
-		return is_array( $result['extract'] ?? null ) ? $result['extract'] : null;
-	}
-
-	/**
-	 * The child job limit from `--jobs`, clamped to 1..32.
+	 * The child job limit from `--jobs`: a number (clamped to 1..32) or `auto` (default).
 	 *
 	 * @param array<string, mixed> $assoc Options.
 	 */
 	private static function job_count( array $assoc ): int {
-		$jobs = isset( $assoc['jobs'] ) && is_numeric( $assoc['jobs'] ) ? (int) $assoc['jobs'] : 1;
-		return max( 1, min( 32, $jobs ) );
+		if ( isset( $assoc['jobs'] ) && is_numeric( $assoc['jobs'] ) ) {
+			return max( 1, min( 32, (int) $assoc['jobs'] ) );
+		}
+		return self::auto_job_count();
+	}
+
+	/**
+	 * Default job limit: detected CPUs capped at 4, so the server and database keep CPU headroom.
+	 */
+	private static function auto_job_count(): int {
+		$env  = getenv( 'CFPLL_TPI_CPUS' );
+		$cpus = is_string( $env ) && is_numeric( $env ) ? (int) $env : 0;
+		if ( $cpus <= 0 && is_readable( '/proc/cpuinfo' ) ) {
+			$info = file_get_contents( '/proc/cpuinfo' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- CPU detection on Linux.
+			if ( is_string( $info ) ) {
+				$cpus = (int) preg_match_all( '/^processor\s*:/m', $info );
+			}
+		}
+		if ( $cpus <= 0 ) {
+			$env  = getenv( 'NUMBER_OF_PROCESSORS' );
+			$cpus = is_string( $env ) && is_numeric( $env ) ? (int) $env : 1;
+		}
+		return max( 1, min( 4, $cpus ) );
+	}
+
+	/**
+	 * Prints render cache hit/miss counts when a cache was enabled.
+	 *
+	 * @param RenderCache|null $cache Cache.
+	 */
+	private static function print_cache_stats( ?RenderCache $cache ): void {
+		if ( null === $cache ) {
+			return;
+		}
+		\WP_CLI::line(
+			sprintf(
+				/* translators: 1: reused renders, 2: new renders. */
+				__( 'Render cache: %1$d reused, %2$d rendered.', 'companion-for-polylang' ),
+				$cache->hits,
+				$cache->misses
+			)
+		);
 	}
 
 	/**
@@ -1130,10 +1365,12 @@ final class Command {
 	 * @param string $url     URL.
 	 * @param string $source  TranslatePress only: the URL with the source's slugs, which finds the content
 	 *                        when `$url` has translated ones and no add-on is there to read them.
-	 * @return array{require: string, url: string, command: list<string>}
+	 * @param string $base    Language base URL for a persistent render worker ('' means home).
+	 * @return array{require: string, url: string, command: list<string>, worker: array{context: string, url: string, source: string, base: string}}
 	 */
-	public static function render_job( string $context, string $url, string $source = '' ): array {
-		return 'tp' === $context
+	public static function render_job( string $context, string $url, string $source = '', string $base = '' ): array {
+		$worker_source = 'tp' === $context && '' !== $source && $source !== $url ? $source : '';
+		$job           = 'tp' === $context
 			? array(
 				'require' => __DIR__ . '/tp-context.php',
 				'url'     => $url,
@@ -1146,31 +1383,13 @@ final class Command {
 				'url'     => $url,
 				'command' => array( 'cfpll-tpi-render', '{out}' ),
 			);
-	}
-
-	/**
-	 * The URL TranslatePress served a source post at in a language: under the language's URL slug, with
-	 * the translated slugs of the source's path (TPI-43).
-	 *
-	 * @param Plan   $plan   Plan.
-	 * @param int    $id     Source post.
-	 * @param string $locale Locale.
-	 * @param bool   $source Keep the source's path, as free TranslatePress alone serves it.
-	 */
-	public function tp_url( Plan $plan, int $id, string $locale, bool $source = false ): string {
-		$home = untrailingslashit( home_url() );
-		$path = substr( (string) get_permalink( $id ), strlen( $home ) );
-		$lang = (string) $this->polylang->default_language();
-		if ( str_starts_with( $path, '/' . $lang . '/' ) ) {
-			$path = substr( $path, strlen( $lang ) + 1 );
-		}
-		$path = '' === $path ? '/' : $path;
-		$post = get_post( $id );
-		if ( ! $source && $locale !== $plan->default && $post instanceof \WP_Post ) {
-			$path = $plan->tp_path( $post, $path, $locale );
-		}
-		$default = $locale === $plan->default && ! $plan->default_subdirectory;
-		return $default ? $home . $path : $home . '/' . ( $plan->tp_slugs[ $locale ] ?? '' ) . $path;
+		$job['worker'] = array(
+			'context' => $context,
+			'url'     => $url,
+			'source'  => $worker_source,
+			'base'    => $base,
+		);
+		return $job;
 	}
 
 	/**

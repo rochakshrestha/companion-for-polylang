@@ -35,13 +35,6 @@ final class Verifier {
 	private Plan $plan;
 
 	/**
-	 * Command, for its extraction and URL helpers.
-	 *
-	 * @var Command
-	 */
-	private Command $command;
-
-	/**
 	 * Translated URLs compared.
 	 *
 	 * @var int
@@ -94,6 +87,34 @@ final class Verifier {
 	private int $jobs = 1;
 
 	/**
+	 * Optional persistent render cache.
+	 *
+	 * @var RenderCache|null
+	 */
+	private ?RenderCache $cache = null;
+
+	/**
+	 * Whether baseline verification fetches the Polylang pages over HTTP.
+	 *
+	 * @var bool
+	 */
+	private bool $http = false;
+
+	/**
+	 * Most concurrent HTTP requests when $http is true.
+	 *
+	 * @var int
+	 */
+	private int $http_jobs = 8;
+
+	/**
+	 * Whether parallel renders may use persistent forked Polylang workers.
+	 *
+	 * @var bool
+	 */
+	private bool $workers = false;
+
+	/**
 	 * Whether to compare the full visible page text of both renders (TPI-20).
 	 *
 	 * @var bool
@@ -101,18 +122,32 @@ final class Verifier {
 	private bool $compare_text = false;
 
 	/**
+	 * Summary lines for `--compare-text`: URLs whose chrome only differs versus main content
+	 * (TPI-20, issue #279).
+	 *
+	 * @var list<string>
+	 */
+	public array $text_summary = array();
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Plan    $plan         Plan.
-	 * @param Command $command      Command.
-	 * @param int     $jobs         Child processes to run at once.
-	 * @param bool    $compare_text Compare full visible page text.
+	 * @param Plan             $plan         Plan.
+	 * @param int              $jobs         Child processes to run at once.
+	 * @param bool             $compare_text Compare full visible page text.
+	 * @param RenderCache|null $cache        Optional render cache.
+	 * @param bool             $http         Baseline only: fetch pages over HTTP.
+	 * @param int              $http_jobs    Most concurrent HTTP requests.
+	 * @param bool             $workers      Use persistent forked Polylang workers when jobs > 1.
 	 */
-	public function __construct( Plan $plan, Command $command, int $jobs = 1, bool $compare_text = false ) {
+	public function __construct( Plan $plan, int $jobs = 1, bool $compare_text = false, ?RenderCache $cache = null, bool $http = false, int $http_jobs = 8, bool $workers = false ) {
 		$this->plan         = $plan;
-		$this->command      = $command;
 		$this->jobs         = max( 1, min( 32, $jobs ) );
 		$this->compare_text = $compare_text;
+		$this->cache        = $cache;
+		$this->http         = $http;
+		$this->http_jobs    = max( 1, min( 32, $http_jobs ) );
+		$this->workers      = $workers;
 	}
 
 	/**
@@ -121,18 +156,19 @@ final class Verifier {
 	 * @return list<string>
 	 */
 	public function run(): array {
-		$pairs = array();
-		$map   = array();
-		$jobs  = array();
+		$this->text_summary = array();
+		$pairs              = array();
+		$map                = array();
+		$jobs               = array();
 		foreach ( $this->plan->posts as $id ) {
-			$map[ $this->command->tp_url( $this->plan, $id, $this->plan->default ) ] = (string) get_permalink( $id );
+			$map[ $this->plan->tp_url( $id, $this->plan->default ) ] = (string) get_permalink( $id );
 			foreach ( $this->plan->locales as $locale => $lang ) {
 				$translation = (int) $this->plan->polylang_post( $id, $lang );
 				if ( $translation <= 0 ) {
 					continue;
 				}
-				$tp_url                = $this->command->tp_url( $this->plan, $id, $locale );
-				$source_url            = $this->command->tp_url( $this->plan, $id, $locale, true );
+				$tp_url                = $this->plan->tp_url( $id, $locale );
+				$source_url            = $this->plan->tp_url( $id, $locale, true );
 				$pll_url               = (string) get_permalink( $translation );
 				$map[ $tp_url ]        = $pll_url;
 				$map[ $source_url ]    = $pll_url; // What free TranslatePress alone still links to.
@@ -143,11 +179,11 @@ final class Verifier {
 					'locale'      => $locale,
 					'pll_url'     => $pll_url,
 				);
-				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url, $source_url );
-				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $pll_url );
+				$jobs[ 'tp:' . $key ]  = $this->job( 'tp', $tp_url, $source_url );
+				$jobs[ 'pll:' . $key ] = $this->job( 'pll', $pll_url );
 				// The TranslatePress address, asked of Polylang: it must still reach the translation (TPI-44).
 				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $pll_url ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) ) {
-					$jobs[ 'old:' . $key ]   = Command::render_job( 'pll', $tp_url );
+					$jobs[ 'old:' . $key ]   = $this->job( 'pll', $tp_url );
 					$pairs[ $key ]['tp_url'] = $tp_url;
 				}
 			}
@@ -185,17 +221,17 @@ final class Verifier {
 					'pll_url'     => $link,
 					'term'        => $term_id,
 				);
-				$jobs[ 'tp:' . $key ]  = Command::render_job( 'tp', $tp_url, $source_url );
-				$jobs[ 'pll:' . $key ] = Command::render_job( 'pll', $link );
+				$jobs[ 'tp:' . $key ]  = $this->job( 'tp', $tp_url, $source_url );
+				$jobs[ 'pll:' . $key ] = $this->job( 'pll', $link );
 				if ( untrailingslashit( $tp_url ) !== untrailingslashit( $link ) && ! $this->plan->uses_listed_base( (string) wp_parse_url( $tp_url, PHP_URL_PATH ), $lang ) && ! $this->plan->lists_url_change( $tp_url, $link ) ) {
-					$jobs[ 'old:' . $key ]   = Command::render_job( 'pll', $tp_url );
+					$jobs[ 'old:' . $key ]   = $this->job( 'pll', $tp_url );
 					$pairs[ $key ]['tp_url'] = $tp_url;
 				}
 				$word = $this->plan->pagination[ $lang ] ?? '';
 				if ( $term->count > $per_page && '' !== $word ) {
 					$pairs[ $key ]['page_url'] = trailingslashit( $tp_url ) . $word . '/2/';
 					$pairs[ $key ]['pll_page'] = trailingslashit( $link ) . 'page/2/';
-					$jobs[ 'page:' . $key ]    = Command::render_job( 'pll', $pairs[ $key ]['page_url'] );
+					$jobs[ 'page:' . $key ]    = $this->job( 'pll', $pairs[ $key ]['page_url'] );
 				}
 			}
 		}
@@ -203,7 +239,7 @@ final class Verifier {
 			return array();
 		}
 
-		$renders = Spawner::run( $jobs, $this->jobs );
+		$renders = Spawner::run( $jobs, $this->jobs, $this->cache, $this->workers );
 
 		$printed = array();
 		foreach ( $pairs as $key => $pair ) {
@@ -217,13 +253,15 @@ final class Verifier {
 				);
 			}
 		}
-		$extracted = $this->command->extract( $this->plan, '', true, true, $printed );
+		$extracted = Extractor::run( $this->plan, $this->jobs, '', true, true, $printed );
 		$extracted = is_array( $extracted ) ? $extracted : array(
 			'posts'   => array(),
 			'printed' => array(),
 		);
 
-		$lines = array();
+		$lines            = array();
+		$text_chrome_only = 0;
+		$text_main_any    = 0;
 		foreach ( $pairs as $key => $pair ) {
 			++$this->checked;
 			$path = (string) wp_parse_url( $pair['pll_url'], PHP_URL_PATH );
@@ -309,6 +347,10 @@ final class Verifier {
 					$this->expected[] = sprintf( '%s %s: %s: TranslatePress "%s", Polylang "%s"', $path, $name, $term_note, $a[ $name ], $b[ $name ] );
 					continue;
 				}
+				if ( $this->is_chrome( $a[ $name ], $b[ $name ], (string) $pair['locale'] ) ) {
+					$this->expected[] = sprintf( '%s %s: page chrome not imported: TranslatePress "%s", Polylang "%s"', $path, $name, $a[ $name ], $b[ $name ] );
+					continue;
+				}
 				if ( null !== $printed_translation && $b[ $name ] === $a[ $name ] ) {
 					// Both print the source value: name the translation the dictionary expected (TPI-58).
 					$lines[] = sprintf(
@@ -336,10 +378,20 @@ final class Verifier {
 			}
 
 			if ( $this->compare_text ) {
-				$text_expected = Renderer::visible_text( (string) $tp['html'] );
-				$text_have     = Renderer::visible_text( (string) $pll['html'] );
-				if ( $text_expected !== $text_have ) {
-					$lines[] = sprintf( '%s text: visible text differs: %s', $path, self::text_difference( $text_expected, $text_have ) );
+				$tp_regions     = Renderer::visible_regions( (string) $tp['html'] );
+				$pll_regions    = Renderer::visible_regions( (string) $pll['html'] );
+				$main_differs   = $tp_regions['main'] !== $pll_regions['main'];
+				$chrome_differs = $tp_regions['chrome'] !== $pll_regions['chrome'];
+				if ( $main_differs ) {
+					++$text_main_any;
+					$lines[] = sprintf( '%s text: visible text differs: main content: %s', $path, self::text_difference( $tp_regions['main'], $pll_regions['main'] ) );
+				}
+				if ( $chrome_differs ) {
+					$scope = $main_differs ? 'page chrome' : 'page chrome only';
+					if ( ! $main_differs ) {
+						++$text_chrome_only;
+					}
+					$lines[] = sprintf( '%s text: visible text differs: %s: %s', $path, $scope, self::text_difference( $tp_regions['chrome'], $pll_regions['chrome'] ) );
 				}
 			}
 
@@ -351,7 +403,7 @@ final class Verifier {
 			$have = self::languages( $b['hreflang'], array() );
 			if ( self::hreflang_difference( $a['hreflang'], $want, $have, $map ) ) {
 				if ( isset( $pair['term'] ) && array() === $have && array() !== $want ) {
-					$term = get_term( (int) $pair['source'] );
+					$term = get_term( (int) $pair['translation'] );
 					if ( $term instanceof \WP_Term && 0 === (int) $term->count ) {
 						$this->expected[] = sprintf(
 							'%s hreflang: empty term archive prints no Polylang hreflang links (TranslatePress %s)',
@@ -374,36 +426,50 @@ final class Verifier {
 				}
 			}
 		}
+		if ( $text_chrome_only > 0 || $text_main_any > 0 ) {
+			$this->text_summary[] = sprintf(
+				/* translators: 1: URLs differing in chrome only, 2: URLs differing in main content. */
+				__( 'Visible text: %1$d URL(s) differ in chrome only; %2$d URL(s) differ in main content.', 'companion-for-polylang' ),
+				$text_chrome_only,
+				$text_main_any
+			);
+		}
 		return $lines;
 	}
 
 	/**
 	 * Compares the Polylang site with a baseline (TPI-54, TPI-55): each baseline URL is matched to its
 	 * Polylang URL through the address map (or by path when the hosts differ) and rendered in-process.
+	 * Every baseline hreflang target is also checked for a 200 on the Polylang site (issue #272).
 	 * Returns the differences by section.
 	 *
 	 * @param array{home: string, pages: array<int, array<string, mixed>>} $baseline Baseline.
 	 * @param bool                                                         $verbose  List every staging noise line instead of a summary.
-	 * @return array{content: list<string>, expected: list<string>, non_goals: list<string>, planned: list<string>, matched: int}
+	 * @return array{content: list<string>, expected: list<string>, non_goals: list<string>, planned: list<string>, text_summary: list<string>, matched: int}
 	 */
 	public function against( array $baseline, bool $verbose = false ): array {
-		$out           = array(
-			'content'   => array(),
-			'expected'  => array(),
-			'non_goals' => array(),
-			'planned'   => array(),
-			'matched'   => 0,
+		$out                      = array(
+			'content'      => array(),
+			'expected'     => array(),
+			'non_goals'    => array(),
+			'planned'      => array(),
+			'text_summary' => array(),
+			'matched'      => 0,
 		);
-		$staging_noise = array(
+		$text_main_any            = 0;
+		$text_chrome_only         = 0;
+		$text_unconfigured_chrome = 0;
+		$text_legacy              = 0;
+		$staging_noise            = array(
 			'canonical' => 0,
 			'robots'    => 0,
 		);
-		$map           = $this->addresses();
-		$term_contexts = $this->term_contexts();
-		$paths         = array();
-		$home          = untrailingslashit( home_url() );
-		$current_host  = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
-		$baseline_home = untrailingslashit( (string) ( $baseline['home'] ?? '' ) );
+		$map                      = $this->addresses();
+		$term_contexts            = $this->term_contexts();
+		$paths                    = array();
+		$home                     = untrailingslashit( home_url() );
+		$current_host             = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
+		$baseline_home            = untrailingslashit( (string) ( $baseline['home'] ?? '' ) );
 		if ( '' === $baseline_home ) {
 			foreach ( $baseline['pages'] as $entry ) {
 				$candidate = (string) ( $entry['url'] ?? '' );
@@ -449,26 +515,64 @@ final class Verifier {
 		$match   = array();
 		$entries = array();
 		$planned = array();
+		$seen    = array();
 		foreach ( $baseline['pages'] as $page ) {
 			$url = (string) ( $page['url'] ?? '' );
 			if ( '' === $url ) {
 				continue;
 			}
-			$pll = $resolve( $url );
+			$key = self::origin_of( $url ) . '|' . self::path_key( $url );
+			if ( isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			$pll          = $resolve( $url );
 			if ( ! self::is_absolute_url( $pll ) ) {
 				$path = (string) wp_parse_url( $url, PHP_URL_PATH );
 				$pll  = $home . ( '' === $path ? '/' : $path );
 			}
 			$entries[ $url ]        = $page;
 			$match[ $url ]          = $pll;
-			$jobs[ 'base:' . $url ] = Command::render_job( 'pll', $pll );
+			$jobs[ 'base:' . $url ] = $this->job( 'pll', $pll );
 			$planned[ $url ]        = self::different_path( $url, $pll ) && $this->planned_change( $url, $pll );
 		}
 		$out['matched'] = count( $match );
 		if ( array() === $match ) {
 			return $out;
 		}
-		$renders = Spawner::run( $jobs, $this->jobs );
+		$targets = array();
+		$checked = array();
+		foreach ( $match as $pll ) {
+			$checked[ $pll ] = true;
+		}
+		foreach ( $entries as $page ) {
+			$hrefs = isset( $page['hreflang'] ) && is_array( $page['hreflang'] ) ? $page['hreflang'] : array();
+			foreach ( $hrefs as $href ) {
+				if ( ! is_scalar( $href ) ) {
+					continue;
+				}
+				$href = trim( (string) $href );
+				if ( '' === $href ) {
+					continue;
+				}
+				$target = $resolve( $href );
+				if ( ! self::is_absolute_url( $target ) ) {
+					$target_path = (string) wp_parse_url( $href, PHP_URL_PATH );
+					$target      = $home . ( '' === $target_path ? '/' : $target_path );
+				}
+				if ( isset( $checked[ $target ] ) ) {
+					continue;
+				}
+				$checked[ $target ]        = true;
+				$targets[ $target ]        = $href;
+				$jobs[ 'href:' . $target ] = $this->job( 'pll', $target );
+			}
+		}
+		if ( $this->http ) {
+			$renders = $this->http_renders( $jobs );
+		} else {
+			$renders = Spawner::run( $jobs, $this->jobs, $this->cache, $this->workers );
+		}
 		foreach ( $match as $url => $pll ) {
 			$page   = $entries[ $url ];
 			$path   = (string) wp_parse_url( $pll, PHP_URL_PATH );
@@ -481,8 +585,7 @@ final class Verifier {
 			$head   = Renderer::head( (string) ( $render['html'] ?? '' ) );
 			$wanted = (int) ( $page['status'] ?? 0 );
 			if ( $status !== $wanted ) {
-				$term_redirect = 301 === $wanted && 200 === $status && $this->is_term_archive_url( $pll );
-				if ( ! empty( $planned[ $url ] ) || $this->plan->matches_url_change( $url, $pll ) || $term_redirect ) {
+				if ( ! empty( $planned[ $url ] ) || $this->plan->matches_url_change( $url, $pll ) ) {
 					$out['planned'][] = sprintf( '%s status: baseline %d, Polylang %d (a planned URL change)', $path, $wanted, $status );
 				} else {
 					$out['content'][] = sprintf( '%s status: baseline %d, Polylang %d', $path, $wanted, $status );
@@ -492,13 +595,17 @@ final class Verifier {
 			if ( ! empty( $planned[ $url ] ) ) {
 				$out['planned'][] = sprintf( '%s -> %s (a planned URL change)', self::decoded_path( $url ), self::decoded_path( $pll ) );
 			}
+			$expected_location = trim( (string) ( $page['location'] ?? '' ) );
+			$have_location     = trim( (string) ( $render['location'] ?? '' ) );
+			if ( '' !== $expected_location && in_array( $status, array( 301, 302, 303, 307, 308 ), true ) ) {
+				$expected_target = $resolve( $expected_location );
+				if ( '' === $have_location || self::path_key( $expected_target ) !== self::path_key( $have_location ) ) {
+					$out['content'][] = sprintf( '%s location: baseline "%s", Polylang "%s"', $path, $expected_location, $have_location );
+				}
+			}
 			$ctx                = $term_contexts[ self::path_key( $url ) ] ?? $term_contexts[ self::path_key( $pll ) ] ?? null;
 			$expected_canonical = '' === (string) ( $page['canonical'] ?? '' ) ? '' : $resolve( (string) $page['canonical'] );
 			$have_canonical     = (string) $head['canonical'];
-			$is_source_baseline = null !== $ctx && $ctx['source'] !== $ctx['translation']
-				&& '' !== $expected_canonical && '' !== $ctx['source_link']
-				&& self::same_url( $expected_canonical, $ctx['source_link'] )
-				&& ! self::same_url( $pll, $ctx['source_link'] );
 			$have_noindex       = self::robots_noindex( (string) $head['robots'] );
 			foreach ( array( 'lang', 'title', 'description', 'h1' ) as $name ) {
 				$expected = (string) ( $page[ $name ] ?? '' );
@@ -514,14 +621,6 @@ final class Verifier {
 					$out['non_goals'][] = sprintf( '%s %s: typography only: baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
 					continue;
 				}
-				if ( $is_source_baseline && 'lang' === $name ) {
-					$out['expected'][] = sprintf( '%s %s: baseline captured the source term archive (default language): baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
-					continue;
-				}
-				if ( $is_source_baseline && 'description' === $name && $this->term_description_matches_source( (int) $ctx['source'], (int) $ctx['translation'], $expected, $have ) ) {
-					$out['expected'][] = sprintf( '%s %s: baseline captured the source term archive (description): baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
-					continue;
-				}
 				if ( null !== $ctx ) {
 					$term_note = $this->expected_term_text( $ctx['source'], $ctx['translation'], $ctx['locale'], $name, $expected, $have );
 					if ( null !== $term_note ) {
@@ -535,9 +634,7 @@ final class Verifier {
 				}
 				$out['content'][] = sprintf( '%s %s: baseline "%s", Polylang "%s"', $path, $name, $expected, $have );
 			}
-			if ( $is_source_baseline && '' !== $expected_canonical && self::same_url( $expected_canonical, $ctx['source_link'] ) && ( '' === $have_canonical || self::same_url( $have_canonical, $pll ) ) ) {
-				$out['expected'][] = sprintf( '%s canonical: baseline captured the source term archive (baseline "%s", Polylang "%s")', $path, $expected_canonical, $have_canonical );
-			} elseif ( '' !== $expected_canonical && ! self::same_url( $expected_canonical, $have_canonical ) ) {
+			if ( '' !== $expected_canonical && ! self::same_url( $expected_canonical, $have_canonical ) ) {
 				if ( '' === $have_canonical && $host_differs && $have_noindex && self::same_url( $expected_canonical, $pll ) ) {
 					++$staging_noise['canonical'];
 					if ( $verbose ) {
@@ -568,28 +665,94 @@ final class Verifier {
 			ksort( $want );
 			$have = self::languages( $head['hreflang'], array() );
 			if ( ! self::hreflang_same( $want, $have ) ) {
-				$term_hreflang = null;
-				if ( null !== $ctx ) {
-					if ( array() === $want && array() !== $have ) {
-						$term_hreflang = __( 'baseline term archive has no hreflang links', 'companion-for-polylang' );
-					} elseif ( array() !== $want && array_keys( $want ) === array_keys( $have ) ) {
-						$term_hreflang = __( 'term archive hreflang URLs changed with translated term slugs', 'companion-for-polylang' );
+				$classified = false;
+				if ( null !== $ctx && array() === $have && array() !== $want ) {
+					$empty_term = get_term( (int) ( $ctx['translation'] ?? $ctx['source'] ) );
+					if ( $empty_term instanceof \WP_Term && 0 === (int) $empty_term->count ) {
+						$out['expected'][] = sprintf(
+							'%s hreflang: empty term archive prints no Polylang hreflang links (baseline %s)',
+							$path,
+							(string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES )
+						);
+						$classified        = true;
 					}
 				}
-				if ( null !== $term_hreflang ) {
-					$out['expected'][] = sprintf( '%s hreflang: %s: baseline %s, Polylang %s', $path, $term_hreflang, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
-				} else {
+				if ( ! $classified && ( $this->plan->lists_hreflang_change( $url ) || $this->plan->lists_hreflang_change( $pll ) ) ) {
+					$out['planned'][] = sprintf( '%s hreflang: baseline %s, Polylang %s (a planned URL change)', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
+					$classified       = true;
+				}
+				if ( ! $classified ) {
 					$out['content'][] = sprintf( '%s hreflang: baseline %s, Polylang %s', $path, (string) wp_json_encode( $want, JSON_UNESCAPED_SLASHES ), (string) wp_json_encode( $have, JSON_UNESCAPED_SLASHES ) );
 				}
 			}
 			if ( $this->compare_text ) {
-				$expected_hash = (string) ( $page['text_hash'] ?? '' );
-				$have_text     = Renderer::visible_text( (string) ( $render['html'] ?? '' ) );
-				if ( '' === $expected_hash ) {
-					$out['content'][] = sprintf( '%s text: baseline has no text hash; take a fresh snapshot', $path );
-				} elseif ( ! hash_equals( $expected_hash, hash( 'sha256', $have_text ) ) ) {
-					$out['content'][] = sprintf( '%s text: visible text differs from baseline (Polylang hash %s)', $path, hash( 'sha256', $have_text ) );
+				$expected_main   = isset( $page['text_main_hash'] ) && is_string( $page['text_main_hash'] ) ? $page['text_main_hash'] : '';
+				$expected_chrome = isset( $page['text_chrome_hash'] ) && is_string( $page['text_chrome_hash'] ) ? $page['text_chrome_hash'] : '';
+				$have_html       = (string) ( $render['html'] ?? '' );
+				if ( '' !== $expected_main && '' !== $expected_chrome ) {
+					$regions     = Renderer::visible_regions( $have_html );
+					$main_hash   = hash( 'sha256', $regions['main'] );
+					$chrome_hash = hash( 'sha256', $regions['chrome'] );
+					$main_diff   = ! hash_equals( $expected_main, $main_hash );
+					$chrome_diff = ! hash_equals( $expected_chrome, $chrome_hash );
+					if ( $main_diff || $chrome_diff ) {
+						$locale     = isset( $ctx['locale'] ) ? (string) $ctx['locale'] : $this->locale_for_url( $pll );
+						$configured = $this->chrome_configured_for_locale( $locale );
+						if ( $main_diff ) {
+							++$text_main_any;
+							$out['content'][] = sprintf(
+								'%s text: visible text differs from baseline in main content (Polylang hash %s)%s',
+								$path,
+								$main_hash,
+								$verbose ? '; sample: "' . self::sample( $regions['main'] ) . '"' : ''
+							);
+						}
+						if ( $chrome_diff ) {
+							if ( ! $main_diff ) {
+								++$text_chrome_only;
+							}
+							if ( ! $main_diff && ! $configured ) {
+								++$text_unconfigured_chrome;
+								if ( $verbose ) {
+									$out['non_goals'][] = sprintf(
+										'%s text: page chrome only (Chrome module not configured; Polylang sample: "%s")',
+										$path,
+										self::sample( $regions['chrome'] )
+									);
+								}
+							} else {
+								$out['content'][] = sprintf(
+									'%s text: visible text differs from baseline in %s (Polylang hash %s)%s',
+									$path,
+									$main_diff ? 'page chrome' : 'page chrome only',
+									$chrome_hash,
+									$verbose ? '; sample: "' . self::sample( $regions['chrome'] ) . '"' : ''
+								);
+							}
+						}
+					}
+				} else {
+					$expected_hash = (string) ( $page['text_hash'] ?? '' );
+					$have_text     = Renderer::visible_text( $have_html );
+					if ( '' === $expected_hash ) {
+						$out['content'][] = sprintf( '%s text: baseline has no text hash; take a fresh snapshot', $path );
+					} elseif ( ! hash_equals( $expected_hash, hash( 'sha256', $have_text ) ) ) {
+						++$text_legacy;
+						$out['content'][] = sprintf( '%s text: visible text differs from baseline (Polylang hash %s)', $path, hash( 'sha256', $have_text ) );
+					}
 				}
+			}
+		}
+		foreach ( $targets as $target => $href ) {
+			$path   = (string) wp_parse_url( $target, PHP_URL_PATH );
+			$render = $renders[ 'href:' . $target ] ?? null;
+			if ( ! is_array( $render ) ) {
+				$out['content'][] = sprintf( '%s hreflang target render: %s', $path, __( 'the page could not be rendered', 'companion-for-polylang' ) );
+				continue;
+			}
+			$status = (int) ( $render['status'] ?? 0 );
+			if ( 200 !== $status ) {
+				$out['content'][] = sprintf( '%s hreflang target status: %d, expected 200 (baseline %s)', $path, $status, $href );
 			}
 		}
 		if ( ! $verbose && ( $staging_noise['canonical'] > 0 || $staging_noise['robots'] > 0 ) ) {
@@ -600,31 +763,123 @@ final class Verifier {
 				$staging_noise['robots']
 			);
 		}
+		if ( $text_chrome_only > 0 || $text_main_any > 0 ) {
+			$out['text_summary'][] = sprintf(
+				/* translators: 1: URLs differing in chrome only, 2: URLs differing in main content. */
+				__( 'Visible text: %1$d URL(s) differ in chrome only; %2$d URL(s) differ in main content.', 'companion-for-polylang' ),
+				$text_chrome_only,
+				$text_main_any
+			);
+		}
+		if ( $text_unconfigured_chrome > 0 ) {
+			$out['non_goals'][] = sprintf(
+				/* translators: 1: URL count, 2: warning text. */
+				__( '%1$d URL(s) differ in page chrome only while page chrome is unconfigured; %2$s', 'companion-for-polylang' ),
+				$text_unconfigured_chrome,
+				ChromeSetup::warning()
+			);
+		}
+		if ( $text_legacy > 0 ) {
+			$out['text_summary'][] = sprintf(
+				/* translators: %d: URL count. */
+				__( '%d URL(s) use a full-page baseline text hash only; take a fresh snapshot to separate main content and page chrome.', 'companion-for-polylang' ),
+				$text_legacy
+			);
+		}
 		return $out;
 	}
 
 	/**
-	 * Whether a URL is the address of a translated term archive in the plan.
+	 * Fetches baseline render jobs over HTTP, reusing the persistent render cache with the same job
+	 * keys and result shape as Spawner.
 	 *
-	 * @param string $url URL.
+	 * @param array<string, array<string, mixed>> $jobs Jobs keyed as built by against().
+	 * @return array<string, array{status: int, location: string, html: string}|null>
 	 */
-	private function is_term_archive_url( string $url ): bool {
-		foreach ( $this->plan->terms as $term_id ) {
-			$term = get_term( $term_id );
-			if ( ! $term instanceof \WP_Term ) {
+	private function http_renders( array $jobs ): array {
+		$renders = array();
+		$pending = array();
+		foreach ( $jobs as $key => $job ) {
+			if ( ! is_array( $job ) ) {
 				continue;
 			}
-			$links = array( get_term_link( $term ) );
-			foreach ( array_keys( $this->plan->locales ) as $locale ) {
-				$links[] = $this->plan->tp_term_path( $term, $locale );
-			}
-			foreach ( $links as $link ) {
-				if ( is_string( $link ) && '' !== $link && self::same_url( $link, $url ) ) {
-					return true;
+			if ( null !== $this->cache ) {
+				$hit = $this->cache->get( $job );
+				if ( null !== $hit ) {
+					$renders[ (string) $key ] = $hit;
+					continue;
 				}
 			}
+			$pending[ (string) $key ] = $job;
 		}
-		return false;
+		if ( array() === $pending ) {
+			return $renders;
+		}
+		$urls = array();
+		foreach ( $pending as $job ) {
+			if ( isset( $job['url'] ) && is_string( $job['url'] ) && '' !== $job['url'] ) {
+				$urls[ $job['url'] ] = true;
+			}
+		}
+		$fetched = HttpFetcher::run( array_keys( $urls ), $this->http_jobs, home_url( '/' ) );
+		foreach ( $pending as $key => $job ) {
+			$url    = isset( $job['url'] ) && is_string( $job['url'] ) ? $job['url'] : '';
+			$result = '' !== $url ? ( $fetched[ $url ] ?? null ) : null;
+			if ( $result instanceof \WP_Error ) {
+				$result = null;
+			}
+			$renders[ $key ] = is_array( $result ) ? $result : null;
+			if ( null === $this->cache || ! is_array( $result ) ) {
+				continue;
+			}
+			$status   = $result['status'] ?? null;
+			$location = $result['location'] ?? null;
+			$html     = $result['html'] ?? null;
+			if ( is_numeric( $status ) && is_string( $location ) && is_string( $html ) ) {
+				$this->cache->put(
+					$job,
+					array(
+						'status'   => (int) $status,
+						'location' => $location,
+						'html'     => $html,
+					)
+				);
+			}
+		}
+		return $renders;
+	}
+
+	/**
+	 * Builds a render job for a URL with the language base URL used by persistent workers.
+	 *
+	 * @param string $context `tp` or `pll`.
+	 * @param string $url     Target URL.
+	 * @param string $source  TranslatePress source-slug URL, or ''.
+	 * @return array{require: string, url: string, command: list<string>, worker: array{context: string, url: string, source: string, base: string}}
+	 */
+	private function job( string $context, string $url, string $source = '' ): array {
+		return Command::render_job( $context, $url, $source, $this->worker_base( $url ) );
+	}
+
+	/**
+	 * The language base URL (home or language-prefixed home) for a rendered URL, so a persistent
+	 * worker boots the right Polylang/TranslatePress language context.
+	 *
+	 * @param string $url Target URL.
+	 */
+	private function worker_base( string $url ): string {
+		$home_path = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+		$path      = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		if ( '' !== $home_path && str_starts_with( $path, $home_path ) ) {
+			$path = substr( $path, strlen( $home_path ) );
+		}
+		$bits  = array_values( array_filter( explode( '/', trim( $path, '/' ) ), static fn( string $bit ): bool => '' !== $bit ) );
+		$first = (string) ( $bits[0] ?? '' );
+		$slugs = array_values( array_unique( array_merge( array_values( $this->plan->locales ), array_values( $this->plan->tp_slugs ) ) ) );
+		if ( '' !== $first && in_array( $first, $slugs, true ) ) {
+			return home_url( '/' . $first . '/' );
+		}
+		return home_url( '/' );
 	}
 
 	/**
@@ -1322,6 +1577,19 @@ final class Verifier {
 	}
 
 	/**
+	 * A short sample of a text region for `--verbose` baseline output.
+	 *
+	 * @param string $text Visible text.
+	 */
+	private static function sample( string $text ): string {
+		$text = trim( $text );
+		if ( function_exists( 'mb_substr' ) ) {
+			return mb_substr( $text, 0, 160, 'UTF-8' );
+		}
+		return substr( $text, 0, 160 );
+	}
+
+	/**
 	 * A URL's decoded path for reporting.
 	 *
 	 * @param string $url URL.
@@ -1419,14 +1687,14 @@ final class Verifier {
 	private function addresses(): array {
 		$map = array();
 		foreach ( $this->plan->posts as $id ) {
-			$map[ $this->command->tp_url( $this->plan, $id, $this->plan->default ) ] = (string) get_permalink( $id );
+			$map[ $this->plan->tp_url( $id, $this->plan->default ) ] = (string) get_permalink( $id );
 			foreach ( $this->plan->locales as $locale => $lang ) {
 				$translation = (int) $this->plan->polylang_post( $id, $lang );
 				if ( $translation <= 0 ) {
 					continue;
 				}
-				$map[ $this->command->tp_url( $this->plan, $id, $locale ) ]       = (string) get_permalink( $translation );
-				$map[ $this->command->tp_url( $this->plan, $id, $locale, true ) ] = (string) get_permalink( $translation );
+				$map[ $this->plan->tp_url( $id, $locale ) ]       = (string) get_permalink( $translation );
+				$map[ $this->plan->tp_url( $id, $locale, true ) ] = (string) get_permalink( $translation );
 			}
 		}
 		foreach ( $this->plan->terms as $term_id ) {
@@ -1436,7 +1704,15 @@ final class Verifier {
 			}
 			$source_link = get_term_link( $term );
 			if ( is_string( $source_link ) ) {
-				$map[ $this->plan->tp_term_path( $term, $this->plan->default ) ] = $source_link;
+				$tp_source = $this->plan->tp_term_path( $term, $this->plan->default );
+				if ( self::path_key( $tp_source ) !== self::path_key( $source_link ) ) {
+					// A source term whose local slug was renamed still has to answer at TranslatePress's
+					// original archive path; do not map that production URL to the renamed staging link,
+					// which would hide a 404 as a planned change (issue #272).
+					$map[ $tp_source ] = $tp_source;
+				} else {
+					$map[ $tp_source ] = $source_link;
+				}
 			}
 			foreach ( $this->plan->locales as $locale => $lang ) {
 				$translation = $this->plan->polylang_term( $term_id, $lang );
@@ -1500,32 +1776,6 @@ final class Verifier {
 	}
 
 	/**
-	 * Whether a baseline description is the source term's description and Polylang prints the translated
-	 * term's description, as when production redirected the translated archive to the source archive
-	 * (TPI-55).
-	 *
-	 * @param int    $source_id      Source term ID.
-	 * @param int    $translation_id Translation term ID.
-	 * @param string $expected       Baseline description.
-	 * @param string $have           Polylang description.
-	 */
-	private function term_description_matches_source( int $source_id, int $translation_id, string $expected, string $have ): bool {
-		$source      = get_term( $source_id );
-		$translation = get_term( $translation_id );
-		if ( ! $source instanceof \WP_Term || ! $translation instanceof \WP_Term ) {
-			return false;
-		}
-		$expected_key = self::term_fold( wp_strip_all_tags( $expected ) );
-		$have_key     = self::term_fold( wp_strip_all_tags( $have ) );
-		$source_key   = self::term_fold( wp_strip_all_tags( $source->description ) );
-		$trans_key    = self::term_fold( wp_strip_all_tags( $translation->description ) );
-		if ( '' === $expected_key || '' === $source_key || $expected_key !== $source_key || '' === $have_key ) {
-			return false;
-		}
-		return $have_key === $trans_key || $have_key === $source_key;
-	}
-
-	/**
 	 * Whether `plan` lists the move from a baseline URL to the current one as a URL change (TPI-55).
 	 *
 	 * @param string $from Baseline URL.
@@ -1541,23 +1791,24 @@ final class Verifier {
 	 *
 	 * @param string $expected Baseline value.
 	 * @param string $have     Polylang value.
+	 * @param string $locale   Optional locale to limit the lookup to.
 	 */
-	private function is_chrome( string $expected, string $have ): bool {
-		$key = "is_chrome\\0" . $expected . "\\0" . $have;
+	private function is_chrome( string $expected, string $have, string $locale = '' ): bool {
+		$key = "is_chrome\\0" . $locale . "\\0" . $expected . "\\0" . $have;
 		if ( isset( $this->chrome_pairs[ $key ] ) ) {
 			return $this->chrome_pairs[ $key ];
 		}
 		$original_candidates   = self::dictionary_value_candidates( $have );
 		$translated_candidates = self::dictionary_value_candidates( $expected );
-		foreach ( array_keys( $this->plan->locales ) as $locale ) {
-			$locale = (string) $locale;
-			foreach ( TranslatePress::dictionary_exact( $this->plan->default, $locale, $original_candidates, $translated_candidates, 300 ) as $row ) {
+		$locales               = '' !== $locale ? array( $locale ) : array_map( 'strval', array_keys( $this->plan->locales ) );
+		foreach ( $locales as $current ) {
+			foreach ( TranslatePress::dictionary_exact( $this->plan->default, $current, $original_candidates, $translated_candidates, 300 ) as $row ) {
 				if ( $expected === $row['translated'] && $have === $row['original'] && ! $this->plan->is_content_text( $row['original'] ) ) {
 					$this->chrome_pairs[ $key ] = true;
 					return true;
 				}
 			}
-			foreach ( TranslatePress::gettext_exact( $locale, $original_candidates, $translated_candidates, 300 ) as $row ) {
+			foreach ( TranslatePress::gettext_exact( $current, $original_candidates, $translated_candidates, 300 ) as $row ) {
 				if ( $expected === $row['translated'] && $have === $row['original'] ) {
 					$this->chrome_pairs[ $key ] = true;
 					return true;
@@ -1566,6 +1817,34 @@ final class Verifier {
 		}
 		$this->chrome_pairs[ $key ] = false;
 		return false;
+	}
+
+	/**
+	 * The verification locale of a URL: the matching Polylang language-prefix locale, else the
+	 * default locale.
+	 *
+	 * @param string $url URL.
+	 */
+	private function locale_for_url( string $url ): string {
+		$path = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		foreach ( $this->plan->locales as $locale => $lang ) {
+			$slug = (string) ( $this->plan->tp_slugs[ $locale ] ?? $lang );
+			if ( '' !== $slug && str_starts_with( $path, '/' . $slug . '/' ) ) {
+				return (string) $locale;
+			}
+		}
+		return $this->plan->default;
+	}
+
+	/**
+	 * Whether Chrome is configured for a verification locale (issue #279).
+	 *
+	 * @param string $locale Verification locale.
+	 */
+	private function chrome_configured_for_locale( string $locale ): bool {
+		$lang         = (string) ( $this->plan->locales[ $locale ] ?? ( $locale === $this->plan->default ? $this->plan->polylang->default_language() : $locale ) );
+		$default_lang = (string) $this->plan->polylang->default_language();
+		return ChromeSetup::configured_for_language( $lang, $default_lang );
 	}
 
 	/**

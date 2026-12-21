@@ -140,15 +140,21 @@ final class Child {
 					'mode'  => 'html',
 				);
 			}
+			$term_seo_fields = array();
 			if ( $meta ) {
 				foreach ( self::term_seo_keys() as $key ) {
 					$value = get_term_meta( $term->term_id, $key, true );
 					if ( is_string( $value ) && '' !== trim( $value ) ) {
-						$term_fields[ 'meta:' . $key ] = array(
-							'value' => $value,
-							'mode'  => 'text',
-							'raw'   => true,
-						);
+						$term_seo_fields[ $key ] = array();
+						foreach ( self::term_seo_candidates( $value, $term ) as $candidate_index => $candidate ) {
+							$field                     = 0 === $candidate_index ? 'meta:' . $key : 'meta:' . $key . '#' . $candidate_index;
+							$term_fields[ $field ]     = array(
+								'value' => $candidate,
+								'mode'  => 'text',
+								'raw'   => true,
+							);
+							$term_seo_fields[ $key ][] = $field;
+						}
 					}
 				}
 			}
@@ -160,9 +166,18 @@ final class Child {
 					$result['description'] = $translated['description'];
 				}
 				$result['meta'] = array();
-				foreach ( self::term_seo_keys() as $key ) {
-					if ( isset( $translated[ 'meta:' . $key ] ) ) {
-						$result['meta'][ $key ] = $translated[ 'meta:' . $key ];
+				foreach ( $term_seo_fields as $key => $fields ) {
+					$chosen = null;
+					foreach ( $fields as $field ) {
+						if ( isset( $translated[ $field ] ) ) {
+							$chosen = $translated[ $field ];
+							if ( ! empty( $chosen['translated'] ) ) {
+								break;
+							}
+						}
+					}
+					if ( is_array( $chosen ) ) {
+						$result['meta'][ $key ] = $chosen;
 					}
 				}
 				$terms[ (string) $term->term_id ][ $locale ] = $result;
@@ -249,6 +264,92 @@ final class Child {
 			);
 		}
 		return $fields;
+	}
+
+	/**
+	 * Candidates for a term SEO meta value: the value with Rank Math/Yoast variables expanded to the
+	 * rendered term archive text (the form TranslatePress saw and stored in its dictionary), then the
+	 * raw stored value (issue #274). Literal titles yield one candidate.
+	 *
+	 * @param string   $value Stored meta value.
+	 * @param \WP_Term $term  Source term.
+	 * @return list<string>
+	 */
+	private static function term_seo_candidates( string $value, \WP_Term $term ): array {
+		$candidates = array( self::expand_term_seo( $value, $term, self::title_separator() ) );
+		if ( preg_match( '/%%?sep%%?/i', $value ) ) {
+			foreach ( array( '-', '|', '–', '—', '»', '·', ':' ) as $separator ) {
+				$candidates[] = self::expand_term_seo( $value, $term, $separator );
+			}
+		}
+		$candidates[] = $value;
+		$out          = array();
+		foreach ( $candidates as $candidate ) {
+			if ( ! isset( $out[ $candidate ] ) ) {
+				$out[ $candidate ] = true;
+			}
+		}
+		return array_map( 'strval', array_keys( $out ) );
+	}
+
+	/**
+	 * Expands the common Rank Math/Yoast variables in a term SEO title or description.
+	 *
+	 * @param string   $value     Stored value.
+	 * @param \WP_Term $term      Term.
+	 * @param string   $separator Title separator.
+	 */
+	private static function expand_term_seo( string $value, \WP_Term $term, string $separator ): string {
+		$site_name = (string) get_option( 'blogname', '' );
+		$expanded  = preg_replace_callback(
+			'/%%?([a-z_]+)(?:\(([^)]*)\))?%%?/i',
+			static function ( array $m ) use ( $term, $separator, $site_name ): string {
+				$name    = strtolower( (string) $m[1] );
+				$options = strtolower( (string) ( $m[2] ?? '' ) );
+				if ( in_array( $name, array( 'sitename', 'blogname' ), true ) ) {
+					return $site_name;
+				}
+				if ( 'sep' === $name ) {
+					return $separator;
+				}
+				if ( 'term_description' === $name ) {
+					return wp_strip_all_tags( (string) $term->description );
+				}
+				if ( in_array( $name, array( 'page', 'pagenumber' ), true ) ) {
+					return '';
+				}
+				if ( in_array( $name, array( 'term', 'category', 'tag', 'title', 'name' ), true ) ) {
+					$text = (string) $term->name;
+					if ( str_contains( $options, 'lowercase' ) ) {
+						$text = function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
+					} elseif ( str_contains( $options, 'uppercase' ) ) {
+						$text = function_exists( 'mb_strtoupper' ) ? mb_strtoupper( $text, 'UTF-8' ) : strtoupper( $text );
+					} elseif ( str_contains( $options, 'capitalize' ) ) {
+						$text = function_exists( 'mb_convert_case' ) ? mb_convert_case( $text, MB_CASE_TITLE, 'UTF-8' ) : ucwords( $text );
+					}
+					return $text;
+				}
+				return (string) $m[0];
+			},
+			$value
+		);
+		return is_string( $expanded ) ? $expanded : $value;
+	}
+
+	/**
+	 * The site's configured title separator, or `-`.
+	 */
+	private static function title_separator(): string {
+		$rank = get_option( 'rank-math-options-titles' );
+		if ( is_array( $rank ) && isset( $rank['title_separator'] ) && is_string( $rank['title_separator'] ) && '' !== $rank['title_separator'] ) {
+			return $rank['title_separator'];
+		}
+		$yoast = get_option( 'wpseo_titles' );
+		if ( is_array( $yoast ) && isset( $yoast['separator'] ) && is_string( $yoast['separator'] ) && '' !== $yoast['separator'] ) {
+			return $yoast['separator'];
+		}
+		$filtered = apply_filters( 'document_title_separator', '-' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core filter.
+		return is_string( $filtered ) && '' !== $filtered ? $filtered : '-';
 	}
 
 	/**

@@ -10,7 +10,9 @@
 namespace CompanionForPolylang\Tests\Integration;
 
 use CompanionForPolylang\Modules\Tpi\Cache;
+use CompanionForPolylang\Modules\Tpi\RenderCache;
 use CompanionForPolylang\Modules\Tpi\Spawner;
+use CompanionForPolylang\Modules\Tpi\Writer;
 use CompanionForPolylang\Options;
 use CompanionForPolylang\Tests\Fixtures\TpImportFakes;
 use CompanionForPolylang\Tests\Fixtures\TpImportRunSite;
@@ -315,6 +317,78 @@ class TpImportRunTest extends WP_UnitTestCase {
 			$this->assertSame( array( 'label' => 'last' ), $results['last'] );
 		} finally {
 			Spawner::use_runner( null );
+		}
+	}
+
+	/**
+	 * Repeated spawner runs reuse cached render results without starting another child; a new import
+	 * run invalidates the cache.
+	 *
+	 * @spec TPI-20
+	 */
+	public function test_spawner_uses_render_cache_until_run_state_changes(): void {
+		$dir  = trailingslashit( get_temp_dir() ) . 'cfpll-spawner-cache-' . wp_generate_password( 8, false );
+		$runs = 0;
+		$open = static function ( array $cmd, array $descriptors, array &$pipes ) use ( &$runs ): mixed {
+			unset( $descriptors );
+			$pipes = array();
+			++$runs;
+			$out = (string) $cmd[ count( $cmd ) - 1 ];
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+			file_put_contents(
+				$out,
+				(string) wp_json_encode(
+					array(
+						'status'   => 200,
+						'location' => '',
+						'html'     => '<html>' . $runs . '</html>',
+					)
+				)
+			);
+			return fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Test process handle.
+		};
+		$wait = static function ( $process ): int {
+			if ( is_resource( $process ) ) {
+				fclose( $process ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Test process handle.
+			}
+			return 0;
+		};
+		Spawner::use_runner(
+			array(
+				'open'      => $open,
+				'wait'      => $wait,
+				'terminate' => static function ( $process ): void {
+					unset( $process );
+				},
+			)
+		);
+		try {
+			$jobs  = array(
+				'one' => array(
+					'require' => __FILE__,
+					'url'     => home_url( '/one/' ),
+					'command' => array( 'fake', '{out}' ),
+				),
+			);
+			$first = Spawner::run( $jobs, 2, new RenderCache( $dir, 60 ) );
+			$this->assertSame( 1, $runs );
+			$second = Spawner::run( $jobs, 2, new RenderCache( $dir, 60 ) );
+			$this->assertSame( 1, $runs, 'The second run is served from cache.' );
+			$this->assertSame( $first['one'], $second['one'] );
+			update_option( Writer::RUNS_OPTION, array( 1 => array( 'id' => 1 ) ), false );
+			Spawner::run( $jobs, 2, new RenderCache( $dir, 60 ) );
+			$this->assertSame( 2, $runs, 'A new import run invalidates the cache.' );
+		} finally {
+			Spawner::use_runner( null );
+			delete_option( Writer::RUNS_OPTION );
+			foreach ( (array) glob( $dir . '/*' ) as $file ) {
+				if ( is_string( $file ) && is_file( $file ) ) {
+					unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
+				}
+			}
+			if ( is_dir( $dir ) ) {
+				rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+			}
 		}
 	}
 
@@ -834,5 +908,100 @@ class TpImportRunTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'en' => $this->run_ids['story'] ), pll_get_post_translations( $this->run_ids['story'] ), 'no group of one left' );
 		$this->assertSame( $before, $this->tpi_translation( $this->run_ids['company'] ), 'the pre-existing translation stays' );
 		$this->assertInstanceOf( \WP_Post::class, get_post( $this->run_ids['story'] ) );
+	}
+
+	/**
+	 * Terms use `other` slug rows and resolve renamed source slugs through their name or default-language
+	 * suffix, so categories such as Event, Manufacturing, Official, Products and Uncategorized keep
+	 * their translated slugs (issue #272).
+	 *
+	 * @spec TPI-11
+	 * @spec TPI-41
+	 */
+	public function test_term_slugs_use_other_rows_and_resolve_renamed_source_slugs(): void {
+		$cases = array(
+			'Event'         => array( 'event', 'ereignis' ),
+			'Manufacturing' => array( 'manufacturing', 'herstellung' ),
+			'Official'      => array( 'official', 'offiziell' ),
+			'Products'      => array( 'products', 'produkte' ),
+		);
+		$terms = array();
+		foreach ( $cases as $name => $case ) {
+			$term_id = $this->tpi_term( 'category', $name, $case[0] );
+			$this->tpi_slug( 'other', $case[0], 'fr_FR', $case[1] );
+			$terms[] = array( $term_id, $case[1] );
+		}
+		$uncategorized = (int) get_option( 'default_category' );
+		wp_update_term(
+			$uncategorized,
+			'category',
+			array(
+				'name' => 'Uncategorized',
+				'slug' => 'uncategorized-en',
+			)
+		);
+		pll_set_term_language( $uncategorized, 'en' );
+		$this->tpi_slug( 'term', 'uncategorized', 'fr_FR', 'non-categorise' );
+		$terms[] = array( $uncategorized, 'non-categorise' );
+		TpImportFakes::dict(
+			'fr_FR',
+			array(
+				array(
+					'original'   => 'Event',
+					'translated' => 'Événement',
+				),
+				array(
+					'original'   => 'Manufacturing',
+					'translated' => 'Fabrication',
+				),
+				array(
+					'original'   => 'Official',
+					'translated' => 'Officiel',
+				),
+				array(
+					'original'   => 'Products',
+					'translated' => 'Produits',
+				),
+				array(
+					'original'   => 'Uncategorized',
+					'translated' => 'Non classé',
+				),
+			)
+		);
+
+		$plugin = new \CompanionForPolylang\Plugin();
+		$plan   = new \CompanionForPolylang\Modules\Tpi\Plan( $plugin->adapter(), array() );
+		foreach ( $terms as $case ) {
+			$this->assertSame( $case[1], $plan->term_slug( get_term( $case[0] ), 'fr_FR' ), 'plan uses the same term slug fallback' );
+		}
+
+		$out = $this->tpi_cli( 'run' );
+		$this->assertSame( 0, $this->run_exit, $out );
+		foreach ( $terms as $case ) {
+			$translation = (int) pll_get_term( $case[0], 'fr' );
+			$this->assertGreaterThan( 0, $translation, 'the French term is created' );
+			$this->assertSame( $case[1], get_term( $translation )->slug );
+		}
+	}
+
+	/**
+	 * A rerun updates an imported term's translated slug when TranslatePress's slug row changed.
+	 *
+	 * @spec TPI-18
+	 */
+	public function test_a_rerun_updates_an_existing_translated_term_slug(): void {
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres-premieres' );
+		$ids = array( 'ids' => (string) $this->run_ids['story'] );
+		$out = $this->tpi_cli( 'run', $ids );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$fr = (int) pll_get_term( $this->run_ids['raw'], 'fr' );
+		$this->assertGreaterThan( 0, $fr );
+		$this->assertSame( 'matieres-premieres', get_term( $fr )->slug );
+
+		$this->tpi_slug( 'term', 'raw-materials', 'fr_FR', 'matieres' );
+		$out = $this->tpi_cli( 'run', $ids );
+		$this->assertSame( 0, $this->run_exit, $out );
+		$this->assertSame( $fr, (int) pll_get_term( $this->run_ids['raw'], 'fr' ), 'updated in place' );
+		$this->assertSame( 'matieres', get_term( $fr )->slug );
 	}
 }

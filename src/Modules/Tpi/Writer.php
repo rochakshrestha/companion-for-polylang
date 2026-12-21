@@ -171,6 +171,20 @@ final class Writer {
 				);
 				continue;
 			}
+			$source_slug = isset( $term['source_slug'] ) && is_string( $term['source_slug'] ) && '' !== $term['source_slug']
+				? $term['source_slug']
+				: $this->plan->source_term_slug( $live );
+			if ( ! $this->dry() && $source_slug !== $live->slug ) {
+				$source_updated = pll_update_term( (int) $live->term_id, array( 'slug' => $source_slug ) );
+				if ( is_wp_error( $source_updated ) ) {
+					$this->report['errors'][] = sprintf( '%s %d (%s): %s', $live->taxonomy, (int) $live->term_id, (string) $this->plan->polylang->default_language(), $source_updated->get_error_message() );
+				} elseif ( is_array( $source_updated ) && isset( $source_updated['term_id'] ) ) {
+					$live = get_term( (int) $source_updated['term_id'] );
+				}
+			}
+			if ( ! $live instanceof \WP_Term ) {
+				continue;
+			}
 			$meta = isset( $term['meta'] ) && is_array( $term['meta'] ) ? $term['meta'] : array();
 			foreach ( (array) ( $term['translations'] ?? array() ) as $lang => $translation ) {
 				$translation = (array) $translation;

@@ -200,6 +200,52 @@ class SlugSettingsTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->new_errors(), 'valid input gives no notice' );
 	}
 
+
+	/**
+	 * Percent-encoded non-Latin bases are shown decoded on the settings tab and in rejected-base
+	 * notices, while the stored option remains URL-encoded.
+	 *
+	 * @spec SLUG-07
+	 * @group security
+	 */
+	public function test_percent_encoded_base_is_readable_in_settings_and_notices(): void {
+		$module  = $this->settings_module();
+		$word    = 'वर्ग';
+		$encoded = sanitize_title( $word );
+		$this->assertNotSame( $word, $encoded, 'Fixture: WordPress percent-encodes the non-Latin base.' );
+
+		$slug  = $this->save_tab(
+			array(
+				'bases' => array(
+					'post_type:product'    => array( 'fr' => $word ),
+					'taxonomy:product_cat' => array( 'fr' => $word ),
+				),
+			)
+		);
+		$bases = $this->bases( $slug );
+		$this->assertSame( $encoded, $bases['post_type:product']['fr'] ?? null, 'The stored base stays URL-encoded.' );
+
+		$messages = array();
+		foreach ( array_slice( get_settings_errors(), $this->errors_before ) as $error ) {
+			$messages[] = (string) ( $error['message'] ?? '' );
+		}
+		$notices = implode( "\n", $messages );
+		$this->assertStringContainsString( $word, $notices, 'A rejected base is named in readable text.' );
+		$this->assertStringNotContainsString( $encoded, $notices, 'The notice does not print the percent-encoded form.' );
+
+		ob_start();
+		$module->render_settings(
+			array(
+				'bases'       => array( 'post_type:product' => array( 'fr' => $encoded ) ),
+				'x_default'   => 'polylang',
+				'share_slugs' => false,
+			),
+			'cfpll_settings[slug]'
+		);
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'value="' . esc_attr( $word ) . '"', $html, 'The settings input shows the readable base.' );
+	}
+
 	/**
 	 * Clean settings come back unchanged, so a second sanitize (WordPress runs the callback twice
 	 * on a fresh site) changes nothing.

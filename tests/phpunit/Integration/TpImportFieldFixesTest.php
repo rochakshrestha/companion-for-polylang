@@ -10,7 +10,7 @@
 namespace CompanionForPolylang\Tests\Integration;
 
 use CompanionForPolylang\Modules\Tpi\Bundle;
-use CompanionForPolylang\Modules\Tpi\Command;
+use CompanionForPolylang\Modules\Tpi\Extractor;
 use CompanionForPolylang\Modules\Tpi\Plan;
 use CompanionForPolylang\Options;
 use CompanionForPolylang\Plugin;
@@ -115,11 +115,12 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A `post` row wins over an `other` row, an untranslated `other` row is ignored, and terms take none.
+	 * A `post` row wins over an `other` row, an untranslated `other` row is ignored, and a term with no
+	 * `term` row takes an `other` row (issue #272).
 	 *
 	 * @spec TPI-41
 	 */
-	public function test_a_post_row_wins_and_terms_take_no_other_row(): void {
+	public function test_a_post_row_wins_and_terms_take_other_rows(): void {
 		$shop = $this->tpi_post(
 			array(
 				'post_type'  => 'page',
@@ -155,7 +156,7 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 		$this->assertSame( 'faq', get_post_field( 'post_name', $this->tpi_translation( $faq ) ) );
 		$wool = (int) pll_get_term( $this->run_ids['wool'], 'fr' );
 		$this->assertGreaterThan( 0, $wool, 'Fixture: the tag is imported' );
-		$this->assertStringStartsNotWith( 'laine', (string) get_term( $wool )->slug );
+		$this->assertSame( 'laine', get_term( $wool )->slug, 'a term without a `term` row uses the `other` row (issue #272)' );
 	}
 
 	/**
@@ -264,7 +265,7 @@ class TpImportFieldFixesTest extends WP_UnitTestCase {
 
 		$plugin    = new Plugin();
 		$plan      = new Plan( $plugin->adapter(), array( 'ids' => $ids ) );
-		$extracted = ( new Command( $plugin->adapter() ) )->extract( $plan, $seo, false );
+		$extracted = Extractor::run( $plan, 1, $seo, false );
 		$this->assertIsArray( $extracted );
 		$body = Bundle::body( $plan, $extracted, false, $seo );
 

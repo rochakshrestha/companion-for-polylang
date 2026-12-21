@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-20T08:31:31+00:00\n"
+"POT-Creation-Date: 2026-12-20T12:14:09+00:00\n"
 "Project-Id-Version: Companion for Polylang 1.6.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/companion-for-polylang\n"
 "X-Domain: companion-for-polylang\n"
@@ -2048,7 +2048,7 @@ msgstr ""
 
 #. translators: %s: file.
 #: src/Modules/Tpi/Command.php:241
-#: src/Modules/Tpi/Command.php:1008
+#: src/Modules/Tpi/Command.php:1042
 #, php-format
 msgid "Cannot read %s."
 msgstr ""
@@ -2221,29 +2221,41 @@ msgstr ""
 msgid "Read-only readiness check complete. Confirm the manual cutover checklist before switching production."
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:661
+#: src/Modules/Tpi/Command.php:672
+msgid "The render cache directory is not writable."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:676
+msgid "--http-render works only with --baseline."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:679
+msgid "--http-render requires the PHP curl extension."
+msgstr ""
+
+#: src/Modules/Tpi/Command.php:689
 msgid "TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first."
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:668
+#: src/Modules/Tpi/Command.php:697
 msgid "Differences in typography only (counted with --strict):"
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:669
+#: src/Modules/Tpi/Command.php:698
 msgid "Differences in typography only (not counted; --strict counts them):"
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:672
+#: src/Modules/Tpi/Command.php:701
 msgid "Expected term-archive differences (not counted):"
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:673
+#: src/Modules/Tpi/Command.php:702
 msgid "Differences:"
 msgstr ""
 
 #. translators: %d: number of differences.
-#: src/Modules/Tpi/Command.php:679
-#: src/Modules/Tpi/Command.php:732
+#: src/Modules/Tpi/Command.php:708
+#: src/Modules/Tpi/Command.php:766
 #, php-format
 msgid "%d difference."
 msgid_plural "%d differences."
@@ -2251,101 +2263,107 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of URLs.
-#: src/Modules/Tpi/Command.php:687
+#: src/Modules/Tpi/Command.php:716
 #, php-format
 msgid "%d translated URLs render the same."
 msgstr ""
 
 #. translators: %s: file.
-#: src/Modules/Tpi/Command.php:707
+#: src/Modules/Tpi/Command.php:740
 #, php-format
 msgid "The baseline %s is missing, unreadable or not a version 1 baseline."
 msgstr ""
 
 #. translators: %s: baseline home URL.
-#: src/Modules/Tpi/Command.php:711
+#: src/Modules/Tpi/Command.php:744
 #, php-format
 msgid "Baseline home: %s"
 msgstr ""
 
 #. translators: %s: current site home URL.
-#: src/Modules/Tpi/Command.php:714
+#: src/Modules/Tpi/Command.php:747
 #, php-format
 msgid "Current home: %s"
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:717
+#: src/Modules/Tpi/Command.php:751
 msgid "Content differences"
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:718
+#: src/Modules/Tpi/Command.php:752
 msgid "Expected term-archive differences (not counted)"
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:719
+#: src/Modules/Tpi/Command.php:753
 msgid "Expected non-goals"
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:720
+#: src/Modules/Tpi/Command.php:754
 msgid "Planned URL changes"
 msgstr ""
 
 #. translators: %d: number of URLs.
-#: src/Modules/Tpi/Command.php:740
+#: src/Modules/Tpi/Command.php:774
 #, php-format
 msgid "%d baseline URLs matched."
 msgstr ""
 
-#: src/Modules/Tpi/Command.php:819
+#: src/Modules/Tpi/Command.php:853
 msgid "Give the baseline file with --file=<path>."
 msgstr ""
 
 #. translators: 1: host, 2: URL.
-#: src/Modules/Tpi/Command.php:891
+#: src/Modules/Tpi/Command.php:925
 #, php-format
 msgid "Skipped, not http(s) on %1$s: %2$s"
 msgstr ""
 
 #. translators: 1: number of URLs, 2: limit.
-#: src/Modules/Tpi/Command.php:895
+#: src/Modules/Tpi/Command.php:929
 #, php-format
 msgid "%1$d URLs over the limit (%2$d) were not fetched."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Tpi/Command.php:898
+#: src/Modules/Tpi/Command.php:932
 #, php-format
 msgid "Not fetched (over limit): %s"
 msgstr ""
 
 #. translators: 1: taxonomy archive URL count, 2: other URL count.
-#: src/Modules/Tpi/Command.php:905
+#: src/Modules/Tpi/Command.php:939
 #, php-format
 msgid "URLs by type: taxonomy archives: %1$d, other: %2$d."
 msgstr ""
 
 #. translators: 1: number of URLs, 2: file.
-#: src/Modules/Tpi/Command.php:914
+#: src/Modules/Tpi/Command.php:948
 #, php-format
 msgid "Wrote %1$d URLs to %2$s."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Tpi/Command.php:1037
+#: src/Modules/Tpi/Command.php:1071
 #, php-format
 msgid "The sitemap %s is on another host than the site."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Tpi/Command.php:1042
+#: src/Modules/Tpi/Command.php:1076
 #, php-format
 msgid "Cannot read the sitemap %s."
 msgstr ""
 
 #. translators: %s: URL.
-#: src/Modules/Tpi/Command.php:1047
+#: src/Modules/Tpi/Command.php:1081
 #, php-format
 msgid "The sitemap %s is not valid XML."
+msgstr ""
+
+#. translators: 1: reused renders, 2: new renders.
+#: src/Modules/Tpi/Command.php:1196
+#, php-format
+msgid "Render cache: %1$d reused, %2$d rendered."
 msgstr ""
 
 #: src/Modules/Tpi/Plan.php:164
@@ -2460,6 +2478,10 @@ msgstr ""
 #: src/Modules/Tpi/Plan.php:715
 #, php-format
 msgid "Relational ACF values (images, galleries, post links) will keep pointing at source-language objects; turn on the ACF module to map them (%s)."
+msgstr ""
+
+#: src/Modules/Tpi/Spawner.php:230
+msgid "Persistent render worker did not return every page; falling back to sequential renders."
 msgstr ""
 
 #: src/Modules/Tpi/TpiBundleModule.php:48
@@ -2588,56 +2610,56 @@ msgstr ""
 msgid "Open Tools → Apply TranslatePress bundle"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:233
-#: src/Modules/Tpi/Verifier.php:371
-#: src/Modules/Tpi/Verifier.php:477
-#: src/Modules/Tpi/Verifier.php:1583
+#: src/Modules/Tpi/Verifier.php:269
+#: src/Modules/Tpi/Verifier.php:407
+#: src/Modules/Tpi/Verifier.php:521
+#: src/Modules/Tpi/Verifier.php:1660
 msgid "the page could not be rendered"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:574
+#: src/Modules/Tpi/Verifier.php:618
 msgid "baseline term archive has no hreflang links"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:576
+#: src/Modules/Tpi/Verifier.php:620
 msgid "term archive hreflang URLs changed with translated term slugs"
 msgstr ""
 
 #. translators: 1: canonical difference count, 2: robots difference count.
-#: src/Modules/Tpi/Verifier.php:598
+#: src/Modules/Tpi/Verifier.php:642
 #, php-format
 msgid "Staging environment noise: %1$d canonical and %2$d robots differences caused by noindex (use --verbose to list every URL)."
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:676
-#: src/Modules/Tpi/Verifier.php:792
+#: src/Modules/Tpi/Verifier.php:753
+#: src/Modules/Tpi/Verifier.php:869
 msgid "term-archive capitalization"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:705
-#: src/Modules/Tpi/Verifier.php:787
+#: src/Modules/Tpi/Verifier.php:782
+#: src/Modules/Tpi/Verifier.php:864
 msgid "translated term name (TranslatePress printed the source term name)"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:744
-#: src/Modules/Tpi/Verifier.php:777
+#: src/Modules/Tpi/Verifier.php:821
+#: src/Modules/Tpi/Verifier.php:854
 msgid "translated term name (TranslatePress wording)"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:778
-#: src/Modules/Tpi/Verifier.php:790
+#: src/Modules/Tpi/Verifier.php:855
+#: src/Modules/Tpi/Verifier.php:867
 msgid "archive label wording (language pack)"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:782
+#: src/Modules/Tpi/Verifier.php:859
 msgid "translated term name and archive suffix"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:785
+#: src/Modules/Tpi/Verifier.php:862
 msgid "archive label wording and translated term name"
 msgstr ""
 
-#: src/Modules/Tpi/Verifier.php:1599
+#: src/Modules/Tpi/Verifier.php:1676
 msgid "another page"
 msgstr ""
 

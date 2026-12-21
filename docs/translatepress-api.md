@@ -15,6 +15,7 @@ The import only **reads** what is listed here. It never writes, renames or drops
 | `translation-languages`: locales in their display order; the default language is put first when missing | `includes/class-settings.php:226-237` |
 | `url-slugs`: locale → URL slug. Defaults to the language's ISO code; a set value goes through `sanitize_title( strtolower() )`, so it can differ from the locale (e.g. `ja_JP` → `jp`) | `includes/class-settings.php:304-312` |
 | `add-subdirectory-to-default-language`: whether the default language also has a URL prefix | `includes/class-settings.php:257-258` |
+| Option `trp_advanced_settings`: array with `translateable_content` holding `option` (`exclude` or `include`) and `paths` (newline-separated source-language path patterns, supporting a trailing `/*` wildcard). When active, excluded paths are not translated, print no hreflang, and their translated language URLs 301 to the default-language source path | `includes/advanced-settings/do-not-translate-certain-paths.php:141-152`, `:280-345`, `:460-494` |
 
 ## Content translations (dictionary tables)
 
@@ -43,7 +44,7 @@ The tables below are **created and written by TranslatePress's SEO Pack add-on**
 |---|---|
 | Both tables must exist: `{prefix}trp_slug_originals` and `{prefix}trp_slug_translations` | `includes/import-export/class-import-export-writer.php:58-61` |
 | `trp_slug_originals` columns read: `id`, `original`, `type`. An empty `type` is treated as `other` | `includes/import-export/class-import-export-exporter.php:427-445` |
-| `type` values: `post`, `term`, `taxonomy`, `post-type-base`, `other` (words such as `page` for pagination; on a live site with the add-on it also held page path segments, `tp-import-field-fixes.md`, TPI-40) | `includes/class-translation-render.php:1093` |
+| `type` values: `post`, `term`, `taxonomy`, `post-type-base`, `other` (words such as `page` for pagination; on a live site with the add-on it also held page path segments and term slug rows, `tp-import-field-fixes.md`, TPI-40, issue #272) | `includes/class-translation-render.php:1093` |
 | `trp_slug_translations` columns read: `original_id`, `translated`, `language` (a locale), `status` | `includes/import-export/class-import-export-exporter.php:447-472` |
 | `original` and `translated` are stored lowercased and URL-encoded: `strtolower( urlencode( urldecode( … ) ) )` | `includes/import-export/class-import-export-writer.php:705`, `:730` |
 
