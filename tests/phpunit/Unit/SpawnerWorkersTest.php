@@ -127,6 +127,61 @@ class SpawnerWorkersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * After a forked child exits, the parent closes and reopens its database connection so the next
+	 * child does not inherit the connection the child's shutdown closed.
+	 *
+	 * @spec TPI-55
+	 */
+	public function test_worker_reconnects_database_after_a_forked_child_exits(): void {
+		global $wpdb;
+		$previous = $wpdb;
+		$fake     = new class() {
+			/**
+			 * Close calls.
+			 *
+			 * @var int
+			 */
+			public int $closed = 0;
+
+			/**
+			 * Connect calls.
+			 *
+			 * @var int
+			 */
+			public int $connected = 0;
+
+			/**
+			 * Closes the connection.
+			 */
+			public function close(): bool {
+				++$this->closed;
+				return true;
+			}
+
+			/**
+			 * Reconnects.
+			 *
+			 * @param bool $allow_bail Whether to bail on failure.
+			 */
+			public function db_connect( $allow_bail = true ): bool {
+				unset( $allow_bail );
+				++$this->connected;
+				return true;
+			}
+		};
+		$wpdb     = $fake; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test double for the DB connection.
+		try {
+			$method = new \ReflectionMethod( Worker::class, 'reconnect_database' );
+			$method->setAccessible( true );
+			$method->invoke( null );
+			$this->assertSame( 1, $fake->closed );
+			$this->assertSame( 1, $fake->connected );
+		} finally {
+			$wpdb = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restore the real DB connection.
+		}
+	}
+
+	/**
 	 * A job with a worker descriptor.
 	 *
 	 * @param string $base Base URL.

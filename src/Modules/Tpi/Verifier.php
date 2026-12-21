@@ -569,15 +569,7 @@ final class Verifier {
 			}
 		}
 		if ( $this->http ) {
-			$urls    = array_values( array_unique( array_merge( array_values( $match ), array_keys( $targets ) ) ) );
-			$fetched = HttpFetcher::run( $urls, $this->http_jobs, home_url( '/' ) );
-			$renders = array();
-			foreach ( $match as $url => $pll ) {
-				$renders[ 'base:' . $url ] = $fetched[ $pll ] ?? null;
-			}
-			foreach ( $targets as $target => $href ) {
-				$renders[ 'href:' . $target ] = $fetched[ $target ] ?? null;
-			}
+			$renders = $this->http_renders( $jobs );
 		} else {
 			$renders = Spawner::run( $jobs, $this->jobs, $this->cache, $this->workers );
 		}
@@ -795,6 +787,66 @@ final class Verifier {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Fetches baseline render jobs over HTTP, reusing the persistent render cache with the same job
+	 * keys and result shape as Spawner.
+	 *
+	 * @param array<string, array<string, mixed>> $jobs Jobs keyed as built by against().
+	 * @return array<string, array{status: int, location: string, html: string}|null>
+	 */
+	private function http_renders( array $jobs ): array {
+		$renders = array();
+		$pending = array();
+		foreach ( $jobs as $key => $job ) {
+			if ( ! is_array( $job ) ) {
+				continue;
+			}
+			if ( null !== $this->cache ) {
+				$hit = $this->cache->get( $job );
+				if ( null !== $hit ) {
+					$renders[ (string) $key ] = $hit;
+					continue;
+				}
+			}
+			$pending[ (string) $key ] = $job;
+		}
+		if ( array() === $pending ) {
+			return $renders;
+		}
+		$urls = array();
+		foreach ( $pending as $job ) {
+			if ( isset( $job['url'] ) && is_string( $job['url'] ) && '' !== $job['url'] ) {
+				$urls[ $job['url'] ] = true;
+			}
+		}
+		$fetched = HttpFetcher::run( array_keys( $urls ), $this->http_jobs, home_url( '/' ) );
+		foreach ( $pending as $key => $job ) {
+			$url    = isset( $job['url'] ) && is_string( $job['url'] ) ? $job['url'] : '';
+			$result = '' !== $url ? ( $fetched[ $url ] ?? null ) : null;
+			if ( $result instanceof \WP_Error ) {
+				$result = null;
+			}
+			$renders[ $key ] = is_array( $result ) ? $result : null;
+			if ( null === $this->cache || ! is_array( $result ) ) {
+				continue;
+			}
+			$status   = $result['status'] ?? null;
+			$location = $result['location'] ?? null;
+			$html     = $result['html'] ?? null;
+			if ( is_numeric( $status ) && is_string( $location ) && is_string( $html ) ) {
+				$this->cache->put(
+					$job,
+					array(
+						'status'   => (int) $status,
+						'location' => $location,
+						'html'     => $html,
+					)
+				);
+			}
+		}
+		return $renders;
 	}
 
 	/**

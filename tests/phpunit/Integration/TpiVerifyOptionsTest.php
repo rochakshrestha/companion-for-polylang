@@ -155,6 +155,7 @@ class TpiVerifyOptionsTest extends WP_UnitTestCase {
 	 */
 	public function test_verify_baseline_http_render_fetches_the_same_origin_page(): void {
 		$dir   = trailingslashit( get_temp_dir() ) . 'cfpll-verify-http-' . wp_generate_password( 8, false );
+		$cache = trailingslashit( get_temp_dir() ) . 'cfpll-verify-http-cache-' . wp_generate_password( 8, false );
 		$port  = $this->free_port();
 		$log   = $dir . '/server.log';
 		$file  = $dir . '/baseline.json';
@@ -215,29 +216,36 @@ class TpiVerifyOptionsTest extends WP_UnitTestCase {
 					)
 				)
 			);
-			$out = $this->tpi_cli(
-				'verify',
-				array(
-					'baseline'    => $file,
-					'http-render' => true,
-					'http-jobs'   => '2',
-				)
+			$options = array(
+				'baseline'      => $file,
+				'http-render'   => true,
+				'http-jobs'     => '2',
+				'cache-renders' => $cache,
+				'cache-ttl'     => '120',
 			);
+			$out     = $this->tpi_cli( 'verify', $options );
 			$this->assertSame( 0, $this->run_exit, $out );
 			$this->assertStringContainsString( '1 baseline URLs matched.', $out );
+			$this->assertStringContainsString( 'Render cache: 0 reused, 1 rendered.', $out );
+
+			$again = $this->tpi_cli( 'verify', $options );
+			$this->assertSame( 0, $this->run_exit, $again );
+			$this->assertStringContainsString( 'Render cache: 1 reused, 0 rendered.', $again, 'The HTTP render is served from the cache on a second run.' );
 		} finally {
 			remove_filter( 'home_url', $filter, 10 );
 			if ( is_resource( $proc ) ) {
 				proc_terminate( $proc );
 				proc_close( $proc );
 			}
-			foreach ( (array) glob( $dir . '/*' ) as $created ) {
-				if ( is_string( $created ) && is_file( $created ) ) {
-					unlink( $created ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
+			foreach ( array( $dir, $cache ) as $clean ) {
+				foreach ( (array) glob( $clean . '/*' ) as $created ) {
+					if ( is_string( $created ) && is_file( $created ) ) {
+						unlink( $created ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
+					}
 				}
-			}
-			if ( is_dir( $dir ) ) {
-				rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+				if ( is_dir( $clean ) ) {
+					rmdir( $clean ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+				}
 			}
 		}
 	}

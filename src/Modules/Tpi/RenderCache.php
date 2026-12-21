@@ -242,13 +242,19 @@ final class RenderCache {
 		global $wpdb;
 		$active                 = get_option( 'active_plugins' );
 		$data                   = array(
-			'schema'              => 2,
+			'schema'              => 3,
 			'version'             => defined( 'CFPLL_VERSION' ) ? (string) CFPLL_VERSION : '',
 			'wp'                  => get_bloginfo( 'version' ),
 			'home'                => home_url(),
 			'siteurl'             => get_option( 'siteurl' ),
 			'blogname'            => get_option( 'blogname' ),
 			'blogdescription'     => get_option( 'blogdescription' ),
+			'blog_public'         => get_option( 'blog_public' ),
+			'locale'              => get_option( 'WPLANG' ),
+			'posts_per_page'      => get_option( 'posts_per_page' ),
+			'date_format'         => get_option( 'date_format' ),
+			'time_format'         => get_option( 'time_format' ),
+			'timezone'            => array( get_option( 'timezone_string' ), get_option( 'gmt_offset' ) ),
 			'active_plugins'      => $active,
 			'active_sitewide'     => get_site_option( 'active_sitewide_plugins' ),
 			'polylang'            => get_option( 'polylang' ),

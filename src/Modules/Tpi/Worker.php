@@ -45,7 +45,24 @@ final class Worker {
 				exit( 0 );
 			}
 			pcntl_waitpid( $pid, $status );
+			self::reconnect_database();
 		}
+	}
+
+	/**
+	 * Reopens the parent's database connection after a forked child exits. PHP shutdown in the child
+	 * destroys its inherited mysqli handle, which sends a close on the connection shared with the
+	 * parent; without reconnecting, the next child would inherit a dead connection.
+	 */
+	private static function reconnect_database(): void {
+		global $wpdb;
+		if ( ! is_object( $wpdb ) || ! method_exists( $wpdb, 'db_connect' ) ) {
+			return;
+		}
+		if ( method_exists( $wpdb, 'close' ) ) {
+			$wpdb->close();
+		}
+		$wpdb->db_connect( false );
 	}
 
 	/**

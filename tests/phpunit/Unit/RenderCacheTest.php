@@ -271,6 +271,16 @@ class RenderCacheTest extends WP_UnitTestCase {
 		);
 		$this->assertNull( ( new RenderCache( $this->dir, 60 ) )->get( $job ), 'A changed widget instance changes the fingerprint.' );
 		delete_option( 'widget_text' );
+
+		$fresh = new RenderCache( $this->dir, 60 );
+		$fresh->put( $job, $result );
+		$previous_public = get_option( 'blog_public' );
+		update_option( 'blog_public', '0' === (string) $previous_public ? '1' : '0' );
+		try {
+			$this->assertNull( ( new RenderCache( $this->dir, 60 ) )->get( $job ), 'Changing blog_public changes the fingerprint.' );
+		} finally {
+			update_option( 'blog_public', $previous_public );
+		}
 	}
 
 	/**
