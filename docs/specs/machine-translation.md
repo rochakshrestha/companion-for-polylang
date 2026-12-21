@@ -91,6 +91,9 @@ when no secret remains). The saved key is never printed back into the settings s
   content and excerpt automatic translation wrote. It is absent on translations created by hand or
   by the bulk action; a changed hash means the translation was edited by hand and must not be
   overwritten automatically. Uninstall removes all `_cfpll_*` post meta.
+- `_cfpll_mt_source` (post meta on translations created automatically on save): the source post ID.
+  Used to restore the translation group link if a later save overwrites the source's group with
+  stale hidden fields (for example the block editor's legacy metabox save).
 - Ordinary posts for created translations. The action's counts travel in the redirect query args
   `cfpll_mt_created`, `cfpll_mt_skipped`, `cfpll_mt_capped` and `cfpll_mt_rate_limited` and are never
   stored in the redirect args.
@@ -258,6 +261,7 @@ API or needs a real API key.
 | Saving a post only to change its slug, featured image or a meta value | Title, content and excerpt are unchanged, so no provider request is made. |
 | Status changes from `auto-draft` to `draft`/`publish` on first save | Treated as a save: missing translations are created once. |
 | A new automatic translation draft cannot be linked into the source's translation group | The partial draft is deleted; no unlinked draft remains. |
+| The block editor's legacy metabox save sends stale empty translation fields after a REST save created auto translations | The next save of the source restores the links of its `_cfpll_mt_source` targets without creating posts or calling the provider again. |
 
 ## Non-goals
 

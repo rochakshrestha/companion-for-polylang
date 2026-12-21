@@ -1041,6 +1041,7 @@ class MachineTranslationTest extends WP_UnitTestCase {
 			$this->assertSame( $fields[1], $new->post_content );
 			$this->assertSame( $fields[2], $new->post_excerpt );
 			$this->assertNotSame( '', (string) get_post_meta( $new->ID, '_cfpll_mt_auto', true ), 'An automatic translation carries the auto marker.' );
+			$this->assertSame( (string) $p, (string) get_post_meta( $new->ID, '_cfpll_mt_source', true ), 'An automatic translation remembers its source post.' );
 		}
 		$this->assertSame( '', (string) get_post_meta( $p, '_cfpll_mt_auto', true ), 'The source post is not marked as an automatic translation.' );
 		$this->assertCount( 2, $this->mt_calls, 'The created-translation hook fires once per automatic draft.' );
@@ -1258,6 +1259,70 @@ class MachineTranslationTest extends WP_UnitTestCase {
 			remove_action( 'save_post', $remember, 20 );
 			remove_action( 'post_updated', $unlink, 10 );
 		}
+	}
+
+	/**
+	 * A stale legacy metabox save that resets the source's translation group is repaired on the
+	 * following save without calling the provider again.
+	 *
+	 * @spec MT-15, MT-16
+	 */
+	public function test_mt_auto_translate_restores_links_after_a_stale_metabox_save(): void {
+		$this->boot_mt(
+			true,
+			array(
+				'provider'       => 'google',
+				'auto_translate' => true,
+			),
+			'test-key'
+		);
+		$this->assertSame( 'mt', $this->mt_module()->id() );
+		$this->login();
+		$this->mock_http(
+			function ( $url, $args ) {
+				unset( $url );
+				$body = json_decode( (string) ( $args['body'] ?? '' ), true );
+				if ( 'fr' === ( $body['target'] ?? '' ) ) {
+					return $this->google_response( array( 'Laine', '<p>Laine chaude.</p>', 'Douce.' ) );
+				}
+				return $this->google_response( array( 'ऊन', '<p>नरम ऊन।</p>', 'मुलायम।' ) );
+			}
+		);
+		$p     = $this->make_post(
+			'en',
+			array(
+				'post_title'   => 'Wool',
+				'post_content' => '<p>Warm wool.</p>',
+				'post_excerpt' => 'Soft.',
+			)
+		);
+		$group = $this->group_of( $p );
+		$this->assertSame( array( 'en', 'fr', 'ne' ), array_keys( $group ) );
+		$fr = (int) $group['fr'];
+		$ne = (int) $group['ne'];
+
+		// Mimic Polylang's legacy block-editor metabox save using translation fields captured before the
+		// REST save created the drafts, then the post update that follows in the same request.
+		PLL()->model->post->save_translations(
+			$p,
+			array(
+				'fr' => 0,
+				'ne' => 0,
+			)
+		);
+		wp_update_post( array( 'ID' => $p ) );
+
+		$restored = $this->group_of( $p );
+		$this->assertSame( array( 'en', 'fr', 'ne' ), array_keys( $restored ), 'The same-field save restores the auto-created links.' );
+		$this->assertSame( $fr, (int) $restored['fr'] );
+		$this->assertSame( $ne, (int) $restored['ne'] );
+		$fr_group = pll_get_post_translations( $fr );
+		$ne_group = pll_get_post_translations( $ne );
+		$this->assertSame( $p, (int) ( $fr_group['en'] ?? 0 ), 'The French draft links back to the source.' );
+		$this->assertSame( $p, (int) ( $ne_group['en'] ?? 0 ), 'The Nepali draft links back to the source.' );
+		$this->assertSame( $fr, (int) ( $fr_group['fr'] ?? 0 ) );
+		$this->assertSame( $ne, (int) ( $ne_group['ne'] ?? 0 ) );
+		$this->assertCount( 2, $this->http, 'Repairing links makes no new provider request.' );
 	}
 
 	/**

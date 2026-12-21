@@ -58,6 +58,13 @@ final class MtAction {
 	public const AUTO_META = '_cfpll_mt_auto';
 
 	/**
+	 * Post meta on translations created automatically on save: the source post ID, allowing their
+	 * group links to be restored if a later save (such as the block editor's legacy metabox save)
+	 * overwrites the source's translation group with stale fields.
+	 */
+	public const SOURCE_META = '_cfpll_mt_source';
+
+	/**
 	 * Posts per action.
 	 */
 	public const LIMIT = 10;
@@ -257,15 +264,66 @@ final class MtAction {
 		if ( '' !== get_post_meta( $post->ID, self::AUTO_META, true ) ) {
 			return;
 		}
-		if ( $post_before instanceof \WP_Post && 'auto-draft' !== $post_before->post_status && $this->same_source_fields( $post_before, $post ) ) {
-			return;
-		}
 		$this->auto_running = true;
 		try {
 			$this->begin_run( $settings );
-			$this->translate( (int) $post->ID, $post->post_type, $settings, true );
+			$this->link_auto_targets( $post );
+			if ( ! ( $post_before instanceof \WP_Post && 'auto-draft' !== $post_before->post_status && $this->same_source_fields( $post_before, $post ) ) ) {
+				$this->translate( (int) $post->ID, $post->post_type, $settings, true );
+			}
 		} finally {
 			$this->auto_running = false;
+		}
+	}
+
+	/**
+	 * Restores the translation group links of auto-created translations of a source post.
+	 *
+	 * The block editor saves its legacy metabox form in a second post.php request with translation
+	 * fields captured before auto-translation ran. Polylang then saves those stale empty fields and
+	 * replaces the source's group with only the source. Re-linking the target posts by their source
+	 * marker repairs that overwrite without creating new posts or calling the provider.
+	 *
+	 * @param \WP_Post $source Source post.
+	 */
+	private function link_auto_targets( \WP_Post $source ): void {
+		$source_lang = $this->polylang->post_language( $source->ID );
+		if ( null === $source_lang ) {
+			return;
+		}
+		$targets = get_posts(
+			array(
+				'post_type'   => $source->post_type,
+				'post_status' => array( 'draft', 'publish', 'pending', 'private', 'future' ),
+				'numberposts' => -1,
+				'fields'      => 'ids',
+				'meta_key'    => self::SOURCE_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Lookup by the auto-translation source marker.
+				'meta_value'  => (string) $source->ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Lookup by the auto-translation source marker.
+				'lang'        => '',
+			)
+		);
+		if ( ! is_array( $targets ) || array() === $targets ) {
+			return;
+		}
+		$group = $this->polylang->post_translations( $source->ID );
+		foreach ( $targets as $target_id ) {
+			$target_id = (int) $target_id;
+			$target    = get_post( $target_id );
+			if ( ! $target instanceof \WP_Post || $target->post_type !== $source->post_type || in_array( $target->post_status, array( 'trash', 'auto-draft' ), true ) ) {
+				continue;
+			}
+			$lang = $this->polylang->post_language( $target_id );
+			if ( null === $lang || $lang === $source_lang ) {
+				continue;
+			}
+			if ( isset( $group[ $lang ] ) && (int) $group[ $lang ] === $target_id ) {
+				continue;
+			}
+			if ( isset( $group[ $lang ] ) && get_post( (int) $group[ $lang ] ) instanceof \WP_Post ) {
+				continue;
+			}
+			$this->polylang->link_translation( $source->ID, $target_id, $lang );
+			$group = $this->polylang->post_translations( $source->ID );
 		}
 	}
 
@@ -327,8 +385,9 @@ final class MtAction {
 	 *
 	 * @param \WP_Post                                               $target     Translation post.
 	 * @param array{title: string, content: string, excerpt: string} $translated Translated fields.
+	 * @param int                                                    $source_id  Source post ID.
 	 */
-	private function update_auto( \WP_Post $target, array $translated ): bool {
+	private function update_auto( \WP_Post $target, array $translated, int $source_id ): bool {
 		$fields  = array(
 			'title'   => (string) ( $translated['title'] ?? '' ),
 			'content' => (string) ( $translated['content'] ?? '' ),
@@ -349,6 +408,7 @@ final class MtAction {
 			return false;
 		}
 		update_post_meta( $target->ID, self::AUTO_META, $this->fields_hash( $fields ) );
+		update_post_meta( $target->ID, self::SOURCE_META, (string) $source_id );
 		return true;
 	}
 
@@ -495,7 +555,7 @@ final class MtAction {
 				$this->remember( $fields, $source, $target, $provider, $settings, $translated );
 			}
 			if ( $update_auto ) {
-				if ( ! $this->update_auto( $target_post, $translated ) ) {
+				if ( ! $this->update_auto( $target_post, $translated, (int) $post->ID ) ) {
 					$failed = true;
 				}
 			} elseif ( $this->create( $post, $translated, $target_lang, $provider, $auto ) > 0 ) {
@@ -543,6 +603,9 @@ final class MtAction {
 		);
 		if ( $target <= 0 ) {
 			return 0;
+		}
+		if ( $auto ) {
+			update_post_meta( $target, self::SOURCE_META, (string) $source->ID );
 		}
 		$linked = false;
 		try {
