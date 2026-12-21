@@ -329,6 +329,55 @@ final class Renderer {
 	}
 
 	/**
+	 * Visible text split into the main content (`<main>` elements) and page chrome (everything else:
+	 * header, footer, menus and the language switcher, issue #279). A page without a `<main>` element
+	 * falls back to one main region so full-text comparison still works. The filter
+	 * `cfpll_tpi_text_regions` may return different `main` and `chrome` strings for a theme that does
+	 * not use `<main>`.
+	 *
+	 * @param string $html Page HTML.
+	 * @return array{main: string, chrome: string, has_main: bool}
+	 */
+	public static function visible_regions( string $html ): array {
+		$main_parts = array();
+		$rest       = preg_replace_callback(
+			'#<main\b[^>]*>(.*?)</main>#is',
+			static function ( array $matches ) use ( &$main_parts ): string {
+				$main_parts[] = $matches[1];
+				return ' ';
+			},
+			$html
+		);
+		if ( null === $rest || array() === $main_parts ) {
+			$regions = array(
+				'main'     => self::visible_text( $html ),
+				'chrome'   => '',
+				'has_main' => false,
+			);
+		} else {
+			$regions = array(
+				'main'     => self::visible_text( implode( ' ', $main_parts ) ),
+				'chrome'   => self::visible_text( $rest ),
+				'has_main' => true,
+			);
+		}
+		$filtered = apply_filters( 'cfpll_tpi_text_regions', $regions, $html );
+		if (
+			is_array( $filtered )
+			&& isset( $filtered['main'], $filtered['chrome'] )
+			&& is_string( $filtered['main'] )
+			&& is_string( $filtered['chrome'] )
+		) {
+			return array(
+				'main'     => $filtered['main'],
+				'chrome'   => $filtered['chrome'],
+				'has_main' => ! empty( $filtered['has_main'] ),
+			);
+		}
+		return $regions;
+	}
+
+	/**
 	 * Text as printed: entities decoded, whitespace collapsed.
 	 *
 	 * @param string $text Text.

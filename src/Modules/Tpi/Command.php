@@ -590,8 +590,16 @@ final class Command {
 			}
 		}
 
+		$chrome_status = ChromeSetup::status();
+		if ( $chrome_status['configured'] ) {
+			$lines[] = __( 'PASS: page chrome is configured for every language.', 'companion-for-polylang' );
+		} else {
+			$lines[] = 'WARN: ' . ChromeSetup::warning();
+		}
+
 		$manual  = array(
 			__( 'Term-archive spot checks for translated category/tag titles, H1 labels and empty-term hreflang.', 'companion-for-polylang' ),
+			__( 'Configure the Chrome module and language switcher before cutover: export and import chrome strings for every non-default language, add the `cfpll/language-switcher` block or `[cfpll_language_switcher]` shortcode to the header, and re-run verify --compare-text until no page-chrome-only differences remain.', 'companion-for-polylang' ),
 			__( 'Browser checks in every language: header/footer/menu page chrome, the language switcher, and form submission/validation (for example Fluent Forms).', 'companion-for-polylang' ),
 			__( 'Cache and noindex checks: a clean production cache, no staging noindex left on, and one final purge after the import.', 'companion-for-polylang' ),
 			__( 'Backup and restore rehearsal plus `wp cfpll tp-import undo` on a copy before touching production.', 'companion-for-polylang' ),
@@ -678,17 +686,24 @@ final class Command {
 		if ( $http && ! HttpFetcher::available() ) {
 			\WP_CLI::error( __( '--http-render requires the PHP curl extension.', 'companion-for-polylang' ) );
 		}
-		$http_jobs = isset( $assoc['http-jobs'] ) && is_numeric( $assoc['http-jobs'] ) ? max( 1, min( 32, (int) $assoc['http-jobs'] ) ) : 8;
-		$workers   = ! array_key_exists( 'workers', $assoc ) || ! empty( $assoc['workers'] );
-		$plan      = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
+		$http_jobs    = isset( $assoc['http-jobs'] ) && is_numeric( $assoc['http-jobs'] ) ? max( 1, min( 32, (int) $assoc['http-jobs'] ) ) : 8;
+		$workers      = ! array_key_exists( 'workers', $assoc ) || ! empty( $assoc['workers'] );
+		$compare_text = ! empty( $assoc['compare-text'] );
+		$plan         = new Plan( $this->polylang, $assoc + array( 'meta' => false ) );
+		if ( $compare_text ) {
+			$chrome_warning = ChromeSetup::warning();
+			if ( '' !== $chrome_warning ) {
+				\WP_CLI::line( 'WARN: ' . $chrome_warning );
+			}
+		}
 		if ( isset( $assoc['baseline'] ) && is_string( $assoc['baseline'] ) && '' !== $assoc['baseline'] ) {
-			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ), ! empty( $assoc['verbose'] ), ! empty( $assoc['compare-text'] ), $cache, $http, $http_jobs, $workers );
+			$this->verify_baseline( $plan, $assoc['baseline'], ! empty( $assoc['content-only'] ), ! empty( $assoc['verbose'] ), $compare_text, $cache, $http, $http_jobs, $workers );
 			return;
 		}
 		if ( TranslatePress::loaded() ) {
 			\WP_CLI::error( __( 'TranslatePress is active next to Polylang in this request. Deactivate TranslatePress first.', 'companion-for-polylang' ) );
 		}
-		$verifier = new Verifier( $plan, $this->jobs, ! empty( $assoc['compare-text'] ), $cache, false, 8, $workers );
+		$verifier = new Verifier( $plan, $this->jobs, $compare_text, $cache, false, 8, $workers );
 		$lines    = $verifier->run();
 		self::print_cache_stats( $cache );
 		$strict = ! empty( $assoc['strict'] );
@@ -699,6 +714,7 @@ final class Command {
 			$verifier->notes
 		);
 		self::section( __( 'Expected term-archive differences (not counted):', 'companion-for-polylang' ), $verifier->expected );
+		self::section( __( 'Visible text summary:', 'companion-for-polylang' ), $verifier->text_summary );
 		self::section( __( 'Differences:', 'companion-for-polylang' ), $lines );
 		$count = count( $lines ) + ( $strict ? count( $verifier->notes ) : 0 );
 		if ( $count > 0 ) {
@@ -755,6 +771,12 @@ final class Command {
 		) as $title => $lines ) {
 			\WP_CLI::line( sprintf( '%s (%d):', $title, count( $lines ) ) );
 			foreach ( $lines as $line ) {
+				\WP_CLI::line( '  ' . $line );
+			}
+		}
+		if ( array() !== $result['text_summary'] ) {
+			\WP_CLI::line( __( 'Visible text summary:', 'companion-for-polylang' ) );
+			foreach ( $result['text_summary'] as $line ) {
 				\WP_CLI::line( '  ' . $line );
 			}
 		}
@@ -908,18 +930,21 @@ final class Command {
 				if ( '' !== $x_robots ) {
 					$robots = '' === $robots ? $x_robots : $robots . ', ' . $x_robots;
 				}
+				$regions = Renderer::visible_regions( $body );
 				$pages[] = array(
-					'url'         => $url,
-					'status'      => (int) ( $result['status'] ?? 0 ),
-					'location'    => (string) ( $result['location'] ?? '' ),
-					'lang'        => $head['lang'],
-					'title'       => $head['title'],
-					'description' => $head['description'],
-					'h1'          => $head['h1'],
-					'canonical'   => $head['canonical'],
-					'robots'      => $robots,
-					'hreflang'    => (object) $head['hreflang'],
-					'text_hash'   => hash( 'sha256', Renderer::visible_text( $body ) ),
+					'url'              => $url,
+					'status'           => (int) ( $result['status'] ?? 0 ),
+					'location'         => (string) ( $result['location'] ?? '' ),
+					'lang'             => $head['lang'],
+					'title'            => $head['title'],
+					'description'      => $head['description'],
+					'h1'               => $head['h1'],
+					'canonical'        => $head['canonical'],
+					'robots'           => $robots,
+					'hreflang'         => (object) $head['hreflang'],
+					'text_hash'        => hash( 'sha256', Renderer::visible_text( $body ) ),
+					'text_main_hash'   => hash( 'sha256', $regions['main'] ),
+					'text_chrome_hash' => hash( 'sha256', $regions['chrome'] ),
 				);
 				if ( ! empty( $assoc['taxonomies'] ) ) {
 					foreach ( $head['hreflang'] as $href ) {

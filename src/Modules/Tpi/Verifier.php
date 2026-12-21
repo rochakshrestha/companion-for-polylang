@@ -122,6 +122,14 @@ final class Verifier {
 	private bool $compare_text = false;
 
 	/**
+	 * Summary lines for `--compare-text`: URLs whose chrome only differs versus main content
+	 * (TPI-20, issue #279).
+	 *
+	 * @var list<string>
+	 */
+	public array $text_summary = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plan             $plan         Plan.
@@ -148,9 +156,10 @@ final class Verifier {
 	 * @return list<string>
 	 */
 	public function run(): array {
-		$pairs = array();
-		$map   = array();
-		$jobs  = array();
+		$this->text_summary = array();
+		$pairs              = array();
+		$map                = array();
+		$jobs               = array();
 		foreach ( $this->plan->posts as $id ) {
 			$map[ $this->plan->tp_url( $id, $this->plan->default ) ] = (string) get_permalink( $id );
 			foreach ( $this->plan->locales as $locale => $lang ) {
@@ -250,7 +259,9 @@ final class Verifier {
 			'printed' => array(),
 		);
 
-		$lines = array();
+		$lines            = array();
+		$text_chrome_only = 0;
+		$text_main_any    = 0;
 		foreach ( $pairs as $key => $pair ) {
 			++$this->checked;
 			$path = (string) wp_parse_url( $pair['pll_url'], PHP_URL_PATH );
@@ -336,7 +347,7 @@ final class Verifier {
 					$this->expected[] = sprintf( '%s %s: %s: TranslatePress "%s", Polylang "%s"', $path, $name, $term_note, $a[ $name ], $b[ $name ] );
 					continue;
 				}
-				if ( isset( $pair['term'] ) && $this->is_chrome_translation( $a[ $name ], $b[ $name ], (string) $pair['locale'] ) ) {
+				if ( $this->is_chrome( $a[ $name ], $b[ $name ], (string) $pair['locale'] ) ) {
 					$this->expected[] = sprintf( '%s %s: page chrome not imported: TranslatePress "%s", Polylang "%s"', $path, $name, $a[ $name ], $b[ $name ] );
 					continue;
 				}
@@ -367,10 +378,20 @@ final class Verifier {
 			}
 
 			if ( $this->compare_text ) {
-				$text_expected = Renderer::visible_text( (string) $tp['html'] );
-				$text_have     = Renderer::visible_text( (string) $pll['html'] );
-				if ( $text_expected !== $text_have ) {
-					$lines[] = sprintf( '%s text: visible text differs: %s', $path, self::text_difference( $text_expected, $text_have ) );
+				$tp_regions     = Renderer::visible_regions( (string) $tp['html'] );
+				$pll_regions    = Renderer::visible_regions( (string) $pll['html'] );
+				$main_differs   = $tp_regions['main'] !== $pll_regions['main'];
+				$chrome_differs = $tp_regions['chrome'] !== $pll_regions['chrome'];
+				if ( $main_differs ) {
+					++$text_main_any;
+					$lines[] = sprintf( '%s text: visible text differs: main content: %s', $path, self::text_difference( $tp_regions['main'], $pll_regions['main'] ) );
+				}
+				if ( $chrome_differs ) {
+					$scope = $main_differs ? 'page chrome' : 'page chrome only';
+					if ( ! $main_differs ) {
+						++$text_chrome_only;
+					}
+					$lines[] = sprintf( '%s text: visible text differs: %s: %s', $path, $scope, self::text_difference( $tp_regions['chrome'], $pll_regions['chrome'] ) );
 				}
 			}
 
@@ -405,6 +426,14 @@ final class Verifier {
 				}
 			}
 		}
+		if ( $text_chrome_only > 0 || $text_main_any > 0 ) {
+			$this->text_summary[] = sprintf(
+				/* translators: 1: URLs differing in chrome only, 2: URLs differing in main content. */
+				__( 'Visible text: %1$d URL(s) differ in chrome only; %2$d URL(s) differ in main content.', 'companion-for-polylang' ),
+				$text_chrome_only,
+				$text_main_any
+			);
+		}
 		return $lines;
 	}
 
@@ -416,26 +445,31 @@ final class Verifier {
 	 *
 	 * @param array{home: string, pages: array<int, array<string, mixed>>} $baseline Baseline.
 	 * @param bool                                                         $verbose  List every staging noise line instead of a summary.
-	 * @return array{content: list<string>, expected: list<string>, non_goals: list<string>, planned: list<string>, matched: int}
+	 * @return array{content: list<string>, expected: list<string>, non_goals: list<string>, planned: list<string>, text_summary: list<string>, matched: int}
 	 */
 	public function against( array $baseline, bool $verbose = false ): array {
-		$out           = array(
-			'content'   => array(),
-			'expected'  => array(),
-			'non_goals' => array(),
-			'planned'   => array(),
-			'matched'   => 0,
+		$out                      = array(
+			'content'      => array(),
+			'expected'     => array(),
+			'non_goals'    => array(),
+			'planned'      => array(),
+			'text_summary' => array(),
+			'matched'      => 0,
 		);
-		$staging_noise = array(
+		$text_main_any            = 0;
+		$text_chrome_only         = 0;
+		$text_unconfigured_chrome = 0;
+		$text_legacy              = 0;
+		$staging_noise            = array(
 			'canonical' => 0,
 			'robots'    => 0,
 		);
-		$map           = $this->addresses();
-		$term_contexts = $this->term_contexts();
-		$paths         = array();
-		$home          = untrailingslashit( home_url() );
-		$current_host  = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
-		$baseline_home = untrailingslashit( (string) ( $baseline['home'] ?? '' ) );
+		$map                      = $this->addresses();
+		$term_contexts            = $this->term_contexts();
+		$paths                    = array();
+		$home                     = untrailingslashit( home_url() );
+		$current_host             = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
+		$baseline_home            = untrailingslashit( (string) ( $baseline['home'] ?? '' ) );
 		if ( '' === $baseline_home ) {
 			foreach ( $baseline['pages'] as $entry ) {
 				$candidate = (string) ( $entry['url'] ?? '' );
@@ -660,12 +694,60 @@ final class Verifier {
 				}
 			}
 			if ( $this->compare_text ) {
-				$expected_hash = (string) ( $page['text_hash'] ?? '' );
-				$have_text     = Renderer::visible_text( (string) ( $render['html'] ?? '' ) );
-				if ( '' === $expected_hash ) {
-					$out['content'][] = sprintf( '%s text: baseline has no text hash; take a fresh snapshot', $path );
-				} elseif ( ! hash_equals( $expected_hash, hash( 'sha256', $have_text ) ) ) {
-					$out['content'][] = sprintf( '%s text: visible text differs from baseline (Polylang hash %s)', $path, hash( 'sha256', $have_text ) );
+				$expected_main   = isset( $page['text_main_hash'] ) && is_string( $page['text_main_hash'] ) ? $page['text_main_hash'] : '';
+				$expected_chrome = isset( $page['text_chrome_hash'] ) && is_string( $page['text_chrome_hash'] ) ? $page['text_chrome_hash'] : '';
+				$have_html       = (string) ( $render['html'] ?? '' );
+				if ( '' !== $expected_main && '' !== $expected_chrome ) {
+					$regions     = Renderer::visible_regions( $have_html );
+					$main_hash   = hash( 'sha256', $regions['main'] );
+					$chrome_hash = hash( 'sha256', $regions['chrome'] );
+					$main_diff   = ! hash_equals( $expected_main, $main_hash );
+					$chrome_diff = ! hash_equals( $expected_chrome, $chrome_hash );
+					if ( $main_diff || $chrome_diff ) {
+						$locale     = isset( $ctx['locale'] ) ? (string) $ctx['locale'] : $this->locale_for_url( $pll );
+						$configured = $this->chrome_configured_for_locale( $locale );
+						if ( $main_diff ) {
+							++$text_main_any;
+							$out['content'][] = sprintf(
+								'%s text: visible text differs from baseline in main content (Polylang hash %s)%s',
+								$path,
+								$main_hash,
+								$verbose ? '; sample: "' . self::sample( $regions['main'] ) . '"' : ''
+							);
+						}
+						if ( $chrome_diff ) {
+							if ( ! $main_diff ) {
+								++$text_chrome_only;
+							}
+							if ( ! $main_diff && ! $configured ) {
+								++$text_unconfigured_chrome;
+								if ( $verbose ) {
+									$out['non_goals'][] = sprintf(
+										'%s text: page chrome only (Chrome module not configured; Polylang sample: "%s")',
+										$path,
+										self::sample( $regions['chrome'] )
+									);
+								}
+							} else {
+								$out['content'][] = sprintf(
+									'%s text: visible text differs from baseline in %s (Polylang hash %s)%s',
+									$path,
+									$main_diff ? 'page chrome' : 'page chrome only',
+									$chrome_hash,
+									$verbose ? '; sample: "' . self::sample( $regions['chrome'] ) . '"' : ''
+								);
+							}
+						}
+					}
+				} else {
+					$expected_hash = (string) ( $page['text_hash'] ?? '' );
+					$have_text     = Renderer::visible_text( $have_html );
+					if ( '' === $expected_hash ) {
+						$out['content'][] = sprintf( '%s text: baseline has no text hash; take a fresh snapshot', $path );
+					} elseif ( ! hash_equals( $expected_hash, hash( 'sha256', $have_text ) ) ) {
+						++$text_legacy;
+						$out['content'][] = sprintf( '%s text: visible text differs from baseline (Polylang hash %s)', $path, hash( 'sha256', $have_text ) );
+					}
 				}
 			}
 		}
@@ -687,6 +769,29 @@ final class Verifier {
 				__( 'Staging environment noise: %1$d canonical and %2$d robots differences caused by noindex (use --verbose to list every URL).', 'companion-for-polylang' ),
 				$staging_noise['canonical'],
 				$staging_noise['robots']
+			);
+		}
+		if ( $text_chrome_only > 0 || $text_main_any > 0 ) {
+			$out['text_summary'][] = sprintf(
+				/* translators: 1: URLs differing in chrome only, 2: URLs differing in main content. */
+				__( 'Visible text: %1$d URL(s) differ in chrome only; %2$d URL(s) differ in main content.', 'companion-for-polylang' ),
+				$text_chrome_only,
+				$text_main_any
+			);
+		}
+		if ( $text_unconfigured_chrome > 0 ) {
+			$out['non_goals'][] = sprintf(
+				/* translators: 1: URL count, 2: warning text. */
+				__( '%1$d URL(s) differ in page chrome only while page chrome is unconfigured; %2$s', 'companion-for-polylang' ),
+				$text_unconfigured_chrome,
+				ChromeSetup::warning()
+			);
+		}
+		if ( $text_legacy > 0 ) {
+			$out['text_summary'][] = sprintf(
+				/* translators: %d: URL count. */
+				__( '%d URL(s) use a full-page baseline text hash only; take a fresh snapshot to separate main content and page chrome.', 'companion-for-polylang' ),
+				$text_legacy
 			);
 		}
 		return $out;
@@ -1420,6 +1525,19 @@ final class Verifier {
 	}
 
 	/**
+	 * A short sample of a text region for `--verbose` baseline output.
+	 *
+	 * @param string $text Visible text.
+	 */
+	private static function sample( string $text ): string {
+		$text = trim( $text );
+		if ( function_exists( 'mb_substr' ) ) {
+			return mb_substr( $text, 0, 160, 'UTF-8' );
+		}
+		return substr( $text, 0, 160 );
+	}
+
+	/**
 	 * A URL's decoded path for reporting.
 	 *
 	 * @param string $url URL.
@@ -1650,15 +1768,31 @@ final class Verifier {
 	}
 
 	/**
-	 * Whether a term-archive field is a dictionary translation of the source value (normal verify
-	 * aligns with baseline verify, issue #274).
+	 * The verification locale of a URL: the matching Polylang language-prefix locale, else the
+	 * default locale.
 	 *
-	 * @param string $expected TranslatePress value.
-	 * @param string $have     Polylang value.
-	 * @param string $locale   Locale.
+	 * @param string $url URL.
 	 */
-	private function is_chrome_translation( string $expected, string $have, string $locale ): bool {
-		return $this->is_chrome( $expected, $have, $locale );
+	private function locale_for_url( string $url ): string {
+		$path = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		foreach ( $this->plan->locales as $locale => $lang ) {
+			$slug = (string) ( $this->plan->tp_slugs[ $locale ] ?? $lang );
+			if ( '' !== $slug && str_starts_with( $path, '/' . $slug . '/' ) ) {
+				return (string) $locale;
+			}
+		}
+		return $this->plan->default;
+	}
+
+	/**
+	 * Whether Chrome is configured for a verification locale (issue #279).
+	 *
+	 * @param string $locale Verification locale.
+	 */
+	private function chrome_configured_for_locale( string $locale ): bool {
+		$lang         = (string) ( $this->plan->locales[ $locale ] ?? ( $locale === $this->plan->default ? $this->plan->polylang->default_language() : $locale ) );
+		$default_lang = (string) $this->plan->polylang->default_language();
+		return ChromeSetup::configured_for_language( $lang, $default_lang );
 	}
 
 	/**
